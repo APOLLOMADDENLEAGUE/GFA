@@ -767,5 +767,13 @@
   ],
   "games": [],
   "gameLogs": [],
-  "awards": []
+  "awards": [],
+  "playerPortraits": {
+    "matteh": "assets/players/matteh-headshot.webp",
+    "meritor": "assets/players/meritor-headshot.webp",
+    "mvp": "assets/players/mvp-headshot.webp",
+    "rocket man": "assets/players/rocket-man-headshot.webp",
+    "sushi": "assets/players/sushi-headshot.webp",
+    "pulzy": "assets/players/pulzy-headshot.webp"
+  }
 }
