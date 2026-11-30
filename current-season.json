@@ -112,15 +112,6 @@
       }
     },
     {
-      "id": "gridiron-football-team",
-      "name": "Gridiron Football Team",
-      "logo": "assets/teams/gridiron-football-team.webp",
-      "colors": {
-        "primary": "#ff7900",
-        "secondary": "#3c0f56"
-      }
-    },
-    {
       "id": "pink-flamingos",
       "name": "Pink Flamingos",
       "logo": "assets/teams/pink-flamingos.webp",
@@ -137,9 +128,26 @@
         "primary": "#fff000",
         "secondary": "#21160e"
       }
+    },
+    {
+      "id": "primetime",
+      "name": "Primetime",
+      "logo": "assets/teams/primetime.webp",
+      "colors": {
+        "primary": "#f5bc24",
+        "secondary": "#071a36"
+      }
     }
   ],
   "players": [
+    {
+      "id": "lunar",
+      "name": "Lunar",
+      "teamId": "pink-kangaroos",
+      "position": "QB",
+      "number": null,
+      "portrait": "assets/players/lunar-headshot.webp"
+    },
     {
       "id": "csn",
       "name": "CSN",
@@ -152,6 +160,20 @@
       "portrait": "assets/players/csn-headshot.webp"
     },
     {
+      "id": "coleworld",
+      "name": "ColeWorld",
+      "position": "WR",
+      "number": null,
+      "teamId": "pink-kangaroos"
+    },
+    {
+      "id": "dootmean",
+      "name": "Dootmean",
+      "position": "WR",
+      "number": null,
+      "teamId": "pink-kangaroos"
+    },
+    {
       "id": "icczz",
       "name": "Icczz",
       "teamId": "pink-kangaroos",
@@ -160,12 +182,39 @@
       "portrait": "assets/players/icczz-headshot.webp"
     },
     {
-      "id": "lunar",
-      "name": "Lunar",
-      "teamId": "pink-kangaroos",
-      "position": "QB",
+      "id": "ganstagary",
+      "name": "ganstagary",
+      "position": "OL",
       "number": null,
-      "portrait": "assets/players/lunar-headshot.webp"
+      "teamId": "pink-kangaroos"
+    },
+    {
+      "id": "punisher",
+      "name": "punisher",
+      "position": "OL",
+      "number": null,
+      "teamId": "pink-kangaroos"
+    },
+    {
+      "id": "yfi",
+      "name": "yfi",
+      "position": "OL",
+      "number": null,
+      "teamId": "pink-kangaroos"
+    },
+    {
+      "id": "chrispnutts",
+      "name": "chrispnutts",
+      "position": "OL",
+      "number": null,
+      "teamId": "pink-kangaroos"
+    },
+    {
+      "id": "thee-ticklebutt",
+      "name": "Thee Ticklebutt",
+      "position": "OL",
+      "number": null,
+      "teamId": "pink-kangaroos"
     },
     {
       "id": "darksubject",
@@ -240,81 +289,90 @@
     {
       "id": "spoof",
       "name": "Spoof",
-      "teamId": "tapirs",
       "position": "QB",
+      "teamId": "tapirs",
       "number": null
     },
     {
       "id": "crims",
       "name": "Crims",
-      "teamId": "tapirs",
       "position": "WR",
+      "teamId": "tapirs",
       "number": null
     },
     {
       "id": "twhy",
       "name": "Twhy",
-      "teamId": "tapirs",
       "position": "WR",
+      "teamId": "tapirs",
       "number": null
     },
     {
       "id": "goodbadugly",
       "name": "GoodBadUgly",
-      "teamId": "tapirs",
       "position": "WR",
-      "number": null
-    },
-    {
-      "id": "donga",
-      "name": "Donga",
       "teamId": "tapirs",
-      "position": "WR",
       "number": null
     },
     {
       "id": "kasper",
       "name": "Kasper",
-      "teamId": "tapirs",
       "position": "RB",
+      "additionalRoles": [
+        "Flex"
+      ],
+      "teamId": "tapirs",
+      "number": null
+    },
+    {
+      "id": "wnek",
+      "name": "Wnek",
+      "position": "RB",
+      "additionalRoles": [
+        "Flex"
+      ],
+      "teamId": "tapirs",
+      "number": null
+    },
+    {
+      "id": "lt-dan",
+      "name": "Dan",
+      "aliases": [
+        "LT Dan"
+      ],
+      "position": "OL",
+      "teamId": "tapirs",
+      "number": null
+    },
+    {
+      "id": "dome",
+      "name": "Dome",
+      "position": "OL",
+      "teamId": "tapirs",
       "number": null
     },
     {
       "id": "togaed",
-      "name": "TogaEd",
-      "teamId": "tapirs",
+      "name": "Toga",
+      "aliases": [
+        "TogaEd"
+      ],
       "position": "OL",
+      "teamId": "tapirs",
       "number": null
     },
     {
       "id": "briggs",
       "name": "Briggs",
-      "teamId": "tapirs",
       "position": "OL",
-      "number": null,
-      "additionalRoles": [
-        "Backup QB"
-      ]
-    },
-    {
-      "id": "shaggy-tapir",
-      "name": "Shaggy Tapir",
       "teamId": "tapirs",
-      "position": "FLEX",
       "number": null
     },
     {
-      "id": "boofed",
-      "name": "Boofed",
-      "teamId": "tapirs",
+      "id": "velacrus",
+      "name": "Velacrus",
       "position": "FLEX",
-      "number": null
-    },
-    {
-      "id": "lt-dan",
-      "name": "LT Dan",
       "teamId": "tapirs",
-      "position": "OL",
       "number": null
     },
     {
@@ -763,6 +821,398 @@
       "teamId": "ghost",
       "position": "OL",
       "number": null
+    },
+    {
+      "id": "miskie",
+      "name": "Miskie",
+      "position": "QB",
+      "number": null,
+      "teamId": "the-burger-people"
+    },
+    {
+      "id": "jett",
+      "name": "Jett",
+      "position": "WR",
+      "number": null,
+      "teamId": "the-burger-people"
+    },
+    {
+      "id": "hyreek",
+      "name": "Hyreek",
+      "position": "WR",
+      "number": null,
+      "teamId": "the-burger-people"
+    },
+    {
+      "id": "thunder",
+      "name": "Thunder",
+      "position": "WR",
+      "number": null,
+      "teamId": "the-burger-people"
+    },
+    {
+      "id": "bobbittoo",
+      "name": "Bobbittoo",
+      "position": "RB",
+      "number": null,
+      "teamId": "the-burger-people"
+    },
+    {
+      "id": "levelingleo",
+      "name": "LevelingLeo",
+      "position": "OL",
+      "number": null,
+      "teamId": "the-burger-people"
+    },
+    {
+      "id": "2tacos",
+      "name": "2tacos",
+      "position": "OL",
+      "number": null,
+      "teamId": "the-burger-people"
+    },
+    {
+      "id": "angy",
+      "name": "ANGY",
+      "position": "OL",
+      "number": null,
+      "teamId": "the-burger-people"
+    },
+    {
+      "id": "muddy",
+      "name": "Muddy",
+      "position": "OL",
+      "number": null,
+      "teamId": "the-burger-people"
+    },
+    {
+      "id": "mcburger",
+      "name": "McBurger",
+      "position": "FLEX",
+      "number": null,
+      "teamId": "the-burger-people"
+    },
+    {
+      "id": "teatree",
+      "name": "Teatree",
+      "position": "FLEX",
+      "number": null,
+      "teamId": "the-burger-people"
+    },
+    {
+      "id": "jbx",
+      "name": "JBX",
+      "position": "QB",
+      "number": null,
+      "teamId": "rat-pack"
+    },
+    {
+      "id": "kenny",
+      "name": "Kenny",
+      "position": "WR",
+      "number": null,
+      "aliases": [
+        "Jax"
+      ],
+      "teamId": "rat-pack"
+    },
+    {
+      "id": "matt",
+      "name": "Matt",
+      "position": "WR",
+      "number": null,
+      "aliases": [
+        "M"
+      ],
+      "teamId": "rat-pack"
+    },
+    {
+      "id": "quan",
+      "name": "Quan",
+      "position": "WR",
+      "number": null,
+      "aliases": [
+        "Q",
+        "Qu",
+        "qua"
+      ],
+      "teamId": "rat-pack"
+    },
+    {
+      "id": "sethj4",
+      "name": "SethJ4",
+      "position": "RB",
+      "number": null,
+      "teamId": "rat-pack"
+    },
+    {
+      "id": "sushi",
+      "name": "Sushi",
+      "position": "OL",
+      "number": null,
+      "aliases": [
+        "Sushi Parsons"
+      ],
+      "teamId": "rat-pack"
+    },
+    {
+      "id": "humble",
+      "name": "Humble",
+      "position": "OL",
+      "number": null,
+      "teamId": "rat-pack"
+    },
+    {
+      "id": "hab",
+      "name": "Hab",
+      "position": "OL",
+      "number": null,
+      "teamId": "rat-pack"
+    },
+    {
+      "id": "chaunce",
+      "name": "Chaunce",
+      "position": "OL",
+      "number": null,
+      "teamId": "rat-pack"
+    },
+    {
+      "id": "munk",
+      "name": "munk",
+      "position": "OL",
+      "number": null,
+      "aliases": [
+        "Drunken Jeffrey Thug"
+      ],
+      "teamId": "rat-pack"
+    },
+    {
+      "id": "xenial-stratos",
+      "name": "Xenial Stratos",
+      "position": "OL",
+      "number": null,
+      "teamId": "rat-pack"
+    },
+    {
+      "id": "jipper",
+      "name": "Jipper",
+      "position": "QB",
+      "number": null,
+      "teamId": "mambas"
+    },
+    {
+      "id": "sebb",
+      "name": "Sebb",
+      "position": "WR",
+      "number": null,
+      "teamId": "mambas"
+    },
+    {
+      "id": "ak41",
+      "name": "AK41",
+      "position": "WR",
+      "number": null,
+      "teamId": "mambas"
+    },
+    {
+      "id": "dongabe",
+      "name": "Dongabe",
+      "position": "WR",
+      "number": null,
+      "teamId": "mambas"
+    },
+    {
+      "id": "eden",
+      "name": "Eden",
+      "position": "WR",
+      "number": null,
+      "teamId": "mambas"
+    },
+    {
+      "id": "flashover",
+      "name": "Flashover",
+      "position": "OL",
+      "number": null,
+      "teamId": "mambas"
+    },
+    {
+      "id": "whitey",
+      "name": "Whitey",
+      "position": "OL",
+      "number": null,
+      "teamId": "mambas"
+    },
+    {
+      "id": "meritor",
+      "name": "Meritor",
+      "position": "OL",
+      "number": null,
+      "teamId": "mambas"
+    },
+    {
+      "id": "milky",
+      "name": "Milky",
+      "position": "OL",
+      "number": null,
+      "teamId": "mambas"
+    },
+    {
+      "id": "bous",
+      "name": "Bous",
+      "position": "SUB",
+      "number": null,
+      "positionDetail": "Substitute",
+      "teamId": "mambas"
+    },
+    {
+      "id": "luck",
+      "name": "Luck",
+      "position": "QB",
+      "number": null,
+      "teamId": "nobles"
+    },
+    {
+      "id": "astro",
+      "name": "Astro",
+      "position": "WR",
+      "number": null,
+      "teamId": "nobles"
+    },
+    {
+      "id": "twix",
+      "name": "Twix",
+      "position": "WR",
+      "number": null,
+      "teamId": "nobles"
+    },
+    {
+      "id": "adriano",
+      "name": "Adriano",
+      "position": "RB",
+      "number": null,
+      "teamId": "nobles"
+    },
+    {
+      "id": "vxie",
+      "name": "Vxie",
+      "position": "OL",
+      "number": null,
+      "teamId": "nobles"
+    },
+    {
+      "id": "gxld",
+      "name": "Gxld",
+      "position": "OL",
+      "number": null,
+      "teamId": "nobles"
+    },
+    {
+      "id": "pawny",
+      "name": "Pawny",
+      "position": "OL",
+      "number": null,
+      "teamId": "nobles"
+    },
+    {
+      "id": "folapa",
+      "name": "Folapa",
+      "position": "FLEX",
+      "number": null,
+      "teamId": "nobles"
+    },
+    {
+      "id": "jelato",
+      "name": "Jelato",
+      "position": "FLEX",
+      "number": null,
+      "teamId": "nobles"
+    },
+    {
+      "id": "fronk",
+      "name": "Fronk",
+      "position": "FLEX",
+      "number": null,
+      "teamId": "nobles"
+    },
+    {
+      "id": "yoloswag",
+      "name": "Yoloswag",
+      "position": "QB",
+      "number": null,
+      "teamId": "primetime"
+    },
+    {
+      "id": "randy-newman",
+      "name": "Randy Newman",
+      "position": "QB",
+      "number": null,
+      "additionalRoles": [
+        "Flex"
+      ],
+      "teamId": "primetime"
+    },
+    {
+      "id": "nick-chubb",
+      "name": "Nick Chubb",
+      "position": "WR",
+      "number": null,
+      "teamId": "primetime"
+    },
+    {
+      "id": "tco",
+      "name": "TCO",
+      "position": "WR",
+      "number": null,
+      "teamId": "primetime"
+    },
+    {
+      "id": "papa-shock",
+      "name": "Papa Shock",
+      "position": "WR",
+      "number": null,
+      "teamId": "primetime"
+    },
+    {
+      "id": "light-skin-bandit",
+      "name": "Light Skin Bandit",
+      "position": "WR",
+      "number": null,
+      "teamId": "primetime"
+    },
+    {
+      "id": "fitz-jiffy",
+      "name": "Fitz Jiffy",
+      "position": "OL",
+      "number": null,
+      "teamId": "primetime"
+    },
+    {
+      "id": "srt-omg-ryu-line",
+      "name": "SRT OMG! RYU/LINE",
+      "position": "OL",
+      "number": null,
+      "teamId": "primetime"
+    },
+    {
+      "id": "aiden-washed",
+      "name": "Aiden(Washed)",
+      "position": "OL",
+      "number": null,
+      "teamId": "primetime"
+    },
+    {
+      "id": "buff-bagwell",
+      "name": "Buff Bagwell",
+      "position": "FLEX",
+      "number": null,
+      "teamId": "primetime"
+    },
+    {
+      "id": "mayo",
+      "name": "Mayo",
+      "position": "FLEX",
+      "number": null,
+      "teamId": "primetime"
     }
   ],
   "games": [],
@@ -791,10 +1241,6 @@
     {
       "id": "kalios",
       "name": "Kalios"
-    },
-    {
-      "id": "angy",
-      "name": "Angy"
     },
     {
       "id": "uki",
