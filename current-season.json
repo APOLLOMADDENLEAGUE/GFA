@@ -774,6 +774,31 @@
     "mvp": "assets/players/mvp-headshot.webp",
     "rocket man": "assets/players/rocket-man-headshot.webp",
     "sushi": "assets/players/sushi-headshot.webp",
-    "pulzy": "assets/players/pulzy-headshot.webp"
-  }
+    "pulzy": "assets/players/pulzy-headshot.webp",
+    "major syn": "assets/players/major-syn-headshot.webp",
+    "lyndeaux": "assets/players/lyndeaux-headshot.webp",
+    "alto": "assets/players/alto-headshot.webp",
+    "kalios": "assets/players/kalios-headshot.webp",
+    "angy": "assets/players/angy-headshot.webp",
+    "uki": "assets/players/uki-headshot.webp",
+    "death": "assets/players/death-headshot.webp",
+    "leadoffplague": "assets/players/leadoffplague-headshot.webp",
+    "pants": "assets/players/pants-headshot.webp",
+    "vishy": "assets/players/vishy-headshot.webp",
+    "davante": "assets/players/davante-headshot.webp"
+  },
+  "playerProfiles": [
+    {
+      "id": "kalios",
+      "name": "Kalios"
+    },
+    {
+      "id": "angy",
+      "name": "Angy"
+    },
+    {
+      "id": "uki",
+      "name": "Uki"
+    }
+  ]
 }
