@@ -1222,6 +1222,102 @@
       "position": "FLEX",
       "number": null,
       "teamId": "primetime"
+    },
+    {
+      "id": "lyndeaux",
+      "name": "[300] Lyndeaux",
+      "aliases": [
+        "Lyndeaux"
+      ],
+      "teamId": "spartans",
+      "position": "QB",
+      "number": null,
+      "portrait": "assets/players/lyndeaux-headshot.webp"
+    },
+    {
+      "id": "numms",
+      "name": "[300] numms",
+      "aliases": [
+        "numms"
+      ],
+      "teamId": "spartans",
+      "position": "WR",
+      "number": null
+    },
+    {
+      "id": "salty",
+      "name": "[300] Salty",
+      "aliases": [
+        "Salty"
+      ],
+      "teamId": "spartans",
+      "position": "WR",
+      "number": null
+    },
+    {
+      "id": "hypers",
+      "name": "[300] Hypers",
+      "aliases": [
+        "Hypers"
+      ],
+      "teamId": "spartans",
+      "position": "WR",
+      "number": null
+    },
+    {
+      "id": "visc",
+      "name": "[300] Visc",
+      "aliases": [
+        "Visc"
+      ],
+      "teamId": "spartans",
+      "position": "WR",
+      "number": null
+    },
+    {
+      "id": "alto",
+      "name": "[300] Alto",
+      "aliases": [
+        "Alto"
+      ],
+      "teamId": "spartans",
+      "position": "OL",
+      "number": null,
+      "portrait": "assets/players/alto-headshot.webp",
+      "additionalRoles": [
+        "Co-captain"
+      ]
+    },
+    {
+      "id": "uki",
+      "name": "[300] Uki",
+      "aliases": [
+        "Uki"
+      ],
+      "teamId": "spartans",
+      "position": "OL",
+      "number": null,
+      "portrait": "assets/players/uki-headshot.webp"
+    },
+    {
+      "id": "xtails",
+      "name": "[300] XTails",
+      "aliases": [
+        "XTails"
+      ],
+      "teamId": "spartans",
+      "position": "OL",
+      "number": null
+    },
+    {
+      "id": "dank",
+      "name": "[300] dank",
+      "aliases": [
+        "dank"
+      ],
+      "teamId": "spartans",
+      "position": "FLEX",
+      "number": null
     }
   ],
   "games": [],
@@ -1250,10 +1346,6 @@
     {
       "id": "kalios",
       "name": "Kalios"
-    },
-    {
-      "id": "uki",
-      "name": "Uki"
     }
   ]
 }
