@@ -1318,6 +1318,79 @@
       "teamId": "spartans",
       "position": "FLEX",
       "number": null
+    },
+    {
+      "id": "how11e",
+      "name": "How11e",
+      "teamId": "old-timers",
+      "position": "QB",
+      "number": null
+    },
+    {
+      "id": "club",
+      "name": "Club",
+      "teamId": "old-timers",
+      "position": "QB",
+      "number": null,
+      "additionalRoles": [
+        "WR"
+      ]
+    },
+    {
+      "id": "aquas",
+      "name": "Aquas",
+      "teamId": "old-timers",
+      "position": "WR",
+      "number": null
+    },
+    {
+      "id": "jig",
+      "name": "Jig",
+      "teamId": "old-timers",
+      "position": "WR",
+      "number": null
+    },
+    {
+      "id": "ethan",
+      "name": "Ethan",
+      "teamId": "old-timers",
+      "position": "WR",
+      "number": null
+    },
+    {
+      "id": "gumey",
+      "name": "Gumey",
+      "teamId": "old-timers",
+      "position": "OL",
+      "number": null
+    },
+    {
+      "id": "stach",
+      "name": "Stach",
+      "teamId": "old-timers",
+      "position": "OL",
+      "number": null
+    },
+    {
+      "id": "kalios",
+      "name": "Kalios",
+      "teamId": "old-timers",
+      "position": "OL",
+      "number": null
+    },
+    {
+      "id": "degradation",
+      "name": "Degradation",
+      "teamId": "old-timers",
+      "position": "OL",
+      "number": null
+    },
+    {
+      "id": "novatera",
+      "name": "NovaTera",
+      "teamId": "old-timers",
+      "position": "OL",
+      "number": null
     }
   ],
   "games": [],
@@ -1342,10 +1415,5 @@
     "vishy": "assets/players/vishy-headshot.webp",
     "davante": "assets/players/davante-headshot.webp"
   },
-  "playerProfiles": [
-    {
-      "id": "kalios",
-      "name": "Kalios"
-    }
-  ]
+  "playerProfiles": []
 }
