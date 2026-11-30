@@ -137,6 +137,15 @@
         "primary": "#f5bc24",
         "secondary": "#071a36"
       }
+    },
+    {
+      "id": "old-timers",
+      "name": "Old Timers",
+      "logo": "assets/teams/old-timers.webp",
+      "colors": {
+        "primary": "#d2a14d",
+        "secondary": "#171818"
+      }
     }
   ],
   "players": [
