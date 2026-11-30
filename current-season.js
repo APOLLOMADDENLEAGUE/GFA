@@ -3,7 +3,8 @@
  * Player: {id,name,aliases:[],teamId,position,positionDetail,additionalRoles:[],number,portrait,model,stats:{...archive stat keys}}.
  * playerPortraits maps normalized player names to portraits, including archived players without a current team.
  * playerProfiles lists named players whose current roster has not been supplied yet.
- * Game: {id,week,date (ISO 8601 with offset),homeTeamId,awayTeamId,status,
+ * schedule defines weekly playing windows and league breaks; no kickoff time is assumed.
+ * Game: {id,week,round,date (ISO 8601 with offset, or null),homeTeamId,awayTeamId,status,
  *        homeScore,awayScore}. A final result requires both scores.
  * Game log: {playerId,gameId,stats}; award: {playerId,label,detail}.
  */
@@ -26,9 +27,34 @@ window.GFASeason = (() => {
   const validScore = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
   const final = g => g.status === 'final' && validScore(g.homeScore) && validScore(g.awayScore);
   const timeValue = g => g.date ? Date.parse(g.date) : NaN;
-  const order = games => [...games].sort((a,b) => (Number(a.week) || Infinity) - (Number(b.week) || Infinity) || (timeValue(a) || Infinity) - (timeValue(b) || Infinity));
+  const order = games => [...games].sort((a,b) => (Number(a.week) || Infinity) - (Number(b.week) || Infinity) || (Number(a.round) || Infinity) - (Number(b.round) || Infinity) || (timeValue(a) || Infinity) - (timeValue(b) || Infinity));
+  const scheduleWeeks = () => season.schedule?.weeks || [];
+  const scheduleWeek = number => scheduleWeeks().find(w => w.number === Number(number));
+  const calendarDate = value => new Date(value + 'T12:00:00Z');
+  const calendarText = (value, options) => new Intl.DateTimeFormat('en-US', {...options,timeZone:'America/New_York'}).format(calendarDate(value));
+  function dateRange(window) {
+    const start=window.startsOn,end=window.endsOn;
+    const monthDay=value=>calendarText(value,{month:'short',day:'numeric'});
+    if(start.slice(0,7)===end.slice(0,7))return `${monthDay(start)}–${calendarText(end,{day:'numeric'})}, ${end.slice(0,4)}`;
+    if(start.slice(0,4)===end.slice(0,4))return `${monthDay(start)} – ${monthDay(end)}, ${end.slice(0,4)}`;
+    return `${calendarText(start,{month:'short',day:'numeric',year:'numeric'})} – ${calendarText(end,{month:'short',day:'numeric',year:'numeric'})}`;
+  }
+  function breakNotice() {
+    return (season.schedule?.breaks || []).map(rest=>{
+      const next=scheduleWeeks().find(w=>w.startsOn>rest.endsOn);
+      const resume=next?` Week ${next.number} starts ${calendarText(next.startsOn,{weekday:'long',month:'short',day:'numeric'})}.`:'';
+      return `<aside class="schedule-break" aria-label="${esc(rest.name)}"><strong>${esc(rest.name)} · ${esc(dateRange(rest))}</strong><span>All teams off.${esc(resume)}</span></aside>`;
+    }).join('');
+  }
+  function scheduleSummary() {
+    if(!season.schedule)return '';
+    return `<div class="schedule-summary" aria-label="Season format">${[[season.teams.length,'teams'],[season.schedule.gamesPerTeam,'games per team'],[season.schedule.gamesPerWeek,'games per week'],[scheduleWeeks().length,'playing weeks']].map(([value,text])=>`<span><strong>${esc(value)}</strong>${esc(text)}</span>`).join('')}</div>`;
+  }
   function dateMarkup(g) {
-    if (!g.date || !Number.isFinite(timeValue(g))) return '<span>Time to be announced</span>';
+    if (!g.date || !Number.isFinite(timeValue(g))) {
+      const week=scheduleWeek(g.week);
+      return week?`<span>${esc(dateRange(week))} · Time TBA</span>`:'<span>Time to be announced</span>';
+    }
     const date = new Date(g.date);
     const text = new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/New_York',timeZoneName:'short'}).format(date);
     return `<time datetime="${esc(g.date)}">${esc(text)}</time>`;
@@ -51,7 +77,7 @@ window.GFASeason = (() => {
       const own=perspective ? Number(g.homeTeamId===perspective?g.homeScore:g.awayScore) : null;
       const other=perspective ? Number(g.homeTeamId===perspective?g.awayScore:g.homeScore) : null;
       const result=done&&perspective ? (own>other?'W':own<other?'L':'T') : '';
-      return `<article class="season-game"><div class="season-game-meta"><span>${g.week ? `WEEK ${esc(g.week)}` : esc(label())}</span><span class="game-status ${done?'is-final':''}">${done ? (result ? `${result} · FINAL` : 'FINAL') : g.status==='postponed'?'POSTPONED':'UPCOMING'}</span></div><div class="season-matchup">${[g.awayTeamId,g.homeTeamId].map(id=>`<a href="${teamHref(id)}" class="season-game-team"><span class="season-logo">${logo(team(id))}</span><span>${esc(teamName(id))}<small>${id===g.homeTeamId?'HOME':'AWAY'}</small></span><strong>${done?esc(id===g.homeTeamId?g.homeScore:g.awayScore):'—'}</strong></a>`).join('')}</div><div class="season-game-time">${dateMarkup(g)}${opponent?`<span>${g.homeTeamId===perspective?'vs.':'at'} ${esc(teamName(opponent))}</span>`:''}</div></article>`;
+      return `<article class="season-game" data-game-id="${esc(g.id)}" data-week="${esc(g.week||'')}" data-round="${esc(g.round||'')}"><div class="season-game-meta"><span>${g.week ? `WEEK ${esc(g.week)}${g.round?` · GAME ${(g.round-1)%3+1}`:''}` : esc(label())}</span><span class="game-status ${done?'is-final':''}">${done ? (result ? `${result} · FINAL` : 'FINAL') : g.status==='postponed'?'POSTPONED':'UPCOMING'}</span></div><div class="season-matchup">${[g.awayTeamId,g.homeTeamId].map(id=>`<a href="${teamHref(id)}" class="season-game-team"><span class="season-logo">${logo(team(id))}</span><span>${esc(teamName(id))}<small>${id===g.homeTeamId?'HOME':'AWAY'}</small></span><strong>${done?esc(id===g.homeTeamId?g.homeScore:g.awayScore):'—'}</strong></a>`).join('')}</div><div class="season-game-time">${dateMarkup(g)}${opponent?`<span>${g.homeTeamId===perspective?'vs.':'at'} ${esc(teamName(opponent))}</span>`:''}</div></article>`;
     }).join('')}</div>`;
   }
   function teamsMarkup() {
@@ -62,19 +88,33 @@ window.GFASeason = (() => {
     }).join('')}</div>`;
   }
 
+  function scheduleGroups(games, perspective, heading='h2') {
+    if(!games.length)return scheduleMarkup(games,perspective);
+    const numbers=[...new Set(games.map(g=>Number(g.week)||0))].sort((a,b)=>a-b);
+    return `<div class="schedule-weeks">${numbers.map(number=>{
+      const week=scheduleWeek(number),title=number?`Week ${number}`:label();
+      return `<section class="schedule-week" data-schedule-week="${number}" aria-label="${esc(title)}"><div class="schedule-week-heading"><${heading}>${esc(title)}</${heading}>${week?`<p>${esc(dateRange(week))}</p>`:''}</div>${scheduleMarkup(games.filter(g=>(Number(g.week)||0)===number),perspective)}</section>`;
+    }).join('')}</div>`;
+  }
+
   function tabs(active) {
-    return `<nav class="season-nav" aria-label="${esc(label())} navigation">${[['home','Overview'],[`games/${season.id}`,'Schedule'],[`teams/${season.id}`,'Teams'],[`standings/${season.id}`,'Standings'],[`stats/${season.id}`,'Stats']].map(([href,text])=>`<a href="#${href}" ${active===text?'aria-current="page"':''}>${text}</a>`).join('')}</nav>`;
+    return `<nav class="season-nav" aria-label="${esc(label())} navigation">${[['home','Home'],[`teams/${season.id}`,'Teams'],[`stats/${season.id}`,'Stats'],[`games/${season.id}`,'Schedule']].map(([href,text])=>`<a href="#${href}" ${active===text?'aria-current="page"':''}>${text}</a>`).join('')}</nav>`;
   }
   function homePage() {
     const upcoming=order(season.games.filter(g=>!final(g))).slice(0,4);
     const recent=order(season.games.filter(final)).reverse().slice(0,4);
-    main.innerHTML=`<section class="hero season-hero"><img class="hero-img" src="assets/players.jpg?v=20261119-complete" alt="GFA Gridiron players"><div class="hero-content"><div class="eyebrow">${esc(season.status==='preseason'?'A NEW ERA':label())}</div><h1>GFA<br><em>SEASON ${esc(season.id)}</em></h1><p>New season. Same legacy.<br>The home of GFA’s next chapter.</p><span class="season-status">${esc(season.status==='preseason'?'PRESEASON':season.status==='complete'?'SEASON COMPLETE':'REGULAR SEASON')}</span><div class="actions"><a class="btn" href="#games/${enc(season.id)}">SEASON SCHEDULE</a><a class="btn secondary" href="#teams/${enc(season.id)}">EXPLORE TEAMS</a></div></div><span class="hero-label">GRIDIRON / GFA</span></section>${tabs('Overview')}<div class="wrap season-home"><section aria-labelledby="upcoming-title"><div class="section-head"><div><div class="eyebrow">${esc(label())}</div><h2 id="upcoming-title">UPCOMING GAMES</h2></div><a class="text-link" href="#games/${enc(season.id)}">Full schedule</a></div>${upcoming.length?scheduleMarkup(upcoming):season.games.length?empty('No upcoming games scheduled','Check the full schedule for completed games and future matchups.'):scheduleMarkup([])}</section>${recent.length?`<section class="season-section"><div class="section-head"><h2>LATEST RESULTS</h2></div>${scheduleMarkup(recent)}</section>`:''}<section class="season-section" aria-labelledby="season-teams-title"><div class="section-head"><h2 id="season-teams-title">SEASON ${esc(season.id)} TEAMS</h2><a class="text-link" href="#teams/${enc(season.id)}">All teams</a></div>${teamsMarkup()}</section><section class="season-history-card"><div><div class="eyebrow">FOUR SEASONS BUILT THE FOUNDATION</div><h2>THE LEGACY STAYS.</h2><p>Champions, players, stats, and results from Seasons 1–4 remain in the archive.</p></div><a class="btn secondary" href="#seasons">EXPLORE THE ARCHIVE</a></section><section class="season-event"><div><span class="tag">TURKEY BOWL TOURNAMENT WINNERS</span><h3>NO FEAST NO PEACE</h3><p>November 20, 2026</p></div><a class="text-link" href="halloween-horror-nights/#turkey-bowl-winners">View winners</a><a class="text-link" href="halloween-horror-nights/">Past tournament results</a></section></div>`;
+    main.innerHTML=`<section class="hero season-hero"><img class="hero-img" src="assets/players.jpg?v=20261119-complete" alt="GFA Gridiron players"><div class="hero-content"><div class="eyebrow">${esc(season.status==='preseason'?'A NEW ERA':label())}</div><h1>GFA<br><em>SEASON ${esc(season.id)}</em></h1><p>New season. Same legacy.<br>The home of GFA’s next chapter.</p><span class="season-status">${esc(season.status==='preseason'?'PRESEASON':season.status==='complete'?'SEASON COMPLETE':'REGULAR SEASON')}</span><div class="actions"><a class="btn" href="#games/${enc(season.id)}">SEASON SCHEDULE</a><a class="btn secondary" href="#teams/${enc(season.id)}">EXPLORE TEAMS</a></div></div><span class="hero-label">GRIDIRON / GFA</span></section>${tabs('Home')}<div class="wrap season-home"><section aria-labelledby="upcoming-title"><div class="section-head"><div><div class="eyebrow">${esc(label())}</div><h2 id="upcoming-title">UPCOMING GAMES</h2></div><a class="text-link" href="#games/${enc(season.id)}">Full schedule</a></div>${breakNotice()}${upcoming.length?scheduleMarkup(upcoming):season.games.length?empty('No upcoming games scheduled','Check the full schedule for completed games and future matchups.'):scheduleMarkup([])}</section>${recent.length?`<section class="season-section"><div class="section-head"><h2>LATEST RESULTS</h2></div>${scheduleMarkup(recent)}</section>`:''}<section class="season-section" aria-labelledby="season-teams-title"><div class="section-head"><h2 id="season-teams-title">SEASON ${esc(season.id)} TEAMS</h2><a class="text-link" href="#teams/${enc(season.id)}">All teams</a></div>${teamsMarkup()}</section><section class="season-history-card"><div><div class="eyebrow">FOUR SEASONS BUILT THE FOUNDATION</div><h2>THE LEGACY STAYS.</h2><p>Champions, players, stats, and results from Seasons 1–4 remain in the archive.</p></div><a class="btn secondary" href="#seasons">EXPLORE THE ARCHIVE</a></section><section class="season-event"><div><span class="tag">TURKEY BOWL TOURNAMENT WINNERS</span><h3>NO FEAST NO PEACE</h3><p>November 20, 2026</p></div><a class="text-link" href="halloween-horror-nights/#turkey-bowl-winners">View winners</a><a class="text-link" href="halloween-horror-nights/">Past tournament results</a></section></div>`;
     document.title=`${label()} | GFA Gridiron`;
   }
   function schedulePage() {
-    main.innerHTML=head(label(),'Schedule','Every matchup, upcoming game, and final result.')+tabs('Schedule')+`<div class="wrap"><div class="toolbar"><label>Team <select id="schedule-team"><option value="">All teams</option>${season.teams.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></label><label>Status <select id="schedule-status"><option value="all">All games</option><option value="upcoming">Upcoming</option><option value="final">Results</option></select></label></div><div id="season-schedule"></div><p class="notes">Game times are shown in Eastern Time.</p></div>`;
-    const draw=()=>{const id=document.querySelector('#schedule-team').value,status=document.querySelector('#schedule-status').value;const games=season.games.filter(g=>(!id||g.homeTeamId===id||g.awayTeamId===id)&&(status==='all'||(status==='final'?final(g):!final(g))));document.querySelector('#season-schedule').innerHTML=games.length?scheduleMarkup(games,id):empty(season.games.length?'No games match these filters':'Schedule coming soon',season.games.length?'Choose another team or status to see more games.':`${label()} matchups and game times will appear here once announced.`);};
-    document.querySelector('#schedule-team').onchange=draw;document.querySelector('#schedule-status').onchange=draw;draw();
+    main.innerHTML=head(label(),'Schedule','Every matchup, upcoming game, and final result.')+tabs('Schedule')+`<div class="wrap">${scheduleSummary()}${breakNotice()}<div class="toolbar schedule-filters"><label>Team <select id="schedule-team" aria-label="Team"><option value="">All teams</option>${season.teams.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></label><label>Week <select id="schedule-week" aria-label="Week"><option value="">All weeks</option>${scheduleWeeks().map(w=>`<option value="${w.number}">Week ${w.number} · ${esc(dateRange(w))}</option>`).join('')}</select></label><label>Status <select id="schedule-status" aria-label="Status"><option value="all">All games</option><option value="upcoming">Upcoming</option><option value="final">Results</option></select></label></div><p class="schedule-guidance">Play each matchup within its listed week. Exact game dates and times are TBA. Times, when assigned, are shown in Eastern Time.</p><p id="schedule-count" class="schedule-count" role="status"></p><div id="season-schedule"></div></div>`;
+    const draw=()=>{
+      const id=document.querySelector('#schedule-team').value,status=document.querySelector('#schedule-status').value,week=document.querySelector('#schedule-week').value;
+      const games=season.games.filter(g=>(!id||g.homeTeamId===id||g.awayTeamId===id)&&(!week||g.week===Number(week))&&(status==='all'||(status==='final'?final(g):!final(g))));
+      document.querySelector('#schedule-count').textContent=`${games.length} ${games.length===1?'matchup':'matchups'}`;
+      document.querySelector('#season-schedule').innerHTML=games.length?scheduleGroups(games,id):empty(season.games.length?'No games match these filters':'Schedule coming soon',season.games.length?'Choose another team, week, or status to see more games.':`${label()} matchups and game times will appear here once announced.`);
+    };
+    ['schedule-team','schedule-week','schedule-status'].forEach(id=>document.getElementById(id).onchange=draw);draw();
   }
   function teamsPageCurrent() { main.innerHTML=head(label(),'Teams','Meet the teams of GFA Season I.')+tabs('Teams')+`<div class="wrap">${teamsMarkup()}</div>`; }
   function standingsPageCurrent() {
@@ -93,7 +133,7 @@ window.GFASeason = (() => {
     const words=t.name.trim().split(/\s+/),last=words.pop();
     const status=season.status==='preseason'?'Preseason':season.status==='complete'?'Season complete':'Regular season';
     const summary=r.gp?`<div class="team-results-strip" aria-label="Season record">${[['RECORD',`${r.w}–${r.l}${r.t?`–${r.t}`:''}`],['GAMES PLAYED',r.gp],['POINTS FOR',r.pf],['POINTS AGAINST',r.pa]].map(([title,value])=>`<div><span>${title}</span><strong>${esc(value)}</strong></div>`).join('')}</div>`:'';
-    main.innerHTML=`<article class="team-profile" style="${colors(t)}"><section class="team-profile-hero"><div class="team-profile-wrap"><a class="profile-back" href="#teams/${enc(season.id)}">All ${esc(label())} teams</a><div class="team-profile-heading"><div class="team-profile-identity"><div class="team-profile-meta"><span>${esc(label())}</span><span class="team-profile-status">${esc(status)}</span></div><h1>${words.length?esc(words.join(' '))+'<br>':''}<span>${esc(last)}</span></h1><p>GRIDIRON 7V7</p></div><div class="team-profile-crest">${logo(t)}</div></div></div></section><div class="team-profile-content wrap">${summary}<div class="team-profile-sections"><section aria-labelledby="team-roster-title"><div class="section-head"><h2 id="team-roster-title">ROSTER</h2><span class="tag">${roster.length?`${roster.length} ${roster.length===1?'PLAYER':'PLAYERS'}`:'COMING SOON'}</span></div>${roster.length?`<div class="panel table-scroll"><table><thead><tr><th>PLAYER</th><th>NUMBER</th><th>POSITION</th></tr></thead><tbody>${roster.map(p=>`<tr><td><a class="roster-player" href="${playerHref(p)}">${playerImage(p)?`<img src="${esc(playerImage(p))}" alt="" loading="lazy">`:''}${esc(p.name)}</a></td><td>${p.number===undefined||p.number===null?'—':esc(p.number)}</td><td>${esc([p.positionDetail||p.position||'—',...(p.additionalRoles||[])].join(' · '))}</td></tr>`).join('')}</tbody></table></div>`:`<div class="team-profile-pending"><span class="team-pending-label">THE PLAYERS</span><h3>Roster coming soon.</h3><p>The ${esc(t.name)} roster and player positions will appear here when announced.</p></div>`}</section><section aria-labelledby="team-schedule-title"><div class="section-head"><h2 id="team-schedule-title">SCHEDULE</h2><span class="tag">SEASON ${esc(season.id)}</span></div>${games.length?scheduleMarkup(games,t.id):`<div class="team-profile-pending"><span class="team-pending-label">THE MATCHUPS</span><h3>Schedule coming soon.</h3><p>Opponents, game times, and results will be added here for ${esc(label())}.</p></div>`}</section></div></div></article>`;
+    main.innerHTML=`<article class="team-profile" style="${colors(t)}"><section class="team-profile-hero"><div class="team-profile-wrap"><a class="profile-back" href="#teams/${enc(season.id)}">All ${esc(label())} teams</a><div class="team-profile-heading"><div class="team-profile-identity"><div class="team-profile-meta"><span>${esc(label())}</span><span class="team-profile-status">${esc(status)}</span></div><h1>${words.length?esc(words.join(' '))+'<br>':''}<span>${esc(last)}</span></h1><p>GRIDIRON 7V7</p></div><div class="team-profile-crest">${logo(t)}</div></div></div></section><div class="team-profile-content wrap">${summary}<div class="team-profile-sections"><section aria-labelledby="team-roster-title"><div class="section-head"><h2 id="team-roster-title">ROSTER</h2><span class="tag">${roster.length?`${roster.length} ${roster.length===1?'PLAYER':'PLAYERS'}`:'COMING SOON'}</span></div>${roster.length?`<div class="panel table-scroll"><table><thead><tr><th>PLAYER</th><th>NUMBER</th><th>POSITION</th></tr></thead><tbody>${roster.map(p=>`<tr><td><a class="roster-player" href="${playerHref(p)}">${playerImage(p)?`<img src="${esc(playerImage(p))}" alt="" loading="lazy">`:''}${esc(p.name)}</a></td><td>${p.number===undefined||p.number===null?'—':esc(p.number)}</td><td>${esc([p.positionDetail||p.position||'—',...(p.additionalRoles||[])].join(' · '))}</td></tr>`).join('')}</tbody></table></div>`:`<div class="team-profile-pending"><span class="team-pending-label">THE PLAYERS</span><h3>Roster coming soon.</h3><p>The ${esc(t.name)} roster and player positions will appear here when announced.</p></div>`}</section><section aria-labelledby="team-schedule-title"><div class="section-head"><h2 id="team-schedule-title">SCHEDULE</h2><span class="tag">SEASON ${esc(season.id)}</span></div>${games.length?breakNotice()+`<p class="schedule-guidance">${esc(season.schedule?.gamesPerWeek||3)} games per week. Exact game dates and times TBA.</p>`+scheduleGroups(games,t.id,'h3'):`<div class="team-profile-pending"><span class="team-pending-label">THE MATCHUPS</span><h3>Schedule coming soon.</h3><p>Opponents, game times, and results will be added here for ${esc(label())}.</p></div>`}</section></div></div></article>`;
     document.title=`${t.name} | ${label()}`;
   }
 

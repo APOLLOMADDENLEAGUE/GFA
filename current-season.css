@@ -57,6 +57,24 @@
 @media(max-width:700px){.season-card-art{height:210px}.season-team-card h3{font-size:36px}.team-profile-wrap{padding-top:24px;padding-bottom:24px}.team-profile-hero .team-profile-heading{grid-template-columns:1fr;gap:14px;padding:8px 0 12px}.team-profile-identity{order:1}.team-profile-crest{order:0;max-width:330px;justify-self:center;aspect-ratio:1.8}.team-profile-crest img{max-height:200px}.team-profile-meta{font-size:14px;gap:12px}.team-profile .team-profile-heading h1{font-size:clamp(48px,13vw,80px);margin:24px 0 18px}.team-profile .team-profile-heading p{font-size:14px;letter-spacing:2px}.team-profile-content{padding-top:32px;padding-bottom:40px}.team-profile-sections{grid-template-columns:1fr;gap:34px}.team-profile .section-head h2{font-size:30px}.team-profile-pending{min-height:180px;padding:24px}.team-profile-pending h3{font-size:29px}.team-results-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.team-results-strip>div{padding:20px;border-bottom:1px solid #ffffff26}.team-results-strip>div:nth-child(2n){border-right:0}.team-results-strip>div:nth-last-child(-n+2){border-bottom:0}}
 @media(prefers-reduced-motion:reduce){.season-team-card{transition:none}.season-team-card:hover{transform:none}}
 
+/* Weekly schedule and league-wide rest dates. */
+.schedule-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:24px;padding:24px;background:#07152d;color:#fff}
+.schedule-summary>span{display:flex;flex-direction:column;gap:6px;font-size:14px;color:#d8e1f0}
+.schedule-summary strong{font:700 40px/1 'Barlow Condensed',Impact,sans-serif;color:#fff}
+.schedule-break{display:flex;flex-direction:column;gap:8px;padding:18px 22px;margin:0 0 24px;border:1px solid #d6deea;border-left:4px solid #ed243d;background:#f2f5fa;color:#17253d;font-size:15px;line-height:1.5}
+.schedule-break strong{font-size:16px}.schedule-break span{color:#4b5a70}
+.schedule-filters{align-items:flex-end;flex-wrap:wrap}.schedule-filters>label{min-width:0}.schedule-filters select{max-width:100%}
+.schedule-guidance{color:#637086;font-size:15px;line-height:1.6;margin:0 0 18px}
+.schedule-count{font-size:14px;font-weight:700;letter-spacing:.6px;color:#637086;margin:0 0 22px}
+.schedule-week+.schedule-week{margin-top:36px}
+.schedule-week-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:2px solid #dce2eb;margin-bottom:16px;padding-bottom:12px}
+.schedule-week-heading h2,.schedule-week-heading h3{font:700 28px/1.1 'Barlow Condensed',Impact,sans-serif;margin:0;letter-spacing:.4px;text-transform:uppercase}
+.schedule-week-heading p{font-size:15px;color:#637086;margin:0}
+.team-profile .schedule-break{background:#ffffff08;color:#fff;border-color:#ffffff26;border-left-color:var(--team-primary)}
+.team-profile .schedule-break span,.team-profile .schedule-guidance,.team-profile .schedule-week-heading p{color:var(--team-muted)}
+.team-profile .schedule-week-heading{border-color:#ffffff26}
+@media(max-width:700px){.schedule-summary{grid-template-columns:repeat(2,minmax(0,1fr));padding:20px;gap:22px}.schedule-break{padding:16px}.schedule-filters{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}.schedule-filters>label{width:100%}.schedule-filters select{width:100%}.schedule-week-heading{align-items:flex-start;flex-direction:column;gap:8px}}
+
 /* Sports player profiles for current-season rosters. */
 .athlete-page{color:#242424;background:#f0f1f3;min-height:650px;--athlete-line:#e3e4e7;--athlete-muted:#64666d}
 .athlete-header{background:#fff;border-top:4px solid var(--team-primary);border-bottom:1px solid var(--athlete-line)}
