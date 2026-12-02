@@ -913,7 +913,7 @@
         "Sacks": 2,
         "Pancakes": 0,
         "INTs": 1,
-        "Pass INTs": null,
+        "Pass INTs": 6,
         "Rush TDs": 1,
         "Blocks": 6,
         "Pass Yards": 1252,
@@ -972,7 +972,7 @@
         "Sacks": 0,
         "Pancakes": 1,
         "INTs": 4,
-        "Pass INTs": null,
+        "Pass INTs": 0,
         "Rush TDs": 0,
         "Blocks": 27,
         "Pass Yards": 0,
@@ -2101,7 +2101,6 @@
       },
       "statNotes": [
         "Matteh’s passing interceptions are derived from Hexxed’s six defensive interceptions.",
-        "Hexxed threw four interceptions; the individual split between MvP and Conr is not shown in the screenshots.",
         "Rushing attempts and negative YAC follow the screenshots."
       ]
     },
@@ -3812,7 +3811,7 @@
         "Attempts": 1,
         "Pass Yards": 0,
         "Pass TDs": 0,
-        "Pass INTs": null,
+        "Pass INTs": 0,
         "Rush Attempts": 0,
         "Rush Yards": 0,
         "Rush TDs": 0,
@@ -3838,7 +3837,7 @@
         "Attempts": 24,
         "Pass Yards": 525,
         "Pass TDs": 8,
-        "Pass INTs": null,
+        "Pass INTs": 4,
         "Rush Attempts": 0,
         "Rush Yards": 161,
         "Rush TDs": 1,
