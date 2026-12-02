@@ -1690,7 +1690,33 @@
       "name": "Astro",
       "position": "WR",
       "number": null,
-      "teamId": "nobles"
+      "teamId": "nobles",
+      "aliases": [
+        "astrodosa"
+      ],
+      "stats": {
+        "Tackles": 5,
+        "YAC": null,
+        "Rush TDs": 0,
+        "Sacks": 2,
+        "Pancakes": null,
+        "Receptions": 0,
+        "Pass TDs": 0,
+        "Pass Yards": 0,
+        "Rec TDs": 0,
+        "Rush Yards": 0,
+        "Game Score": 675,
+        "Attempts": 0,
+        "Completions": 0,
+        "INTs": 0,
+        "Pass INTs": 0,
+        "Rec Yards": 0,
+        "Scoreboard TDs": 0,
+        "Games Played": 1,
+        "Rush Attempts": null,
+        "Blocks": 56,
+        "Comp %": null
+      }
     },
     {
       "id": "twix",
@@ -1829,13 +1855,6 @@
     {
       "id": "jelato",
       "name": "Jelato",
-      "position": "FLEX",
-      "number": null,
-      "teamId": "nobles"
-    },
-    {
-      "id": "fronk",
-      "name": "Fronk",
       "position": "FLEX",
       "number": null,
       "teamId": "nobles"
@@ -2087,6 +2106,73 @@
       "name": "NovaTera",
       "teamId": "old-timers",
       "position": "OL",
+      "number": null
+    },
+    {
+      "id": "manwich01",
+      "name": "manwich01",
+      "teamId": "mambas",
+      "position": "OL",
+      "number": null,
+      "stats": {
+        "Tackles": 1,
+        "YAC": null,
+        "Rush TDs": 0,
+        "Sacks": 1,
+        "Pancakes": null,
+        "Receptions": 0,
+        "Pass TDs": 0,
+        "Pass Yards": 0,
+        "Rec TDs": 0,
+        "Rush Yards": 0,
+        "Game Score": 650,
+        "Attempts": 0,
+        "Completions": 0,
+        "INTs": 0,
+        "Pass INTs": 0,
+        "Rec Yards": 0,
+        "Scoreboard TDs": 0,
+        "Games Played": 1,
+        "Rush Attempts": null,
+        "Blocks": 57,
+        "Comp %": null
+      }
+    },
+    {
+      "id": "itskorr",
+      "name": "ItsKorr",
+      "teamId": "nobles",
+      "position": "WR",
+      "number": null,
+      "stats": {
+        "Tackles": 2,
+        "YAC": null,
+        "Rush TDs": 0,
+        "Sacks": 0,
+        "Pancakes": null,
+        "Receptions": 3,
+        "Pass TDs": 0,
+        "Pass Yards": 0,
+        "Rec TDs": 0,
+        "Rush Yards": 0,
+        "Game Score": 427,
+        "Attempts": 0,
+        "Completions": 0,
+        "INTs": 1,
+        "Pass INTs": 0,
+        "Rec Yards": 107,
+        "Scoreboard TDs": 0,
+        "Games Played": 1,
+        "Rush Attempts": null,
+        "Blocks": 11,
+        "Comp %": null
+      }
+    },
+    {
+      "id": "seen",
+      "name": "Seen",
+      "teamId": "nobles",
+      "position": null,
       "number": null
     }
   ],
@@ -4451,7 +4537,7 @@
         "Pass INTs": 0
       },
       "gameId": "i-r03-g03",
-      "playerId": null
+      "playerId": "manwich01"
     },
     {
       "sourceName": "Vxie",
@@ -4571,7 +4657,7 @@
         "Pass INTs": 0
       },
       "gameId": "i-r03-g03",
-      "playerId": null
+      "playerId": "astro"
     },
     {
       "sourceName": "Twix",
@@ -4661,7 +4747,7 @@
         "Pass INTs": 0
       },
       "gameId": "i-r03-g03",
-      "playerId": null
+      "playerId": "itskorr"
     }
   ],
   "awards": [],
