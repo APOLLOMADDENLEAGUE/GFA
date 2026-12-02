@@ -75,6 +75,22 @@
 .team-profile .schedule-week-heading{border-color:#ffffff26}
 @media(max-width:700px){.schedule-summary{grid-template-columns:repeat(2,minmax(0,1fr));padding:20px;gap:22px}.schedule-break{padding:16px}.schedule-filters{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}.schedule-filters>label{width:100%}.schedule-filters select{width:100%}.schedule-week-heading{align-items:flex-start;flex-direction:column;gap:8px}}
 
+.box-score-link{font-weight:700;color:var(--blue)}.team-profile .box-score-link{color:var(--team-primary)}
+.box-scoreboard{margin:24px 0;background:var(--navy);color:#fff;padding:24px}
+.box-scoreboard>p{font-size:14px;font-weight:700;letter-spacing:2px;margin:0 0 18px;text-align:center}
+.box-scoreboard>div{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.box-scoreboard a{display:flex;align-items:center;gap:14px;font-size:22px;font-weight:700;min-width:0}
+.box-scoreboard a>span:nth-child(2){flex:1}.box-scoreboard strong{font:700 48px/1 'Barlow Condensed',Impact,sans-serif}
+.box-team-comparison{margin-bottom:32px}.box-team-comparison th:first-child{text-align:left}
+.box-team-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;align-items:start}
+.box-team-stats{min-width:0}.box-team-stats>h2{font-size:34px;margin:0 0 22px}
+.box-stat-section{margin-bottom:24px;background:#fff;border:1px solid var(--line)}
+.box-stat-section h3{font-size:23px;padding:16px 18px;margin:0;border-bottom:1px solid var(--line)}
+.box-stat-section table{font-size:14px}.box-stat-section th,.box-stat-section td{padding:12px 10px;white-space:nowrap}
+.box-stat-section tbody th{font-weight:600;text-transform:none;letter-spacing:0;background:#fff;text-align:left;color:var(--ink)}
+.box-stat-section abbr{text-decoration:none}
+@media(max-width:900px){.box-team-columns{grid-template-columns:1fr}.box-scoreboard>div{grid-template-columns:1fr;gap:20px}.box-scoreboard{padding:20px}.box-scoreboard a{font-size:20px}.box-scoreboard strong{font-size:40px}}
+
 /* Sports player profiles for current-season rosters. */
 .athlete-page{color:#242424;background:#f0f1f3;min-height:650px;--athlete-line:#e3e4e7;--athlete-muted:#64666d}
 .athlete-header{background:#fff;border-top:4px solid var(--team-primary);border-bottom:1px solid var(--athlete-line)}

@@ -109,6 +109,10 @@ for (const [name, corrupt] of corruptions) {
   const copy = structuredClone(season); corrupt(copy);
   assert.throws(() => audit(copy), undefined, 'Verifier must reject ' + name);
 }
-assert.ok(season.games.every(g => g.date === null && g.status === 'scheduled' && g.homeScore === null && g.awayScore === null), 'Initial publication must not invent kickoff times or results');
+for (const game of season.games) {
+  assert.ok(['scheduled','postponed','final'].includes(game.status), 'Invalid game status');
+  if (game.status === 'final') assert.ok([game.homeScore,game.awayScore].every(score=>Number.isInteger(score)&&score>=0), 'Final games require both scores');
+  else assert.ok(game.homeScore===null&&game.awayScore===null, 'Unplayed games cannot have scores');
+}
 const fingerprint = createHash('sha256').update(JSON.stringify({teams:season.teams.map(t=>t.id),schedule:season.schedule,games:season.games})).digest('hex');
 console.log(JSON.stringify({validationPasses:100,passed:100,corruptionsRejected:corruptions.length,teams:16,totalGames:120,gamesPerTeam:15,uniqueOpponentsPerTeam:15,gamesPerTeamPerWeek:[3,3,3,3,3],leagueGamesPerWeek:[24,24,24,24,24],homeAway:'7/8 per team',maxConsecutiveHomeAway:2,weeks:season.schedule.weeks,christmasBreak:season.schedule.breaks[0],scheduleSha256:fingerprint},null,2));
