@@ -168,3 +168,5 @@
 .athlete-stats-table .athlete-pending-stats{color:#77717a;text-align:center;font-style:italic}
 
 .season-card-footer .season-card-link{color:color-mix(in srgb,var(--team-primary) 70%,#fff)}
+
+.box-team-columns.is-scoreboard{grid-template-columns:1fr}
