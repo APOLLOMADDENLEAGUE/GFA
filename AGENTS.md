@@ -10,6 +10,8 @@ YAC must show its exact supplied value, including zero or a negative value. When
 
 Career statistics include all recorded regular seasons, including the active season exactly once. Overview career summaries, their season table and total, Stats career totals, and the Career tab must agree. Show the active season as a separate row when it has recorded statistics. Recalculate averages and completion percentages from combined counts; never add percentages or average season averages. Keep incomplete career YAC unknown when any included season lacks it.
 
+Honor league rulings. Alien–Nobles (`i-r01-g01`) is an awarded Nobles win with all team and player statistics void. Awarded results count as a win/loss in standings, schedules, and team pages, even without numeric scores. Do not invent a forfeit score or retain the overturned score in points totals. Voided game logs must not appear in active game logs or season/career totals, including games played for player stats; rebuild aggregates from the remaining valid games. Keep the ruling visible on the result page and do not restore voided statistics when reimporting screenshots.
+
 Before publishing changes to statistics, their importer, or their display, run:
 
 ```sh

@@ -5,7 +5,8 @@
  * playerProfiles lists named players whose current roster has not been supplied yet.
  * schedule defines weekly playing windows and league breaks; no kickoff time is assumed.
  * Game: {id,week,round,date (ISO 8601 with offset, or null),homeTeamId,awayTeamId,status,
- *        homeScore,awayScore}. A final result requires both scores.
+ *        homeScore,awayScore}. A played final requires both scores. An awarded result
+ * uses resultType:'awarded', winnerTeamId and statsStatus:'void'; no score is invented.
  * Game log: {playerId (nullable until matched),sourceName,teamId,gameId,stats}; award: {playerId,label,detail}.
  */
 window.GFASeason = (() => {
@@ -69,7 +70,11 @@ window.GFASeason = (() => {
     return `--team-primary:${color(t?.colors?.primary) || '#07152d'};--team-secondary:${color(t?.colors?.secondary) || '#ed243d'}`;
   };
   const validScore = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
-  const final = g => g.status === 'final' && validScore(g.homeScore) && validScore(g.awayScore);
+  const awarded = g => g.status==='final'&&g.resultType==='awarded'&&[g.homeTeamId,g.awayTeamId].includes(g.winnerTeamId);
+  const final = g => g.status === 'final' && (awarded(g)||validScore(g.homeScore)&&validScore(g.awayScore));
+  const winner = g => awarded(g)?g.winnerTeamId:final(g)?Number(g.homeScore)>Number(g.awayScore)?g.homeTeamId:Number(g.awayScore)>Number(g.homeScore)?g.awayTeamId:null:null;
+  const outcome = (g,id) => !final(g)?'':winner(g)?winner(g)===id?'W':'L':'T';
+  const scoreText = (g,id) => !final(g)?'—':awarded(g)?outcome(g,id):String(id===g.homeTeamId?g.homeScore:g.awayScore);
   const timeValue = g => g.date ? Date.parse(g.date) : NaN;
   const order = games => [...games].sort((a,b) => (Number(a.week) || Infinity) - (Number(b.week) || Infinity) || (Number(a.round) || Infinity) - (Number(b.round) || Infinity) || (timeValue(a) || Infinity) - (timeValue(b) || Infinity));
   const scheduleWeeks = () => season.schedule?.weeks || [];
@@ -108,9 +113,13 @@ window.GFASeason = (() => {
     season.games.filter(final).forEach(g => {
       const h = rows.get(g.homeTeamId), a = rows.get(g.awayTeamId);
       if (!h || !a) return;
-      const hs=Number(g.homeScore), as=Number(g.awayScore);
-      h.gp++; a.gp++; h.pf+=hs; h.pa+=as; a.pf+=as; a.pa+=hs;
-      if (hs>as) {h.w++;a.l++;} else if(as>hs) {a.w++;h.l++;} else {h.t++;a.t++;}
+      h.gp++; a.gp++;
+      if(g.statsStatus!=='void'&&validScore(g.homeScore)&&validScore(g.awayScore)){
+        const hs=Number(g.homeScore),as=Number(g.awayScore);
+        h.pf+=hs;h.pa+=as;a.pf+=as;a.pa+=hs;
+      }
+      const winningTeam=winner(g);
+      if(winningTeam===g.homeTeamId){h.w++;a.l++;}else if(winningTeam===g.awayTeamId){a.w++;h.l++;}else{h.t++;a.t++;}
     });
     return [...rows.values()].sort((a,b) => ((b.w+b.t*.5)/(b.gp||1))-((a.w+a.t*.5)/(a.gp||1)) || (b.pf-b.pa)-(a.pf-a.pa) || a.team.name.localeCompare(b.team.name));
   }
@@ -118,10 +127,9 @@ window.GFASeason = (() => {
     if (!games.length) return empty('Schedule coming soon', `The ${label()} matchups and game times will appear here once announced.`);
     return `<div class="season-games">${order(games).map(g => {
       const done=final(g), opponent=perspective ? (g.homeTeamId===perspective ? g.awayTeamId : g.homeTeamId) : null;
-      const own=perspective ? Number(g.homeTeamId===perspective?g.homeScore:g.awayScore) : null;
-      const other=perspective ? Number(g.homeTeamId===perspective?g.awayScore:g.homeScore) : null;
-      const result=done&&perspective ? (own>other?'W':own<other?'L':'T') : '';
-      return `<article class="season-game" data-game-id="${esc(g.id)}" data-week="${esc(g.week||'')}" data-round="${esc(g.round||'')}"><div class="season-game-meta"><span>${g.week ? `WEEK ${esc(g.week)}${g.round?` · GAME ${(g.round-1)%3+1}`:''}` : esc(label())}</span><span class="game-status ${done?'is-final':''}">${done ? (result ? `${result} · FINAL` : 'FINAL') : g.status==='postponed'?'POSTPONED':'UPCOMING'}</span></div><div class="season-matchup">${[g.awayTeamId,g.homeTeamId].map(id=>`<a href="${teamHref(id)}" class="season-game-team"><span class="season-logo">${logo(team(id))}</span><span>${esc(teamName(id))}<small>${id===g.homeTeamId?'HOME':'AWAY'}</small></span><strong>${done?esc(id===g.homeTeamId?g.homeScore:g.awayScore):'—'}</strong></a>`).join('')}</div><div class="season-game-time">${dateMarkup(g)}${done?`<a class="box-score-link" href="${gameHref(g)}">Box score →</a>`:''}${opponent?`<span>${g.homeTeamId===perspective?'vs.':'at'} ${esc(teamName(opponent))}</span>`:''}</div></article>`;
+      const result=done&&perspective?outcome(g,perspective):'';
+      const resultLabel=awarded(g)?'OVERTURNED':'FINAL';
+      return `<article class="season-game" data-game-id="${esc(g.id)}" data-week="${esc(g.week||'')}" data-round="${esc(g.round||'')}"><div class="season-game-meta"><span>${g.week ? `WEEK ${esc(g.week)}${g.round?` · GAME ${(g.round-1)%3+1}`:''}` : esc(label())}</span><span class="game-status ${done?'is-final':''}">${done ? (result ? `${result} · ${resultLabel}` : resultLabel) : g.status==='postponed'?'POSTPONED':'UPCOMING'}</span></div><div class="season-matchup">${[g.awayTeamId,g.homeTeamId].map(id=>`<a href="${teamHref(id)}" class="season-game-team"><span class="season-logo">${logo(team(id))}</span><span>${esc(teamName(id))}<small>${id===g.homeTeamId?'HOME':'AWAY'}</small></span><strong>${esc(scoreText(g,id))}</strong></a>`).join('')}</div><div class="season-game-time">${dateMarkup(g)}${done?`<a class="box-score-link" href="${gameHref(g)}">${awarded(g)?'View ruling':'Box score →'}</a>`:''}${opponent?`<span>${g.homeTeamId===perspective?'vs.':'at'} ${esc(teamName(opponent))}</span>`:''}</div></article>`;
     }).join('')}</div>`;
   }
   function teamsMarkup() {
@@ -163,7 +171,7 @@ window.GFASeason = (() => {
   function teamsPageCurrent() { main.innerHTML=head(label(),'Teams','Meet the teams of GFA Season I.')+tabs('Teams')+`<div class="wrap">${teamsMarkup()}</div>`; }
   function standingsPageCurrent() {
     const rows=records();
-    main.innerHTML=head(label(),'Standings','Regular-season records and results.')+tabs('Standings')+`<div class="wrap">${rows.length?`<div class="panel table-scroll"><table><thead><tr><th>TEAM</th><th>W</th><th>L</th><th>T</th><th>PF</th><th>PA</th><th>DIFF</th></tr></thead><tbody>${rows.map(r=>`<tr><td><a href="${teamHref(r.team.id)}">${esc(r.team.name)}</a></td>${[r.w,r.l,r.t,r.pf,r.pa,r.pf-r.pa].map(n=>`<td>${fmt(n)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="notes">Ordered by winning percentage, then point differential. Official playoff tiebreakers will be applied when confirmed.</p>`:empty('Standings coming soon','The standings will be ready when the Season I teams are confirmed.')}</div>`;
+    main.innerHTML=head(label(),'Standings','Regular-season records and results.')+tabs('Standings')+`<div class="wrap">${rows.length?`<div class="panel table-scroll"><table><thead><tr><th>TEAM</th><th>W</th><th>L</th><th>T</th><th>PF</th><th>PA</th><th>DIFF</th></tr></thead><tbody>${rows.map(r=>`<tr><td><a href="${teamHref(r.team.id)}">${esc(r.team.name)}</a></td>${[r.w,r.l,r.t,r.pf,r.pa,r.pf-r.pa].map(n=>`<td>${fmt(n)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="notes">Ordered by winning percentage, then point differential. Official playoff tiebreakers will be applied when confirmed. Awarded results count toward wins and losses; voided games add no points or player statistics.</p>`:empty('Standings coming soon','The standings will be ready when the Season I teams are confirmed.')}</div>`;
   }
   function statsPageCurrent() {
     main.innerHTML=head(label(),'Player statistics','Season I performances, organized by stat category.')+tabs('Stats')+`<div class="wrap"><div class="toolbar"><label>Category <select id="current-stat-category">${Object.keys(seasonCategories()).map(k=>`<option>${k}</option>`).join('')}</select></label><input id="current-player-search" type="search" aria-label="Find a Season I player" placeholder="Search player name…"></div><div id="current-stats" class="panel"></div><p class="notes">${esc(scoringNote)}</p></div>`;
@@ -190,8 +198,8 @@ window.GFASeason = (() => {
     };
     const teamIds=[game.awayTeamId,game.homeTeamId];
     const comparison=game.teamStats?`<section class="box-team-comparison panel table-scroll" aria-label="Team statistics"><table><thead><tr><th>TEAM STATS</th>${teamIds.map(tid=>`<th>${esc(teamName(tid))}</th>`).join('')}</tr></thead><tbody>${['Total Yards','Pass Yards','Rush Yards','Comp %','Sacks','INTs','Tackles','Blocks','Pancakes'].map(k=>`<tr><th scope="row">${esc(k==='INTs'?'Interceptions':k)}</th>${teamIds.map(tid=>`<td>${stat(game.teamStats[tid]?.[k],k)}</td>`).join('')}</tr>`).join('')}</tbody></table></section>`:'';
-    main.innerHTML=head(label(),'Box score',`Week ${game.week} · Game ${(game.round-1)%3+1}`)+tabs('Schedule')+`<div class="wrap box-score-page"><a class="text-link" href="#games/${enc(season.id)}">← Season schedule</a><div class="box-scoreboard"><p>${final(game)?'FINAL':'UPCOMING'}</p><div>${teamIds.map(tid=>`<a href="${teamHref(tid)}"><span class="season-logo">${logo(team(tid))}</span><span>${esc(teamName(tid))}</span><strong>${final(game)?esc(tid===game.homeTeamId?game.homeScore:game.awayScore):'—'}</strong></a>`).join('')}</div></div>${comparison}<div class="box-team-columns${game.statSource==='scoreboard'?' is-scoreboard':''}">${teamIds.map(teamBox).join('')}</div>${game.statNotes?.length?`<p class="notes">${game.statNotes.map(esc).join(' ')}</p>`:''}</div>`;
-    document.title=`${teamName(game.awayTeamId)} ${game.awayScore??''}–${game.homeScore??''} ${teamName(game.homeTeamId)} | GFA Box Score`;
+    main.innerHTML=head(label(),awarded(game)?'Game result':'Box score',`Week ${game.week} · Game ${(game.round-1)%3+1}`)+tabs('Schedule')+`<div class="wrap box-score-page"><a class="text-link" href="#games/${enc(season.id)}">← Season schedule</a><div class="box-scoreboard"><p>${awarded(game)?'OVERTURNED':final(game)?'FINAL':'UPCOMING'}</p><div>${teamIds.map(tid=>`<a href="${teamHref(tid)}"><span class="season-logo">${logo(team(tid))}</span><span>${esc(teamName(tid))}</span><strong>${esc(scoreText(game,tid))}</strong></a>`).join('')}</div></div>${awarded(game)?`<section class="notice" aria-label="League ruling"><h2>${esc(teamName(game.winnerTeamId))} awarded win</h2><p>${(game.statNotes||['Game statistics are void and excluded from totals.']).map(esc).join(' ')}</p></section>`:`${comparison}<div class="box-team-columns${game.statSource==='scoreboard'?' is-scoreboard':''}">${teamIds.map(teamBox).join('')}</div>`}${!awarded(game)&&game.statNotes?.length?`<p class="notes">${game.statNotes.map(esc).join(' ')}</p>`:''}</div>`;
+    document.title=awarded(game)?`${teamName(game.winnerTeamId)} awarded win | GFA Game Result`:`${teamName(game.awayTeamId)} ${game.awayScore??''}–${game.homeScore??''} ${teamName(game.homeTeamId)} | GFA Box Score`;
   }
   function teamPageCurrent(id) {
     const t=team(id)||season.teams.find(t=>t.name===id);if(!t)return missing();

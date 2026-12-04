@@ -11,6 +11,7 @@ keys=[(l['gameId'],l.get('playerId') or l.get('sourceName')) for l in s['gameLog
 assert len(set(keys))==len(keys), 'Duplicate player game log'
 for log in s['gameLogs']:
     assert log['gameId'] in games and games[log['gameId']]['status']=='final'
+    assert games[log['gameId']].get('statsStatus')!='void','Voided game statistics must not count'
     assert log['stats']['Games Played']==1
     stats=log['stats']
     expected_tds=stats['Scoreboard TDs'] if stats.get('Scoreboard TDs') is not None else sum(stats.get(key) or 0 for key in ['Pass TDs','Rec TDs','Rush TDs','Other TDs'])
@@ -30,6 +31,12 @@ for game in s['games']:
     logs=[l for l in s['gameLogs'] if l['gameId']==game['id']]
     if game['status']!='final':
         assert not logs
+        continue
+    if game.get('statsStatus')=='void':
+        assert not logs and not game.get('teamStats'),game['id']
+        assert game.get('resultType')=='awarded'
+        assert game.get('winnerTeamId') in [game['homeTeamId'],game['awayTeamId']]
+        assert game['homeScore'] is None and game['awayScore'] is None
         continue
     assert len(logs)==14, game['id']
     for tid in [game['homeTeamId'],game['awayTeamId']]:
@@ -97,7 +104,13 @@ for game_id,expected in scoreboard_tds.items():
 assert sum(line(g,'sebb')['Recorded TDs'] for g in ['i-r03-g03','i-r01-g05'])==8
 assert sum(line(g,'jipper')['Recorded TDs'] for g in ['i-r03-g03','i-r01-g05'])==22
 assert sum(line(g,'meritor')['Recorded TDs'] for g in ['i-r03-g03','i-r01-g05'])==3
+ruling=games['i-r01-g01']
+assert ruling.get('resultType')=='awarded' and ruling.get('winnerTeamId')=='nobles'
+assert ruling.get('statsStatus')=='void'
+assert not any(log['gameId']==ruling['id'] for log in s['gameLogs'])
+assert all(not any(log['gameId']==ruling['id'] for log in s['gameLogs'] if log['playerId']==pid) for pid in players)
 print(json.dumps({'finalGames':sum(g['status']=='final' for g in s['games']),
+                  'voidedGames':sum(g.get('statsStatus')=='void' for g in s['games']),
                   'playerLogs':len(s['gameLogs']),
                   'playersWithSeasonStats':sum(bool(p.get('stats')) for p in s['players']),
                   'unlinkedNames':[l['sourceName'] for l in s['gameLogs'] if l['playerId'] is None],

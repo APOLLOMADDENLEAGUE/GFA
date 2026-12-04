@@ -23,7 +23,7 @@ for pid, names in {
     'exceptionally-medicore':['Exceptionally Mediocre'], 'velacrus':['Velcarus'],
     'lt-dan':['LT. Dan'], 'folapa':['folapafish'], 'munk':['drunken JEFFERY thug'],
     'milky':['MilkKY'], 'dongabe':['Donga-be'], 'fitz-jiffy':['FitzJiffy'],
-    'srt-omg-ryu-line':['SRT OMG!'], 'black-fish':['uf3'],
+    'srt-omg-ryu-line':['SRT OMG!'], 'black-fish':['uf3'], 'coleworld':['Cole'],
 }.items():
     alias(pid, *names)
 
@@ -205,6 +205,17 @@ scoreboard('mambas','primetime',66,18,{
  {'mambas':{'Total Yards':675,'Blocks':199,'Tackles':37,'Sacks':15,'INTs':7},
   'primetime':{'Total Yards':511,'Blocks':182,'Tackles':56,'Sacks':8,'INTs':3}})
 
+# Subsequent commissioner ruling: Nobles win Alien–Nobles; all game stats are void.
+overturned=next(game for game in season['games'] if game['id']=='i-r01-g01')
+overturned.update(homeScore=None,awayScore=None,resultType='awarded',winnerTeamId='nobles',statsStatus='void',
+    statNotes=['Result overturned by league ruling. Nobles are awarded the win. All team and player statistics from this game are void and excluded from totals.'])
+overturned.pop('teamStats',None)
+overturned.pop('statSource',None)
+season['gameLogs']=[log for log in season['gameLogs'] if log['gameId']!=overturned['id']]
+for index,result in enumerate(results):
+    if result['gameId']==overturned['id']:
+        results[index]={'gameId':overturned['id'],'resultType':'awarded','winnerTeamId':'nobles','statsStatus':'void'}
+
 # Retain each screenshot's TD credit even when its scoring type was not supplied.
 for log in season['gameLogs']:
     st=log['stats']
@@ -213,7 +224,9 @@ for log in season['gameLogs']:
 # Preserve complete totals; an unreported field in any game stays unknown.
 for player in season['players']:
     rows=[l['stats'] for l in season['gameLogs'] if l['playerId']==player['id']]
-    if not rows:continue
+    if not rows:
+        player.pop('stats',None)
+        continue
     stats={}
     for field in {key for row in rows for key in row if key!='Comp %'}:
         values=[row.get(field) for row in rows]
@@ -222,11 +235,11 @@ for player in season['players']:
     old=player.get('stats')
     player['stats']=old if old==stats else stats
 
-assert len(season['gameLogs'])==126
-assert len({(l['gameId'],l['playerId'] or l.get('sourceName')) for l in season['gameLogs']})==126
+assert len(season['gameLogs'])==112
+assert len({(l['gameId'],l['playerId'] or l.get('sourceName')) for l in season['gameLogs']})==112
 assert players['csn']['stats']['Receptions']==14 and players['csn']['stats']['Rec Yards']==379
 assert players['lunar']['stats']['Pass Yards']==889
 assert players['quan']['stats']['Tackles']==36
 assert players['mvp']['stats']['Pass INTs']==6
 path.write_text(json.dumps(season,ensure_ascii=False,indent=2)+'\n')
-print(json.dumps({'gamesAdded':results,'logs':126,'unlinkedNames':[l['sourceName'] for l in season['gameLogs'] if l['playerId'] is None]},indent=2))
+print(json.dumps({'gamesAdded':results,'logs':112,'unlinkedNames':[l['sourceName'] for l in season['gameLogs'] if l['playerId'] is None]},indent=2))

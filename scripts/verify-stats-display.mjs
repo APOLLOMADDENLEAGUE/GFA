@@ -36,6 +36,35 @@ const table=html=>({
 });
 const fmt=(value,key)=>value===null||value===undefined?(key==='YAC'?'N/A':'—'):typeof value==='number'?value.toLocaleString('en-US'):String(value);
 
+// Exercise an awarded decision alongside the two teams' valid played games.
+// A missing numeric score must not turn the decision into a tie or an upcoming game.
+const rulingId='i-r01-g01';
+const rulingGames=['i-r01-g01','i-r03-g01','i-r03-g03'];
+const rulingFixture={...season,games:season.games.filter(game=>rulingGames.includes(game.id))};
+site.init(rulingFixture);
+site.route('standings',['standings',season.id]);
+const standingRows=new Map(table(get('main').innerHTML).rows.map(row=>[row[0],row]));
+assert.deepEqual(standingRows.get('Nobles'),['Nobles','1','1','0','0','97','-97']);
+assert.deepEqual(standingRows.get('Alien'),['Alien','0','2','0','34','49','-15']);
+const rulingCard=html=>html.match(/<article[^>]+data-game-id="i-r01-g01"[\s\S]*?<\/article>/)?.[0]||'';
+for(const [teamId,result] of [['nobles','W'],['alien','L']]){
+  site.route('team',['team',season.id,teamId]);
+  const card=rulingCard(get('main').innerHTML);
+  assert(text(card).includes(result+' · OVERTURNED'),'Team schedule has the wrong awarded outcome');
+  assert.deepEqual([...card.matchAll(/<strong>(.*?)<\/strong>/g)].map(match=>text(match[1])),['W','L']);
+}
+get('#schedule-team').value='';get('#schedule-week').value='';get('#schedule-status').value='final';
+site.route('games',['games',season.id]);
+assert(rulingCard(get('#season-schedule').innerHTML).includes('OVERTURNED'),'Awarded decision missing from Results');
+site.route('game',['game',season.id,rulingId]);
+const rulingHTML=get('main').innerHTML;
+assert(text(rulingHTML).includes('Nobles awarded win'));
+assert(text(rulingHTML).includes('void and excluded from totals'));
+assert(!rulingHTML.includes('<table'),'Voided box-score tables are still visible');
+assert(!/\b106\b/.test(text(rulingHTML)),'Overturned score is still visible');
+assert(!season.gameLogs.some(log=>log.gameId===rulingId),'Voided player game log survived');
+site.init(season);
+
 get('#current-stat-category').value='Scoring';
 site.route('stats',['stats',season.id]);
 let rendered=table(get('#current-stats').innerHTML);
@@ -135,4 +164,4 @@ for(const player of season.players.filter(p=>p.stats)){
     }
   }
 }
-console.log(JSON.stringify({playersChecked:season.players.filter(p=>p.stats).length,gameLogValuesChecked:checked,careerIncludesCurrentSeason:'passed',careerSummaryMatchesTotals:'passed',seasonTDs:'passed',singleReceivingTDColumn:'passed',archiveYACAvailability:'passed',zeroYACPreserved:'passed',allSourceFields:'passed'}));
+console.log(JSON.stringify({playersChecked:season.players.filter(p=>p.stats).length,gameLogValuesChecked:checked,awardedResult:'passed',voidedStatsExcluded:'passed',careerIncludesCurrentSeason:'passed',careerSummaryMatchesTotals:'passed',seasonTDs:'passed',singleReceivingTDColumn:'passed',archiveYACAvailability:'passed',zeroYACPreserved:'passed',allSourceFields:'passed'}));

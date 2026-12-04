@@ -111,7 +111,12 @@ for (const [name, corrupt] of corruptions) {
 }
 for (const game of season.games) {
   assert.ok(['scheduled','postponed','final'].includes(game.status), 'Invalid game status');
-  if (game.status === 'final') assert.ok([game.homeScore,game.awayScore].every(score=>Number.isInteger(score)&&score>=0), 'Final games require both scores');
+  if (game.status === 'final'&&game.resultType==='awarded') {
+    assert.ok([game.homeTeamId,game.awayTeamId].includes(game.winnerTeamId),'Awarded result requires a winner');
+    assert.equal(game.statsStatus,'void','Overturned game statistics must be void');
+    assert.ok(game.homeScore===null&&game.awayScore===null,'No numeric forfeit score was assigned');
+  }
+  else if (game.status === 'final') assert.ok([game.homeScore,game.awayScore].every(score=>Number.isInteger(score)&&score>=0), 'Final games require both scores');
   else assert.ok(game.homeScore===null&&game.awayScore===null, 'Unplayed games cannot have scores');
 }
 const fingerprint = createHash('sha256').update(JSON.stringify({teams:season.teams.map(t=>t.id),schedule:season.schedule,games:season.games})).digest('hex');
