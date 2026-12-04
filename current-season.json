@@ -516,7 +516,33 @@
       "name": "Black Fish",
       "teamId": "hellhounds",
       "position": "OL",
-      "number": null
+      "number": null,
+      "aliases": [
+        "uf3"
+      ],
+      "stats": {
+        "Games Played": 1,
+        "Completions": 0,
+        "Attempts": 0,
+        "Pass Yards": 0,
+        "Pass TDs": 0,
+        "Pass INTs": 0,
+        "Rush Attempts": null,
+        "Rush Yards": 0,
+        "Rush TDs": 0,
+        "Receptions": 0,
+        "Rec Yards": 0,
+        "Rec TDs": 0,
+        "YAC": null,
+        "Tackles": 13,
+        "Sacks": 7,
+        "INTs": 0,
+        "Blocks": 40,
+        "Pancakes": null,
+        "Scoreboard TDs": 0,
+        "Game Score": 955,
+        "Comp %": null
+      }
     },
     {
       "id": "major-syn",
@@ -7595,7 +7621,7 @@
       "gameId": "i-r01-g08"
     },
     {
-      "playerId": null,
+      "playerId": "black-fish",
       "sourceName": "uf3",
       "sourcePosition": "OL",
       "teamId": "hellhounds",

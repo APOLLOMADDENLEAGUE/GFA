@@ -23,7 +23,7 @@ for pid, names in {
     'exceptionally-medicore':['Exceptionally Mediocre'], 'velacrus':['Velcarus'],
     'lt-dan':['LT. Dan'], 'folapa':['folapafish'], 'munk':['drunken JEFFERY thug'],
     'milky':['MilkKY'], 'dongabe':['Donga-be'], 'fitz-jiffy':['FitzJiffy'],
-    'srt-omg-ryu-line':['SRT OMG!'],
+    'srt-omg-ryu-line':['SRT OMG!'], 'black-fish':['uf3'],
 }.items():
     alias(pid, *names)
 
@@ -157,7 +157,7 @@ scoreboard('hellhounds','tapirs',78,6,{
   ['darksubject','DarkSubject','QB',23,34,543,0,0,65,2,4,0,0,9,2045],
   ['davante','Davante','WR',0,0,0,8,276,0,2,8,0,6,4,1631],
   ['gaminbruh','GaiminBruh','WR',0,0,0,5,95,0,22,4,0,3,2,1005],
-  [None,'uf3','OL',0,0,0,0,0,0,40,13,7,0,0,955],
+  ['black-fish','uf3','OL',0,0,0,0,0,0,40,13,7,0,0,955],
   ['exceptionally-medicore','Exceptionally Mediocre','OL',0,0,0,1,0,0,49,6,3,0,0,940],
   ['esitt','Esitt','WR',0,0,0,8,172,0,7,8,0,1,2,919],
   ['rocket-man','Rocket Man','OL',0,0,0,1,0,0,46,3,1,0,0,605]],
