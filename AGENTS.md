@@ -8,6 +8,8 @@ Every saved source statistic must be accessible from the game box score, Game Lo
 
 YAC must show its exact supplied value, including zero or a negative value. When YAC was not supplied, show N/A with a source-availability explanation; never invent zero. The Seasons 1–4 archive currently has no YAC field, and Scoreboard-only screenshots do not supply it. Verify the archived table, current-season row, and game log separately on mobile; numeric rendering alone does not establish a clear or correct table layout.
 
+Career statistics include all recorded regular seasons, including the active season exactly once. Overview career summaries, their season table and total, Stats career totals, and the Career tab must agree. Show the active season as a separate row when it has recorded statistics. Recalculate averages and completion percentages from combined counts; never add percentages or average season averages. Keep incomplete career YAC unknown when any included season lacks it.
+
 Before publishing changes to statistics, their importer, or their display, run:
 
 ```sh

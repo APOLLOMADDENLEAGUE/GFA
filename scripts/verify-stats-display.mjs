@@ -53,24 +53,55 @@ let checked=0;
 for(const player of season.players.filter(p=>p.stats)){
   site.route('player',['player',player.id]);
   const header=get('main').innerHTML;
+  const overview=get('#player-profile-content').innerHTML;
+  const overviewTable=table(overview);
+  const overviewTotal=cells(overview.match(/<tfoot>([\s\S]*?)<\/tfoot>/)?.[1]||'');
+  const names=new Set([player.name,...(player.aliases||[])].map(name=>name.trim().toLowerCase()));
+  const archived=[1,2,3,4].flatMap(n=>(archive.players[n]||[]).filter(row=>names.has(row['Player Name'].trim().toLowerCase())));
+  const sourceSeasons=[...archived,player.stats];
+  const totalFor=key=>sourceSeasons.reduce((sum,row)=>sum+Number(String(row[key]).replaceAll(',','')),0);
+  const expectedGames=totalFor('Games Played');
+  assert.equal(overviewTable.rows.filter(row=>row[0]==='Season '+season.id).length,1,`Overview omits or duplicates current season: ${player.name}`);
+  assert.equal(overviewTotal[overviewTable.columns.indexOf('GP')],fmt(expectedGames),`Overview career omits current games: ${player.name}`);
+  for(const [column,key] of [['REC','Receptions'],['YDS',player.position==='QB'?'Pass Yards':'Rec Yards'],['BLK','Blocks']]){
+    const index=overviewTable.columns.indexOf(column);
+    if(index>=0)assert.equal(overviewTotal[index],fmt(totalFor(key)),`Career ${column} omits current season: ${player.name}`);
+  }
+  if(overviewTable.columns.includes('AVG')){
+    const receptions=totalFor('Receptions');
+    const expectedAverage=receptions?(totalFor('Rec Yards')/receptions).toFixed(1):'—';
+    assert.equal(overviewTotal[overviewTable.columns.indexOf('AVG')],expectedAverage,`Career average must use combined yards and catches: ${player.name}`);
+  }
+  if(overviewTable.columns.includes('CMP%')){
+    const attempts=totalFor('Attempts'),completions=totalFor('Completions');
+    const expectedRate=Number.isFinite(completions)&&attempts?(100*completions/attempts).toFixed(1)+'%':'—';
+    assert.equal(overviewTotal[overviewTable.columns.indexOf('CMP%')],expectedRate,`Career completion rate must use combined completions and attempts: ${player.name}`);
+  }
   if(player.stats['Recorded TDs']>0&&(['QB','WR','RB'].includes(player.position)&&['Pass TDs','Rec TDs','Rush TDs'].some(key=>player.stats[key]===null)||['OL','LINE'].includes(player.position))){
     const td=header.match(/<dt>TD<\/dt><dd>([\s\S]*?)<\/dd>/)?.[1];
     assert.equal(text(td||'').replace('*',''),fmt(player.stats['Recorded TDs']),`Player summary hides known TDs: ${player.name}`);
   }
   assert(!/RECORDED TD|TDs \(recorded\)/.test(header),'Duplicate/internal TD label in summary');
   if(player.id==='sebb'){
-    const overview=get('#player-profile-content').innerHTML;
     const old=table(overview);
     assert.deepEqual(old.columns,['SEASON','GP','REC','YDS','TD','YAC','AVG']);
-    assert.deepEqual(old.rows.map(row=>row.slice(1)),[['7','47','857','8','N/A','18.2'],['5','30','550','6','N/A','18.3']]);
+    assert.deepEqual(old.rows.map(row=>row.slice(1)),[['2','38','680','8*','N/A','17.9'],['7','47','857','8','N/A','18.2'],['5','30','550','6','N/A','18.3']]);
+    assert.deepEqual(overviewTotal,['Career total','14','115','2,087','22*','N/A','18.1']);
     assert(overview.includes('YAC was not included in the Seasons 1–4 archive.'));
     assert(!overview.includes('RECORDED TD'));
+  }
+  if(player.id==='coleworld'){
+    assert.deepEqual(overviewTotal,['Career total','7','41','890','12','N/A','21.7']);
+    assert.equal(text(overview.match(/<dl class="athlete-career-summary">([\s\S]*?)<\/dl>/)?.[1]||''),'REC41YDS890TD12AVG21.7');
+    assert(overview.includes('REGULAR SEASON · S1–4 + SEASON I'));
   }
   get('#athlete-stat-category').value='Scoring';
   get('#athlete-stat-stage').value='players';
   buttons[1].onclick();
   const stats=table(get('#athlete-stat-table').innerHTML);
   assert.equal(stats.rows.find(row=>row[0]==='Season '+season.id)?.[stats.columns.indexOf('TD')],fmt(player.stats['Recorded TDs']),`Player stats hides TDs: ${player.name}`);
+  const statsTotal=cells(get('#athlete-stat-table').innerHTML.match(/<tfoot>([\s\S]*?)<\/tfoot>/)?.[1]||'');
+  assert.equal(statsTotal[stats.columns.indexOf('GP')],fmt(expectedGames),`Stats career omits current games: ${player.name}`);
   if(['sebb','csn'].includes(player.id)){
     get('#athlete-stat-category').value='Receiving';
     get('#athlete-stat-category').onchange();
@@ -82,6 +113,11 @@ for(const player of season.players.filter(p=>p.stats)){
     const career=cells(get('#athlete-stat-table').innerHTML.match(/<tfoot>([\s\S]*?)<\/tfoot>/)?.[1]||'');
     assert.equal(career[receiving.columns.indexOf('YAC')],'N/A','Missing historical YAC must not turn a partial total into zero');
   }
+  buttons[3].onclick();
+  const careerTable=table(get('#player-profile-content').innerHTML);
+  const careerTotal=cells(get('#player-profile-content').innerHTML.match(/<tfoot>([\s\S]*?)<\/tfoot>/)?.[1]||'');
+  assert.equal(careerTable.rows.filter(row=>row[0]==='Season '+season.id).length,1,`Career tab omits or duplicates current season: ${player.name}`);
+  assert.equal(careerTotal[careerTable.columns.indexOf('GP')],fmt(expectedGames),`Career tab omits current games: ${player.name}`);
   get('#athlete-log-category').value='All stats';
   buttons[2].onclick();
   const logs=table(get('#athlete-game-log-table').innerHTML);
@@ -99,4 +135,4 @@ for(const player of season.players.filter(p=>p.stats)){
     }
   }
 }
-console.log(JSON.stringify({playersChecked:season.players.filter(p=>p.stats).length,gameLogValuesChecked:checked,seasonTDs:'passed',singleReceivingTDColumn:'passed',archiveYACAvailability:'passed',zeroYACPreserved:'passed',allSourceFields:'passed'}));
+console.log(JSON.stringify({playersChecked:season.players.filter(p=>p.stats).length,gameLogValuesChecked:checked,careerIncludesCurrentSeason:'passed',careerSummaryMatchesTotals:'passed',seasonTDs:'passed',singleReceivingTDColumn:'passed',archiveYACAvailability:'passed',zeroYACPreserved:'passed',allSourceFields:'passed'}));
