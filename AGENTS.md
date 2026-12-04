@@ -4,7 +4,9 @@ Keep every statistic supplied in a result screenshot, including the Scoreboard T
 
 Scoreboard TDs can combine scoring types. Preserve the exact count as `Scoreboard TDs` and `Recorded TDs`; keep unsupported passing, receiving, rushing, and defensive splits unknown. Never substitute an unknown split with zero or hide the known TD count. For Box Score screenshots, `Recorded TDs` is the sum of the TD credits explicitly supplied for that player.
 
-Every saved source statistic must be accessible from the game box score, Game Log → All stats for linked players, and season/player statistics. `Recorded TDs` must appear on player summaries when the corresponding TD split is unavailable. Do not let an unavailable split erase a known TD total.
+Every saved source statistic must be accessible from the game box score, Game Log → All stats for linked players, and season/player statistics. Preserve known TD totals, but never add a second "Recorded TD" column alongside the regular TD column in a position table. Keep internal provenance fields out of public column headings. If a combined TD count is shown in the single TD column because its type is unknown, mark it with an asterisk and explain that limitation. Explicit scoring breakdowns must identify passing, receiving, and rushing separately.
+
+YAC must show its exact supplied value, including zero or a negative value. When YAC was not supplied, show N/A with a source-availability explanation; never invent zero. The Seasons 1–4 archive currently has no YAC field, and Scoreboard-only screenshots do not supply it. Verify the archived table, current-season row, and game log separately on mobile; numeric rendering alone does not establish a clear or correct table layout.
 
 Before publishing changes to statistics, their importer, or their display, run:
 
