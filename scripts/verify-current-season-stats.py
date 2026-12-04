@@ -12,6 +12,9 @@ assert len(set(keys))==len(keys), 'Duplicate player game log'
 for log in s['gameLogs']:
     assert log['gameId'] in games and games[log['gameId']]['status']=='final'
     assert log['stats']['Games Played']==1
+    stats=log['stats']
+    expected_tds=stats['Scoreboard TDs'] if stats.get('Scoreboard TDs') is not None else sum(stats.get(key) or 0 for key in ['Pass TDs','Rec TDs','Rush TDs','Other TDs'])
+    assert stats.get('Recorded TDs')==expected_tds, (log['gameId'],log.get('sourceName') or log['playerId'],'Missing TD credit')
     if log['playerId'] is None:
         assert log.get('sourceName') and log.get('teamId')
     else:
@@ -65,14 +68,35 @@ for pid,p in players.items():
             expected=None if any(v is None for v in values) else sum(values)
         assert value==expected,(pid,field,value,expected)
 
-assert sum(g['homeScore']+g['awayScore'] for g in s['games'] if g['status']=='final')==787
-assert players['csn']['stats']['Receptions']==14
-assert players['csn']['stats']['Rec Yards']==379
-assert players['lunar']['stats']['Pass Yards']==889
-assert players['lunar']['stats']['Completions']==38
-assert players['lunar']['stats']['Attempts']==56
-assert players['quan']['stats']['Tackles']==36
-assert players['mvp']['stats']['Pass INTs']==6
+def line(game_id,pid):
+    return next(l['stats'] for l in s['gameLogs'] if l['gameId']==game_id and l['playerId']==pid)
+
+# Check the original corrections per game so future games can add to season totals.
+assert line('i-r01-g03','csn')['Receptions']==14
+assert line('i-r01-g03','csn')['Rec Yards']==379
+assert line('i-r01-g03','lunar')['Pass Yards']==889
+assert line('i-r01-g03','lunar')['Completions']==38
+assert line('i-r01-g03','lunar')['Attempts']==56
+assert line('i-r01-g03','quan')['Tackles']==23
+assert line('i-r03-g01','quan')['Tackles']==13
+assert line('i-r01-g04','mvp')['Pass INTs']==2
+assert line('i-r03-g02','mvp')['Pass INTs']==4
+# Independent checks against the four supplied Scoreboard screenshots.
+# These values must survive imports, alias resolution, and season aggregation.
+scoreboard_tds={
+    'i-r03-g03':{'jipper':14,'sebb':6,'milky':1,'whitey':0,'dongabe':3,'meritor':2,'manwich01':0,'vxie':0,'gxld':0,'luck':0,'astro':0,'twix':0,'adriano':0,'itskorr':0},
+    'i-r01-g05':{'jipper':8,'sebb':2,'eden':4,'meritor':1,'flashover':0,'milky':0,'dongabe':1,'yoloswag':3,'nick-chubb':1,'srt-omg-ryu-line':0,'fitz-jiffy':0,'tco':0,'papa-shock':2,'buff-bagwell':0},
+    'i-r01-g06':{'gunslinger':11,'juju':5,'ralstoc':4,'deion':0,'cheesecake':0,'onkey':0,'avrell-reese':0,'qwack':1,'airman':0,'ty':0,'sean706':0,'jantz':2,'leadoffplague':1,'meat':0},
+    'i-r01-g08':{'darksubject':9,'davante':4,'gaminbruh':2,'black-fish':0,'exceptionally-medicore':0,'esitt':2,'rocket-man':0,'velacrus':1,'lt-dan':0,'spoof':1,'dome':0,'twhy':0,'Shaggy Tapir':0,'goodbadugly':0},
+}
+for game_id,expected in scoreboard_tds.items():
+    rows={(l['sourceName'] if l.get('sourceName') in expected else l.get('playerId') or l.get('sourceName')):l['stats'] for l in s['gameLogs'] if l['gameId']==game_id}
+    assert set(rows)==set(expected),(game_id,'Missing or duplicate player')
+    for pid,tds in expected.items():
+        assert rows[pid]['Scoreboard TDs']==rows[pid]['Recorded TDs']==tds,(game_id,pid,'TDs differ from source screenshot')
+assert sum(line(g,'sebb')['Recorded TDs'] for g in ['i-r03-g03','i-r01-g05'])==8
+assert sum(line(g,'jipper')['Recorded TDs'] for g in ['i-r03-g03','i-r01-g05'])==22
+assert sum(line(g,'meritor')['Recorded TDs'] for g in ['i-r03-g03','i-r01-g05'])==3
 print(json.dumps({'finalGames':sum(g['status']=='final' for g in s['games']),
                   'playerLogs':len(s['gameLogs']),
                   'playersWithSeasonStats':sum(bool(p.get('stats')) for p in s['players']),

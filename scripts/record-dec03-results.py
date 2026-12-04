@@ -205,6 +205,11 @@ scoreboard('mambas','primetime',66,18,{
  {'mambas':{'Total Yards':675,'Blocks':199,'Tackles':37,'Sacks':15,'INTs':7},
   'primetime':{'Total Yards':511,'Blocks':182,'Tackles':56,'Sacks':8,'INTs':3}})
 
+# Retain each screenshot's TD credit even when its scoring type was not supplied.
+for log in season['gameLogs']:
+    st=log['stats']
+    st['Recorded TDs']=st['Scoreboard TDs'] if st.get('Scoreboard TDs') is not None else sum(st.get(key) or 0 for key in ['Pass TDs','Rec TDs','Rush TDs','Other TDs'])
+
 # Preserve complete totals; an unreported field in any game stays unknown.
 for player in season['players']:
     rows=[l['stats'] for l in season['gameLogs'] if l['playerId']==player['id']]

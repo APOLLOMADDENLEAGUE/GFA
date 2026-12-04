@@ -1,0 +1,33 @@
+name: Validate statistics and player displays
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - current-season.json
+      - current-season.js
+      - app.js
+      - scripts/**
+      - .github/workflows/validate-stats.yml
+  pull_request:
+    paths:
+      - current-season.json
+      - current-season.js
+      - app.js
+      - scripts/**
+      - .github/workflows/validate-stats.yml
+
+permissions:
+  contents: read
+
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reconcile source statistics and season totals
+        run: python3 scripts/verify-current-season-stats.py
+      - name: Check player summaries, season leaders, and every game-log field
+        run: node scripts/verify-stats-display.mjs
+      - name: Check JavaScript syntax
+        run: node --check current-season.js && node --check app.js
