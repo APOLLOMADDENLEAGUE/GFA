@@ -242,7 +242,10 @@
         "Games Played": 1,
         "Comp %": null,
         "Recorded TDs": 5
-      }
+      },
+      "aliases": [
+        "Cole"
+      ]
     },
     {
       "id": "dootmean",
