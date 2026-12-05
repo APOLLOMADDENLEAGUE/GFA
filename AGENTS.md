@@ -14,11 +14,14 @@ Honor league rulings. Alien–Nobles (`i-r01-g01`) is an awarded Nobles win with
 
 December 4 results are imported by `scripts/record-dec04-results.py`. Preserve the confirmed identities: Sparks/Spxrks/yak is on Pink Kangaroos; Marrero is on PK and links to his archive; Dootmean and JBL (alias sjw) are on Ghost; CBZ moved to Tapirs. Keep a game's recorded team separate from a player's current roster. Tapirs–Pink Flamingos (`i-r02-g07`) combines two crash/restart parts into one appearance per player, with the corrected 33–26 score and one fewer Spoof passing TD and Goodbadugly receiving TD from the first part. Retain documented source discrepancies and reported team totals when individual rows were cut off; do not invent the missing player split. Against Burger People, all three Hexxed passing interceptions belong to MvP. Player summaries must preserve known combined TD credits even when the roster position's typed TD count is zero (Club's QB/WR case).
 
+Team statistics in `season-stats.js` use valid game's `teamStats[teamId]` and, only for missing fields, complete game-log snapshots keyed by both `gameId` and recorded `teamId`. Never sum current roster player aggregates. Transfers must leave all team totals unchanged. Yards allowed come from the opponent's saved game totals. Awarded decisions affect W/L and decision GP; voided games add no statistics or per-game denominator. Unknown or incomplete fields stay unknown. Typed TD leaders exclude incomplete splits and disclose the unavailable player count; total TD credits stay accessible. `stats-sort.js` provides keyboard-accessible column sorting across statistics tables, with unknown values last in either direction and career totals fixed in the footer.
+
 Before publishing changes to statistics, their importer, or their display, run:
 
 ```sh
 python3 scripts/verify-current-season-stats.py
 node scripts/verify-stats-display.mjs
+node scripts/verify-team-stats.mjs
 node --check current-season.js
 ```
 

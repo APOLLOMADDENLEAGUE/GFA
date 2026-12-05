@@ -21,6 +21,7 @@ const document={
 };
 const context=vm.createContext({window:{},document,console,Intl,URL,structuredClone});
 // Follow index.html: current-season.js loads before app.js defines shared helpers.
+vm.runInContext(fs.readFileSync(path.join(root,'season-stats.js'),'utf8'),context,{filename:'season-stats.js'});
 vm.runInContext(fs.readFileSync(path.join(root,'current-season.js'),'utf8'),context,{filename:'current-season.js'});
 const app=fs.readFileSync(path.join(root,'app.js'),'utf8').split("addEventListener('hashchange',route);")[0];
 vm.runInContext(app,context,{filename:'app.js'});
@@ -65,6 +66,24 @@ assert(!/\b106\b/.test(text(rulingHTML)),'Overturned score is still visible');
 assert(!season.gameLogs.some(log=>log.gameId===rulingId),'Voided player game log survived');
 site.init(season);
 
+// New team and leaders views must expose the model's game-owned values.
+site.route('stats',['stats',season.id,'teams','Overview']);
+const teamView=table(get('#current-team-stats').innerHTML);
+const displayedTeams=new Map(teamView.rows.map(row=>[row[0],row]));
+for(const row of context.window.GFAStats.teamTotals(season)){
+  for(const [column,key] of [['GP','Games Played'],['STATS GP','Stat Games'],['OFF YDS','Total Yards'],['YDS ALLOWED','Yards Allowed'],['DIFF','Point Differential'],['SACKS','Sacks'],['TKL','Tackles'],['DEF INT','INTs']]){
+    assert.equal(displayedTeams.get(row.name)?.[teamView.columns.indexOf(column)],fmt(row.stats[key]),`${row.name}: team ${column} is wrong`);
+  }
+}
+site.route('stats',['stats',season.id,'leaders']);
+assert.equal((get('main').innerHTML.match(/class="stat-leader-card"/g)||[]).length,16);
+assert(get('main').innerHTML.includes('Interceptions thrown'));
+assert(get('main').innerHTML.includes('Reported totals'));
+site.route('stats',['stats',season.id,'players','Passing','Pass%20INTs']);
+const interceptionsView=table(get('#current-stats').innerHTML);
+const expectedPasser=[...season.players.filter(p=>p.stats)].sort((a,b)=>(b.stats['Pass INTs']||0)-(a.stats['Pass INTs']||0)||a.name.localeCompare(b.name))[0];
+assert.equal(interceptionsView.rows[0][0],expectedPasser.name,'Encoded leader link sorts the wrong field');
+
 get('#current-stat-category').value='Scoring';
 site.route('stats',['stats',season.id]);
 let rendered=table(get('#current-stats').innerHTML);
@@ -74,9 +93,9 @@ const shown=new Map(rendered.rows.map(row=>[row[0],row]));
 for(const player of season.players.filter(p=>p.stats)){
   assert.equal(shown.get(player.name)?.[rendered.columns.indexOf('TD')],fmt(player.stats['Recorded TDs']),`Season TDs missing: ${player.name}`);
 }
-assert(Number(shown.get('Sebb')?.[2].replaceAll(',',''))>=8);
-assert(Number(shown.get('Jipper')?.[2].replaceAll(',',''))>=22);
-assert(Number(shown.get('Meritor')?.[2].replaceAll(',',''))>=3);
+assert(Number(shown.get('Sebb')?.[rendered.columns.indexOf('TD')].replaceAll(',',''))>=8);
+assert(Number(shown.get('Jipper')?.[rendered.columns.indexOf('TD')].replaceAll(',',''))>=22);
+assert(Number(shown.get('Meritor')?.[rendered.columns.indexOf('TD')].replaceAll(',',''))>=3);
 
 let checked=0;
 for(const player of season.players.filter(p=>p.stats)){
