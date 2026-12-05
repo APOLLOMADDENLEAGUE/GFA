@@ -120,8 +120,13 @@ for(const player of season.players.filter(p=>p.stats)){
     assert(!overview.includes('RECORDED TD'));
   }
   if(player.id==='coleworld'){
-    assert.deepEqual(overviewTotal,['Career total','7','41','890','12','N/A','21.7']);
-    assert.equal(text(overview.match(/<dl class="athlete-career-summary">([\s\S]*?)<\/dl>/)?.[1]||''),'REC41YDS890TD12AVG21.7');
+    // Cole's archive is 6 GP, 26 catches, 469 yards, 7 TDs. Add the active
+    // season so this regression continues to check the alias as games arrive.
+    const gp=6+player.stats['Games Played'],rec=26+player.stats.Receptions;
+    const yards=469+player.stats['Rec Yards'],td=7+player.stats['Rec TDs'];
+    const average=(yards/rec).toFixed(1);
+    assert.deepEqual(overviewTotal,['Career total',fmt(gp),fmt(rec),fmt(yards),fmt(td),'N/A',average]);
+    assert.equal(text(overview.match(/<dl class="athlete-career-summary">([\s\S]*?)<\/dl>/)?.[1]||''),`REC${fmt(rec)}YDS${fmt(yards)}TD${fmt(td)}AVG${average}`);
     assert(overview.includes('REGULAR SEASON · S1–4 + SEASON I'));
   }
   get('#athlete-stat-category').value='Scoring';
@@ -137,8 +142,8 @@ for(const player of season.players.filter(p=>p.stats)){
     const receiving=table(get('#athlete-stat-table').innerHTML);
     assert.deepEqual(receiving.columns,['SEASON','GP','REC','YDS','TD','YAC','AVG']);
     const current=receiving.rows.find(row=>row[0]==='Season '+season.id);
-    assert.equal(current[receiving.columns.indexOf('TD')],player.id==='sebb'?'8*':'2');
-    assert.equal(current[receiving.columns.indexOf('YAC')],player.id==='sebb'?'N/A':'0');
+    assert.equal(current[receiving.columns.indexOf('TD')],player.id==='sebb'?'8*':fmt(player.stats['Rec TDs']));
+    assert.equal(current[receiving.columns.indexOf('YAC')],player.id==='sebb'?'N/A':fmt(player.stats.YAC));
     const career=cells(get('#athlete-stat-table').innerHTML.match(/<tfoot>([\s\S]*?)<\/tfoot>/)?.[1]||'');
     assert.equal(career[receiving.columns.indexOf('YAC')],'N/A','Missing historical YAC must not turn a partial total into zero');
   }

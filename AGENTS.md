@@ -12,6 +12,8 @@ Career statistics include all recorded regular seasons, including the active sea
 
 Honor league rulings. Alien–Nobles (`i-r01-g01`) is an awarded Nobles win with all team and player statistics void. Awarded results count as a win/loss in standings, schedules, and team pages, even without numeric scores. Do not invent a forfeit score or retain the overturned score in points totals. Voided game logs must not appear in active game logs or season/career totals, including games played for player stats; rebuild aggregates from the remaining valid games. Keep the ruling visible on the result page and do not restore voided statistics when reimporting screenshots.
 
+December 4 results are imported by `scripts/record-dec04-results.py`. Preserve the confirmed identities: Sparks/Spxrks/yak is on Pink Kangaroos; Marrero is on PK and links to his archive; Dootmean and JBL (alias sjw) are on Ghost; CBZ moved to Tapirs. Keep a game's recorded team separate from a player's current roster. Tapirs–Pink Flamingos (`i-r02-g07`) combines two crash/restart parts into one appearance per player, with the corrected 33–26 score and one fewer Spoof passing TD and Goodbadugly receiving TD from the first part. Retain documented source discrepancies and reported team totals when individual rows were cut off; do not invent the missing player split. Against Burger People, all three Hexxed passing interceptions belong to MvP. Player summaries must preserve known combined TD credits even when the roster position's typed TD count is zero (Club's QB/WR case).
+
 Before publishing changes to statistics, their importer, or their display, run:
 
 ```sh

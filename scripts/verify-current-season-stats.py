@@ -6,6 +6,15 @@ from pathlib import Path
 s=json.loads((Path(__file__).resolve().parent.parent/'current-season.json').read_text())
 players={p['id']:p for p in s['players']}
 games={g['id']:g for g in s['games']}
+source_discrepancies={
+    'i-r02-g04':{'mambas':{'Pass Yards':{'passing':416,'receiving':375},'Pass TDs':{'passing':4,'receiving':3}}},
+    'i-r02-g05':{'red-clover':{'Completions':{'passing':26,'receiving':25}}},
+    'i-r02-g03':{'hexxed':{'Pass Yards':{'passing':713,'receiving':691}}},
+}
+reported_team_totals={
+    'i-r02-g07':{'tapirs':{'Blocks':245},'pink-flamingos':{'Blocks':240}},
+    'i-r03-g06':{'tapirs':{'Blocks':212},'red-clover':{'Blocks':248}},
+}
 assert len(players)==len(s['players'])
 keys=[(l['gameId'],l.get('playerId') or l.get('sourceName')) for l in s['gameLogs']]
 assert len(set(keys))==len(keys), 'Duplicate player game log'
@@ -20,7 +29,7 @@ for log in s['gameLogs']:
         assert log.get('sourceName') and log.get('teamId')
     else:
         assert log['playerId'] in players
-        assert log['teamId']==players[log['playerId']]['teamId']
+        assert log['teamId'] in [games[log['gameId']]['homeTeamId'],games[log['gameId']]['awayTeamId']]
     for field,value in log['stats'].items():
         if value is not None and field!='Comp %':
             assert isinstance(value,int), (log['gameId'],field,value)
@@ -28,6 +37,8 @@ for log in s['gameLogs']:
                 assert value>=0, (field,value)
 
 for game in s['games']:
+    assert game.get('statDiscrepancies',{})==source_discrepancies.get(game['id'],{})
+    assert game.get('statReportedTotals',{})==reported_team_totals.get(game['id'],{})
     logs=[l for l in s['gameLogs'] if l['gameId']==game['id']]
     if game['status']!='final':
         assert not logs
@@ -48,17 +59,31 @@ for game in s['games']:
                 continue
             values=[row.get(field) for row in rows]
             expected=None if any(v is None for v in values) else sum(values)
-            assert value==expected,(game['id'],tid,field,value,expected)
+            reported=game.get('statReportedTotals',{}).get(tid,{})
+            if field in reported:
+                assert expected is None and value==reported[field],(game['id'],tid,field)
+                assert sum(v for v in values if v is not None)<=value
+            else:
+                assert value==expected,(game['id'],tid,field,value,expected)
         assert team['Total Yards']==team['Pass Yards']+team['Rush Yards']
-        assert team['Pass Yards']==sum(r['Rec Yards'] for r in rows)
-        assert team['Completions']==sum(r['Receptions'] for r in rows)
+        discrepancies=game.get('statDiscrepancies',{}).get(tid,{})
+        for passing,receiving in [('Pass Yards','Rec Yards'),('Completions','Receptions')]:
+            pair={'passing':team[passing],'receiving':sum(r[receiving] for r in rows)}
+            if pair['passing']!=pair['receiving']:
+                assert discrepancies.get(passing)==pair,(game['id'],tid,passing,pair)
+            else:
+                assert passing not in discrepancies
         assert team['Comp %']==f"{100*team['Completions']/team['Attempts']:.1f}%"
         other=game['awayTeamId'] if tid==game['homeTeamId'] else game['homeTeamId']
         ints=[r['Pass INTs'] for r in rows]
         if all(i is not None for i in ints):
             assert sum(ints)==game['teamStats'][other]['INTs']
         if game.get('statSource')!='scoreboard':
-            assert sum(r['Pass TDs'] for r in rows)==sum(r['Rec TDs'] for r in rows)
+            pair={'passing':sum(r['Pass TDs'] for r in rows),'receiving':sum(r['Rec TDs'] for r in rows)}
+            if pair['passing']!=pair['receiving']:
+                assert discrepancies.get('Pass TDs')==pair,(game['id'],tid,pair)
+            else:
+                assert 'Pass TDs' not in discrepancies
 
 for pid,p in players.items():
     rows=[l['stats'] for l in s['gameLogs'] if l['playerId']==pid]
@@ -88,9 +113,27 @@ assert line('i-r01-g03','quan')['Tackles']==23
 assert line('i-r03-g01','quan')['Tackles']==13
 assert line('i-r01-g04','mvp')['Pass INTs']==2
 assert line('i-r03-g02','mvp')['Pass INTs']==4
+assert line('i-r02-g03','mvp')['Pass INTs']==3
+assert all(line('i-r02-g03',pid)['Pass INTs']==0 for pid in ['dong','azzeatinszn','conr'])
+assert line('i-r03-g05','csn')['YAC']==68
+assert line('i-r02-g04','csn')['YAC']==19
+assert line('i-r01-g02','jett')['YAC']==-9
+assert line('i-r02-g03','hyreek')['YAC']==-3
+assert line('i-r02-g07','spoof')['Pass TDs']==3
+assert line('i-r02-g07','goodbadugly')['Rec TDs']==1
+assert line('i-r02-g07','spoof')['Pass Yards']==255
+assert line('i-r02-g07','jantz')['Pass Yards']==586
+assert games['i-r02-g07']['homeScore']==26 and games['i-r02-g07']['awayScore']==33
+for pid,tid in [('spxrks','pink-kangaroos'),('marrero','pink-kangaroos'),('dootmean','ghost'),('jbl','ghost'),('cbz','tapirs')]:
+    assert players[pid]['teamId']==tid
+assert 'Sparks' in players['spxrks']['aliases'] and 'sjw' in players['jbl']['aliases']
 # Independent checks against the four supplied Scoreboard screenshots.
 # These values must survive imports, alias resolution, and season aggregation.
 scoreboard_tds={
+    'i-r03-g04':{'gunslinger':5,'dootmean':3,'jbl':1,'rj':0,'cheesecake':0,'juju':1,'ralstoc':0,'miskie':2,'mcburger':0,'levelingleo':0,'jett':2,'2tacos':0,'bobbittoo':0,'hyreek':0},
+    'i-r02-g08':{'darksubject':3,'esitt':2,'exceptionally-medicore':0,'davante':0,'gaminbruh':1,'rocket-man':0,'veresed':0,'how11e':4,'aquas':1,'stach':0,'kalios':0,'jig':0,'club':1,'pants':0},
+    'i-r02-g05':{'gunslinger':9,'ralstoc':6,'juju':1,'avrell-reese':1,'onkey':0,'cheesecake':0,'deion':0,'blurry':2,'bo-blazin':0,'bubblegum':1,'cj':0,'gardner':0,'alexander':0,'jbknuckles':0},
+    'i-r01-g02':{'matteh':5,'mai':1,'death':1,'juice':0,'bigbrobanana':0,'pulzy':0,'divinerloco':1,'miskie':0,'mcburger':0,'levelingleo':0,'jett':0,'2tacos':0,'bobbittoo':0,'hyreek':0},
     'i-r03-g03':{'jipper':14,'sebb':6,'milky':1,'whitey':0,'dongabe':3,'meritor':2,'manwich01':0,'vxie':0,'gxld':0,'luck':0,'astro':0,'twix':0,'adriano':0,'itskorr':0},
     'i-r01-g05':{'jipper':8,'sebb':2,'eden':4,'meritor':1,'flashover':0,'milky':0,'dongabe':1,'yoloswag':3,'nick-chubb':1,'srt-omg-ryu-line':0,'fitz-jiffy':0,'tco':0,'papa-shock':2,'buff-bagwell':0},
     'i-r01-g06':{'gunslinger':11,'juju':5,'ralstoc':4,'deion':0,'cheesecake':0,'onkey':0,'avrell-reese':0,'qwack':1,'airman':0,'ty':0,'sean706':0,'jantz':2,'leadoffplague':1,'meat':0},
