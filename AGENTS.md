@@ -24,7 +24,10 @@ Before publishing changes to statistics, their importer, or their display, run:
 python3 scripts/verify-current-season-stats.py
 node scripts/verify-stats-display.mjs
 node scripts/verify-team-stats.mjs
+node scripts/verify-league-features.mjs
 node --check current-season.js
 ```
 
 Resolve validation failures before publishing. Check affected TD counts on a rendered player profile, game log, and season leaderboard. Check newly supplied statistics against the original screenshots, including supplementary rows and explicit user corrections. Do not claim a complete scoring-type split when only a combined TD column was supplied.
+
+League exploration in `league-features.js` uses the same source data. Single-game records cover Season I only; archive player game logs are unavailable. Season/career records and comparisons merge confirmed aliases and include the active season once. Unknown totals are excluded and disclosed. Chart gaps remain gaps, including negative YAC. Matchup ranks use game-owned team totals. Never invent kickoff times, transfer dates, historical roster continuity, or missing TD splits. Confirmed roster moves currently recorded are Spxrks from Hexxed to Pink Kangaroos and CBZ from Ghost to Tapirs. Preserve the four primary navigation items.
