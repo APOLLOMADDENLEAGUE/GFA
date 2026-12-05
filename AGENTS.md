@@ -25,9 +25,14 @@ python3 scripts/verify-current-season-stats.py
 node scripts/verify-stats-display.mjs
 node scripts/verify-team-stats.mjs
 node scripts/verify-league-features.mjs
+node scripts/verify-league-hub.mjs
 node --check current-season.js
 ```
 
 Resolve validation failures before publishing. Check affected TD counts on a rendered player profile, game log, and season leaderboard. Check newly supplied statistics against the original screenshots, including supplementary rows and explicit user corrections. Do not claim a complete scoring-type split when only a combined TD column was supplied.
 
 League exploration in `league-features.js` uses the same source data. Single-game records cover Season I only; archive player game logs are unavailable. Season/career records and comparisons merge confirmed aliases and include the active season once. Unknown totals are excluded and disclosed. Chart gaps remain gaps, including negative YAC. Matchup ranks use game-owned team totals. Never invent kickoff times, transfer dates, historical roster continuity, or missing TD splits. Confirmed roster moves currently recorded are Spxrks from Hexxed to Pink Kangaroos and CBZ from Ghost to Tapirs. Preserve the four primary navigation items.
+
+Season I playoffs: 8 qualifiers, no byes, quarterfinals 1–8, 2–7, 3–6, 4–5. `playoff-rules.js` applies the NFL wild-card sequence without division/conference filters: head-to-head (a sweep for 3+ clubs), common games with at least four per tied club, combined-opponent strength of victory, strength of schedule, combined league points ranks, net points, net touchdowns, then an actual league coin toss. Restart after narrowing a tied group and after each selected seed. Preserve unresolved seed ranges when required data or a coin toss is unavailable. Never break a true tie alphabetically. Current seeds are projections; mark clinched/eliminated only when bounds guarantee the result, or the completed season resolves it.
+
+`league-plus.js` owns weekly recaps, universal alias search, milestones, followed-team views, theme preferences, and downloadable matchup graphics. Recaps use that week's valid game logs and recorded team IDs, not a current roster aggregate. Awarded decisions count in the week but add no points or performances. `league-content.json` stores confirmed weekly awards; empty awards remain unannounced, separate from statistical standouts. Highlights/replays were explicitly declined. Milestones use complete career counts including the active regular season once; unknown totals get no numeric progress. Personalization/theme are device-local preferences. Graphic scores and results must remain game-owned, including zero scores and awarded W/L without a fictional forfeit score. Keep all four primary navigation items.

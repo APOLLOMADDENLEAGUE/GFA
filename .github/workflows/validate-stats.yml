@@ -11,6 +11,10 @@ on:
       - stats-sort.js
       - league-features.js
       - league-design.css
+      - league-plus.js
+      - league-plus.css
+      - playoff-rules.js
+      - league-content.json
       - index.html
       - scripts/**
       - .github/workflows/validate-stats.yml
@@ -23,6 +27,10 @@ on:
       - stats-sort.js
       - league-features.js
       - league-design.css
+      - league-plus.js
+      - league-plus.css
+      - playoff-rules.js
+      - league-content.json
       - index.html
       - scripts/**
       - .github/workflows/validate-stats.yml
@@ -45,5 +53,7 @@ jobs:
         run: node scripts/verify-team-stats.mjs
       - name: Validate comparisons, records, matchup previews, and chart gaps
         run: node scripts/verify-league-features.mjs
+      - name: Validate playoff rules, weekly recaps, search, milestones, and graphics
+        run: node scripts/verify-league-hub.mjs
       - name: Check JavaScript syntax
-        run: node --check current-season.js && node --check app.js && node --check season-stats.js && node --check stats-sort.js && node --check league-features.js
+        run: node --check current-season.js && node --check app.js && node --check season-stats.js && node --check stats-sort.js && node --check league-features.js && node --check playoff-rules.js && node --check league-plus.js

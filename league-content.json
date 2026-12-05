@@ -1,0 +1,9 @@
+{
+  "playoffs": {
+    "qualifiers": 8,
+    "byes": 0,
+    "pairings": [[1, 8], [2, 7], [3, 6], [4, 5]],
+    "tiebreakers": "nfl-wild-card-no-divisions"
+  },
+  "weeklyAwards": []
+}

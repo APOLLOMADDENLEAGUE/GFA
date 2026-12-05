@@ -1,0 +1,195 @@
+/* Discovery, weekly coverage and device-local personalization. */
+.site-tools{display:flex;align-items:center;gap:5px;flex-shrink:0}
+.site-tool{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:9px 10px;font-size:13px;font-weight:600;border:0;background:transparent;border-radius:6px;color:#344d70;cursor:pointer}
+.site-tool svg,.follow-team-button svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.site-tool:hover{background:#eef3f9}.site-tool.has-followed-team svg{fill:#ed243d22;stroke:#d9233b}
+header{gap:18px}header>.archive-link{display:none}
+footer>.footer-brand{flex:0 0 auto}footer>p{flex:1 1 260px;min-width:220px;max-width:420px}
+footer>div{flex:1 1 600px;min-width:0;flex-wrap:wrap;justify-content:flex-end;gap:12px 22px}
+.plus-nav{gap:25px}.plus-nav a{font-size:14px}
+.plus-page-toolbar{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:24px}
+.plus-page-toolbar label,.search-options label,.milestone-controls label,.my-team-settings label{display:flex;gap:10px;align-items:center;font-size:14px;color:#62738a}
+.plus-page-toolbar select,.search-options select,.milestone-controls select,.my-team-settings select,.graphic-controls select,.graphic-controls input{min-height:44px;border:1px solid #c9d3e0;background-color:#fff;color:#152b49;border-radius:5px;padding:11px 36px 11px 12px;font-size:14px;min-width:0;max-width:100%}
+.plus-status{font-size:12px;letter-spacing:1px;font-weight:700;color:#3c5677;padding:7px 10px;background:#e8eef7;border-radius:4px}
+.plus-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:#dce4ee;border:1px solid #dce4ee;border-radius:10px;overflow:hidden;margin-bottom:22px}
+.plus-summary-grid>div{background:#fff;padding:22px;min-width:0}
+.plus-summary-grid strong{display:block;font:800 40px/1.1 'Barlow Condensed',Impact,sans-serif;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.plus-summary-grid span{display:block;font-size:14px;color:#6a7890;margin-top:8px}
+.plus-explanation{font-size:14px;line-height:1.7;color:#65758d;margin:18px 0 28px}
+.weekly-game-features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin:30px 0 40px}
+.weekly-game-feature{background:#07152d;color:#fff;padding:25px;border-radius:10px;position:relative;overflow:hidden;border-top:3px solid #ed243d;transition:transform .18s}
+.weekly-game-feature:hover{transform:translateY(-3px)}
+.weekly-game-feature>span{font-size:13px;font-weight:700;color:#becce0}
+.weekly-game-feature>div{display:flex;gap:18px;margin:24px 0 20px}
+.weekly-team-logo{width:62px;height:62px;display:flex;align-items:center;justify-content:center}
+.weekly-team-logo img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 5px 7px #0005)}
+.weekly-game-feature h3{font:700 22px/1.3 Barlow,Arial,sans-serif;text-transform:none;letter-spacing:-.4px;margin:0;overflow-wrap:anywhere}
+.weekly-game-feature p{font-size:14px;color:#9fb2cd;margin:13px 0 0}
+.weekly-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-bottom:35px}
+.weekly-stat-leader{background:#fff;border:1px solid #dce4ee;border-radius:9px;padding:23px;min-width:0}
+.weekly-stat-leader>span{font-size:14px;color:#63748d}
+.weekly-stat-leader>strong{font:800 43px/1.1 'Barlow Condensed',Impact,sans-serif;display:block;margin:12px 0 18px}
+.weekly-stat-leader>div{border-top:1px solid #e4eaf2;padding-top:12px;margin-top:12px;font-size:18px;font-weight:700}
+.weekly-stat-leader small{display:block;font-size:13px;font-weight:400;color:#6b7b93;margin-top:4px}
+.weekly-awards .feature-card-head{border-left:3px solid #ed243d}
+.weekly-award-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;padding:22px}
+.weekly-award-grid span{font-size:14px;color:#64748c}.weekly-award-grid h3{font-size:30px;margin:12px 0}.weekly-award-grid p{font-size:14px;color:#64748c}
+.weekly-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.weekly-results>a{display:flex;flex-direction:column;gap:10px;padding:20px;border:1px solid #dce4ee;border-radius:8px;background:#fff}
+.weekly-results>a>span{font-size:12px;color:#73839a;letter-spacing:1px;font-weight:700}.weekly-results strong{font-size:16px;line-height:1.4}.weekly-results small{font-size:13px;color:#42638c}
+/* Search is available from every page, including through Ctrl/Cmd+K. */
+.search-form{margin:0 0 23px}.search-form>label{display:block;font-size:15px;font-weight:700;margin-bottom:10px}
+.search-form>div{display:flex;gap:12px}.search-form input{min-height:54px;border-radius:7px;border:1px solid #c5d0df;background:#fff;color:#142b49;padding:14px 17px;font-size:18px;flex:1;min-width:0}
+.search-options{display:flex;gap:24px;flex-wrap:wrap}.search-page>#league-search-count{padding-left:0;padding-right:0}
+.search-result-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:17px}
+.search-result{display:flex;align-items:center;gap:16px;background:#fff;border:1px solid #dce4ee;border-radius:9px;padding:19px;min-width:0;transition:border-color .18s}
+.search-result:hover{border-color:#a5b4cb}.search-result-art{width:57px;height:65px;display:flex;align-items:center;justify-content:center;background:#edf2f8;border-radius:7px;flex-shrink:0;overflow:hidden;color:#496180}
+.search-result-art img{width:100%;height:100%;object-fit:contain}.search-result-art b{font:700 24px 'Barlow Condensed',Impact,sans-serif}
+.search-result>span:nth-child(2){min-width:0;display:flex;flex-direction:column;gap:5px}
+.search-result small{font-size:12px;color:#708098;letter-spacing:.7px;font-weight:700}.search-result strong{font-size:19px;line-height:1.15;overflow-wrap:anywhere}
+.search-result>span>span{font-size:13px;color:#63768f}.search-result em{font-size:13px;color:#506783;font-style:normal;overflow-wrap:anywhere}
+.search-suggestions{display:flex;gap:10px;flex-wrap:wrap}.search-suggestions a{background:#fff;border:1px solid #d7e1ee;border-radius:30px;padding:10px 17px;font-size:14px}
+/* Eight-team race; unresolved positions never acquire a fabricated seed. */
+.playoff-format{display:flex;align-items:center;gap:25px;flex-wrap:wrap;padding:22px 25px;background:#07152d;color:#c1cee1;border-radius:9px;margin-bottom:36px}
+.playoff-format strong{font:800 30px 'Barlow Condensed',Impact,sans-serif;color:#fff}.playoff-format span{font-size:14px}
+.playoff-pairings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.playoff-pairing{background:#fff;border:1px solid #dbe4ee;border-top:3px solid #ed243d;border-radius:8px;padding:18px;min-width:0}
+.playoff-pairing>span{font-size:12px;letter-spacing:1px;color:#75849b;font-weight:700}
+.playoff-pairing>div{display:flex;gap:10px;align-items:center;margin-top:18px;min-width:0}
+.playoff-pairing b{font-size:14px;color:#64758e;min-width:12px}.playoff-pairing strong{font-size:16px;line-height:1.25;overflow-wrap:anywhere;min-width:0}.playoff-pairing strong small{display:block;font-size:12px;color:#6d7b91;font-weight:400;margin-top:5px}
+.playoff-pairing-logo{width:35px;height:35px;flex-shrink:0;display:flex;align-items:center;justify-content:center}.playoff-pairing-logo img{width:100%;height:100%;object-fit:contain}
+.playoff-table td:nth-child(2),.playoff-table th:nth-child(2){text-align:left;min-width:160px}
+.playoff-table td:nth-child(2)>small{display:block;font-size:12px;color:#75859b;margin-top:5px}
+.playoff-table td:first-child{font-weight:700}.playoff-table td:last-child{font-size:13px;color:#65768f}
+.playoff-table tr[data-playoff-zone=field] td:first-child{color:#176449;border-left:3px solid #44a47d}
+.playoff-table tr[data-playoff-zone=cutline-tie] td:first-child{color:#976b10;border-left:3px solid #c39b39}
+.playoff-table tr.playoff-cutline td{border-top:3px solid #ed243d}
+.playoff-rules>summary{cursor:pointer;font-size:16px;font-weight:700;padding:21px 24px;min-height:54px}
+.playoff-rules>div{padding:0 24px 23px;font-size:14px;line-height:1.7;color:#5c6e89}.playoff-rules li{margin-bottom:6px}.playoff-rules a{font-weight:600;text-decoration:underline;text-underline-offset:4px}
+/* Milestones preserve unknown totals instead of displaying zero progress. */
+.milestone-controls{display:flex;gap:23px;align-items:center;flex-wrap:wrap;padding:22px}
+.milestone-controls label{flex:1;min-width:170px}.milestone-controls select{max-width:70%;width:100%}.milestone-controls>a{flex-shrink:0}
+.milestone-player-heading{margin:25px 0}.milestone-player-heading h2{font-size:47px;margin:0 0 10px}.milestone-player-heading p{color:#6a7b93;margin:0;font-size:14px}
+.milestone-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.milestone-card{background:#fff;border:1px solid #dbe4ee;border-radius:9px;padding:22px;min-width:0}
+.milestone-card>span:first-child{font-size:14px;color:#64758e}.milestone-card>div{display:flex;gap:9px;align-items:baseline;margin:13px 0 15px}
+.milestone-card strong{font:800 35px/1 'Barlow Condensed',Impact,sans-serif;letter-spacing:-.4px}.milestone-card small{font-size:15px;color:#74859e}
+.milestone-card progress{display:block;appearance:none;border:0;border-radius:20px;width:100%;height:7px;background:#e7edf5;overflow:hidden}
+.milestone-card progress::-webkit-progress-bar{background:#e7edf5;border-radius:20px}.milestone-card progress::-webkit-progress-value{background:#ed243d;border-radius:20px}.milestone-card progress::-moz-progress-bar{background:#ed243d;border-radius:20px}
+.milestone-card .milestone-unavailable{height:7px;background:repeating-linear-gradient(90deg,#dfe6ef 0,#dfe6ef 10px,transparent 10px,transparent 16px);border-radius:20px;display:block;margin:0}
+.milestone-card p{font-size:13px;line-height:1.5;color:#6b7b92;margin:12px 0 0}.milestone-reached{font-size:12px;font-weight:600;color:#2e6a52;display:inline-block;margin-top:14px}
+.profile-milestone-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:8px}
+.profile-milestone-grid .milestone-card{border:0;padding:17px;background:transparent}
+.profile-milestones .athlete-card-heading{gap:12px}.profile-milestones .athlete-card-heading a{font-size:13px;white-space:nowrap}
+.athlete-overview-grid>aside .profile-milestone-grid{grid-template-columns:1fr}
+.athlete-overview-grid>aside .profile-milestone-grid .milestone-card+.milestone-card{border-top:1px solid #e6ebf2;border-radius:0}
+.profile-milestone-grid .milestone-card strong{font-size:29px}
+/* A followed club is a device preference, never a source of team totals. */
+.follow-team-button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:10px 15px;background:#ffffff0b;border:1px solid #ffffff40;color:#fff;border-radius:5px;font-size:14px;font-weight:600;cursor:pointer}
+.follow-team-button:hover{background:#ffffff18}.follow-team-button.is-following{border-color:var(--team-primary,#ff556e);background:#ffffff13}.follow-team-button.is-following svg{fill:currentColor}
+.team-follow-action{margin-top:22px}.team-follow-action:empty{display:none}
+.favorite-home{display:flex;align-items:center;gap:22px;background:#07152d;color:#fff;border-radius:10px;padding:24px 27px;margin-bottom:25px}
+.favorite-home-logo{width:68px;height:68px;flex-shrink:0;display:flex;align-items:center;justify-content:center}.favorite-home-logo img{width:100%;height:100%;object-fit:contain}
+.favorite-home>div{flex:1;min-width:0}.favorite-home>div>span{font-size:12px;letter-spacing:1.4px;color:#9fb3cf;font-weight:700}.favorite-home h2{font-size:31px;margin:9px 0 7px}.favorite-home h2 small{font:600 17px Barlow,Arial,sans-serif;color:#bccbe0;margin-left:12px}.favorite-home p{font-size:14px;color:#9fb3cf;margin:0}
+.my-team-settings{display:flex;gap:22px;align-items:center;flex-wrap:wrap;padding:23px}.my-team-settings label{flex:1}.my-team-settings select{flex:1}.my-team-settings p{flex-basis:100%;font-size:13px;color:#72829b;margin:0}
+.my-team-banner{--team-primary:var(--followed-color);display:flex;align-items:center;gap:30px;padding:30px;background:radial-gradient(ellipse at 90% 20%,color-mix(in srgb,var(--followed-color) 23%,transparent),transparent 65%),#07152d;border-radius:12px;color:#fff;margin-bottom:27px}
+.my-team-banner>span{width:130px;height:130px;display:flex;justify-content:center;align-items:center;flex-shrink:0}.my-team-banner img{width:100%;height:100%;object-fit:contain}.my-team-banner>div{flex:1;min-width:0}
+.my-team-banner small{font-size:12px;letter-spacing:1px;color:#b1c4df}.my-team-banner h2{font-size:50px;margin:14px 0}.my-team-banner p{font-size:16px;color:#b3c6df}.my-team-banner .text-link{display:inline-block;font-size:14px}
+.my-team-game{display:flex;align-items:center;gap:13px;padding:17px 22px;border-bottom:1px solid #e6ecf4;min-width:0}.my-team-game:last-child{border-bottom:0}
+.my-team-game-logo{width:38px;height:38px;display:flex;justify-content:center;align-items:center;flex-shrink:0}.my-team-game-logo img{width:100%;height:100%;object-fit:contain}
+.my-team-game>span:nth-child(2){min-width:0;flex:1}.my-team-game b{font-size:16px}.my-team-game small{display:block;font-size:12px;color:#74849b;margin-top:4px}.my-team-game>strong{font-size:16px;white-space:nowrap}
+.my-team-players{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:20px 23px}
+.my-team-players>a{display:flex;flex-direction:column;gap:6px;padding:14px;background:#f5f7fb;border-radius:5px;min-width:0}.my-team-players span{font-size:12px;font-weight:600;color:#78879d}.my-team-players strong{font-size:16px;overflow-wrap:anywhere}
+/* A downloadable graphic uses precise league data, not generated text. */
+.graphic-studio{display:grid;grid-template-columns:320px minmax(0,1fr);gap:30px;align-items:start}
+.graphic-controls{padding:24px;display:flex;flex-direction:column;gap:22px}
+.graphic-controls label{display:flex;flex-direction:column;gap:10px;font-size:14px;color:#65778f;min-width:0}
+.graphic-controls input,.graphic-controls select{width:100%;font-size:14px}.graphic-controls .feature-note{padding:0;font-size:13px}
+.graphic-controls .btn{width:100%;font-size:14px}.graphic-controls .btn:disabled{opacity:.65;cursor:wait}
+.graphic-preview-frame{background:#0a1424;border:1px solid #27384f;border-radius:10px;overflow:hidden;min-width:0}
+#graphic-preview>svg{display:block;width:100%;height:auto;max-height:80vh}
+@media(max-width:1100px){.site-tool>span{display:none}.site-tool{width:42px;padding:8px}.playoff-pairings{grid-template-columns:repeat(2,minmax(0,1fr))}.search-result-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.graphic-studio{grid-template-columns:280px minmax(0,1fr)}}
+@media(max-width:700px){
+  footer>p{flex:1 1 200px;min-width:0}footer>div{flex-basis:100%;justify-content:flex-start}
+  header{gap:4px 10px;justify-content:space-between}header>.brand{order:0}header>.site-tools{order:1}header>nav{order:2;flex-basis:100%;margin-top:5px}.site-tools{gap:0}.site-tool{min-height:44px;width:42px}.site-tool>span{display:none}
+  .plus-nav{gap:23px}.plus-nav a{font-size:14px}.plus-page-toolbar label{font-size:14px}
+  .plus-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.plus-summary-grid>div{padding:19px}.plus-summary-grid strong{font-size:34px}.plus-summary-grid span{font-size:13px}
+  .weekly-game-features{grid-template-columns:1fr;gap:16px;margin:24px 0 32px}.weekly-game-feature{padding:22px}.weekly-game-feature>div{margin:19px 0}.weekly-game-feature h3{font-size:22px}.weekly-team-logo{width:55px;height:55px}
+  .weekly-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.weekly-stat-leader{padding:18px}.weekly-stat-leader>strong{font-size:35px}.weekly-stat-leader>span{font-size:13px}.weekly-stat-leader>div{font-size:16px}.weekly-stat-leader small{font-size:12px}
+  .weekly-award-grid,.weekly-results{grid-template-columns:1fr}.weekly-results>a{padding:18px}
+  .search-form>div{gap:8px}.search-form input{font-size:16px;padding:13px}.search-form .btn{padding:12px 15px}.search-options{gap:16px}.search-options label{width:100%;justify-content:space-between}.search-options select{max-width:67%;flex:1}.search-result-grid{grid-template-columns:1fr}.search-result{padding:17px}.search-result strong{font-size:19px}
+  .playoff-format{gap:13px;padding:20px}.playoff-format>span{width:100%;font-size:13px}.playoff-pairings{gap:13px}.playoff-pairing{padding:15px}.playoff-pairing>div{gap:8px}.playoff-pairing strong{font-size:14px}.playoff-pairing-logo{width:28px;height:28px}.playoff-table td:nth-child(2)>small{font-size:12px}.playoff-rules>summary{font-size:15px;padding:19px}.playoff-rules>div{padding:0 19px 21px;font-size:14px}
+  .milestone-controls{padding:19px;gap:17px}.milestone-controls label{width:100%;flex:auto;justify-content:space-between;min-width:0}.milestone-controls select{max-width:70%}.milestone-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.milestone-card{padding:18px}.milestone-card strong{font-size:30px}.milestone-card small{font-size:13px}.milestone-card>div{flex-wrap:wrap;gap:5px}.milestone-card p{font-size:12px}.milestone-player-heading h2{font-size:41px}.profile-milestone-grid{grid-template-columns:1fr}
+  .favorite-home{padding:21px;gap:15px;flex-wrap:wrap}.favorite-home-logo{width:55px;height:55px}.favorite-home h2{font-size:29px}.favorite-home h2 small{display:block;margin:6px 0 0;font-size:15px}.favorite-home .btn{width:100%;margin-top:4px}
+  .my-team-settings{padding:19px;gap:18px}.my-team-settings label{flex-basis:100%;justify-content:space-between}.my-team-settings select{max-width:68%}.my-team-banner{padding:24px;gap:19px;flex-wrap:wrap}.my-team-banner>span{width:86px;height:86px}.my-team-banner>div{flex-basis:calc(100% - 110px)}.my-team-banner h2{font-size:36px;overflow-wrap:anywhere}.my-team-banner p{font-size:14px}.my-team-banner small{font-size:12px;line-height:1.5}.my-team-banner .follow-team-button{width:100%}
+  .my-team-game{padding:17px;gap:10px}.my-team-game-logo{width:32px;height:32px}.my-team-game b{font-size:14px}.my-team-game>strong{font-size:14px}.my-team-players{grid-template-columns:repeat(2,minmax(0,1fr));padding:17px;gap:10px}.my-team-players>a{padding:13px}.my-team-players strong{font-size:15px}
+  .graphic-studio{grid-template-columns:1fr;gap:22px}.graphic-controls{padding:20px;gap:18px}.graphic-controls input,.graphic-controls select{font-size:14px}#graphic-preview>svg{max-height:none}
+}
+/* Dark mode follows an explicit choice or the device preference. */
+:root[data-theme=dark]{--ink:#e5edf8;--muted:#a6b6cd;--line:#2b3b53;--paper:#0b1423;--blue:#8ebdff;color-scheme:dark}
+[data-theme=dark] body{background:#0b1423;color:#e5edf8}
+[data-theme=dark] header,[data-theme=dark] .season-nav,[data-theme=dark] .feature-nav,[data-theme=dark] .league-score-strip{background:#111e31;border-color:#29394f;color:#e5edf8}
+[data-theme=dark] .site-tool{color:#c6d6ed}[data-theme=dark] .site-tool:hover{background:#243651}
+[data-theme=dark] nav a,[data-theme=dark] .archive-link{color:#b1c2d9}[data-theme=dark] nav a.active,[data-theme=dark] nav a[aria-current=page]{color:#f3f7ff}
+[data-theme=dark] .score-strip-label,[data-theme=dark] .score-tile{border-color:#2b3b51}[data-theme=dark] .score-tile:hover{background:#20314a}
+[data-theme=dark] .score-strip-label>span,[data-theme=dark] .score-strip-label small,[data-theme=dark] .score-tile-status{color:#a4b6cf}
+[data-theme=dark] .score-tile-team strong{color:#a5b7d0}[data-theme=dark] .score-tile-team .score-winner{color:#f0f6ff}
+[data-theme=dark] .score-strip-controls button{background:#1c2e49;border-color:#324762;color:#d6e4f6}
+[data-theme=dark] .panel,[data-theme=dark] .season-game,[data-theme=dark] .season-empty,[data-theme=dark] .award,[data-theme=dark] .season-card,[data-theme=dark] .stat-leader-card,[data-theme=dark] .league-explore-card,[data-theme=dark] .league-feature-card,[data-theme=dark] .athlete-card,[data-theme=dark] .weekly-stat-leader,[data-theme=dark] .weekly-results>a,[data-theme=dark] .search-result,[data-theme=dark] .playoff-pairing,[data-theme=dark] .milestone-card{background:#142136;border-color:#2b3d56;color:#e7effc;box-shadow:0 8px 26px #0000000b}
+[data-theme=dark] .season-game:hover,[data-theme=dark] .league-explore-card:hover,[data-theme=dark] .search-result:hover{border-color:#526b8e}
+[data-theme=dark] .feature-card-head,[data-theme=dark] .stat-leader-heading,[data-theme=dark] .stat-leader-row,[data-theme=dark] .stat-leader-coverage,[data-theme=dark] .key-player-row{border-color:#2a3d57}
+[data-theme=dark] .feature-note,[data-theme=dark] .feature-muted,[data-theme=dark] .feature-kicker,[data-theme=dark] .plus-explanation,[data-theme=dark] .league-explore-card p,[data-theme=dark] .stats-description,[data-theme=dark] .stat-sort-help,[data-theme=dark] .schedule-guidance,[data-theme=dark] .schedule-count,[data-theme=dark] .schedule-week-heading p{color:#a6b8d1}
+[data-theme=dark] .league-explore-card>span{color:#ff8495}
+[data-theme=dark] .game-status{color:#c1d4ed;background:#20334f}[data-theme=dark] .game-status.is-final{color:#9bd9ba;background:#214338}
+[data-theme=dark] .season-game-time,[data-theme=dark] .season-game-meta,[data-theme=dark] .season-game-team small{color:#a9bdd7;border-color:#2b3d55}
+[data-theme=dark] .schedule-break{background:#182a44;border-color:#324963;border-left-color:#ff4f6c;color:#e3edfa}[data-theme=dark] .schedule-break span{color:#b2c6df}
+[data-theme=dark] .schedule-week-heading{border-color:#30445f}
+[data-theme=dark] input,[data-theme=dark] select{background-color:#192d48;color:#edf4ff;border-color:#3b5270}
+[data-theme=dark] select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' viewBox='0 0 12 8'%3E%3Cpath stroke='%23bdcde5' stroke-width='1.7' d='m1 1 5 5 5-5'/%3E%3C/svg%3E")}
+[data-theme=dark] .toolbar label,[data-theme=dark] .comparison-controls label,[data-theme=dark] .performance-card .athlete-card-heading label,[data-theme=dark] .search-options label,[data-theme=dark] .milestone-controls label,[data-theme=dark] .my-team-settings label,[data-theme=dark] .graphic-controls label{color:#acc0dc}
+[data-theme=dark] .toolbar select,[data-theme=dark] .toolbar input,[data-theme=dark] .league-feature-card select,[data-theme=dark] .record-filters select,[data-theme=dark] .performance-card select,[data-theme=dark] .search-form input,[data-theme=dark] .graphic-controls input{background-color:#192d48;color:#edf4ff;border-color:#3b5270}
+[data-theme=dark] input::placeholder{color:#8da5c6}
+[data-theme=dark] .tabs button,[data-theme=dark] .record-scope-tabs a,[data-theme=dark] .compare-swap,[data-theme=dark] .search-suggestions a{background:#1a2d49;border-color:#354b69;color:#d2e0f4}
+[data-theme=dark] .tabs button.selected,[data-theme=dark] .record-scope-tabs a[aria-current=page]{background:#d3e4ff;border-color:#d3e4ff;color:#12233e}
+[data-theme=dark] .stats-view-nav a{color:#b5c7df}[data-theme=dark] .stats-view-nav a[aria-current=page]{color:#f3f7ff;background:#263e60}
+[data-theme=dark] th,[data-theme=dark] .sortable-stats thead th,[data-theme=dark] .athlete-stats-table thead th{background:#1b2e49;color:#b5c7e1}
+[data-theme=dark] td,[data-theme=dark] .athlete-stats-table th,[data-theme=dark] .athlete-stats-table td,[data-theme=dark] .feature-comparison tbody th{border-color:#2a3d57}
+[data-theme=dark] .sortable-stats tbody tr:nth-child(even),[data-theme=dark] .athlete-stats-table tbody tr:nth-child(even){background:#112035}
+[data-theme=dark] .sortable-stats tbody tr:hover,[data-theme=dark] .athlete-stats-table tbody tr:hover{background:#213a59}
+[data-theme=dark] .sortable-stats tbody th,[data-theme=dark] .athlete-stats-table tbody th,[data-theme=dark] .box-stat-section tbody th{background:inherit;color:#e6effb}
+[data-theme=dark] .team-stat-table tbody th:first-child,[data-theme=dark] .player-stat-table tbody td:first-child,[data-theme=dark] .athlete-stats-table tbody th:first-child{background:#142136;box-shadow:1px 0 #324765}
+[data-theme=dark] .team-stat-table thead th:first-child,[data-theme=dark] .player-stat-table thead th:first-child,[data-theme=dark] .athlete-stats-table thead th:first-child{background:#1b2e49;box-shadow:1px 0 #324765}
+[data-theme=dark] .sortable-stats th[aria-sort=ascending]>.stat-sort-button,[data-theme=dark] .sortable-stats th[aria-sort=descending]>.stat-sort-button,[data-theme=dark] .stat-sort-button:hover{background:#2b466b;color:#f0f5ff}
+[data-theme=dark] .athlete-stats-table tfoot th,[data-theme=dark] .athlete-stats-table tfoot td{background:#233c5d;color:#f1f7ff}
+[data-theme=dark] .feature-comparison thead th{background:#1b2e49;color:#c8d8ee}[data-theme=dark] .feature-comparison tbody th{background:#142136;color:#b1c3dc}
+[data-theme=dark] .feature-comparison .comparison-leading{background:#244468;color:#d7e9ff}[data-theme=dark] .feature-comparison small{color:#a0b9d9}
+[data-theme=dark] .comparison-people{background:#142136;border-color:#2b405e}[data-theme=dark] .comparison-person p{color:#aabed9}
+[data-theme=dark] .comparison-person-art{background:linear-gradient(150deg,color-mix(in srgb,var(--club-color) 20%,#172840),#172840)}[data-theme=dark] .comparison-person-art>span{color:#c3d4ed}
+[data-theme=dark] .record-table td:last-child,[data-theme=dark] .record-filters>label{color:#b0c3df}
+[data-theme=dark] .record-table .record-rank.is-podium{background:#294363;color:#e0edff}[data-theme=dark] .record-table tbody tr:first-child .record-rank{background:#ed243d;color:#fff}
+[data-theme=dark] .stat-leader-heading h3,[data-theme=dark] .stat-leader-value{color:#e3efff}[data-theme=dark] .stat-leader-row[value="1"] .stat-leader-value{color:#ff8b9c}
+[data-theme=dark] .stat-leader-person>span,[data-theme=dark] .stat-leader-coverage,[data-theme=dark] .stat-leader-rank{color:#aec0da}
+[data-theme=dark] .stat-leader-more{background:#1b2f4b;border-color:#2b405d;color:#c0d6f5}[data-theme=dark] .stat-leader-portrait{background:linear-gradient(145deg,color-mix(in srgb,var(--team-primary) 14%,#1a2e49),#1a2e49)}
+[data-theme=dark] .athlete-page{background:#0b1423;color:#e3ecfa;--athlete-line:#2b405b;--athlete-muted:#a5b8d2}
+[data-theme=dark] .athlete-header{background:linear-gradient(115deg,#132137 30%,color-mix(in srgb,var(--team-primary) 5%,#132137))}
+[data-theme=dark] .athlete-identity h1,[data-theme=dark] .athlete-team,[data-theme=dark] .athlete-rate-grid dd,[data-theme=dark] .athlete-details dd,[data-theme=dark] .athlete-career-summary dd{color:#f0f5ff}
+[data-theme=dark] .athlete-back,[data-theme=dark] .athlete-alias,[data-theme=dark] .athlete-position{color:#aabfdb}
+[data-theme=dark] .athlete-tabbar,[data-theme=dark] .profile-tabbar{background:#132137;border-color:#2b405b}[data-theme=dark] .athlete-tabbar .profile-tabbar button{color:#a7bcd8}[data-theme=dark] .athlete-tabbar .profile-tabbar button[aria-selected=true]{color:#f3f7ff}
+[data-theme=dark] .athlete-profile-actions a,[data-theme=dark] .player-record-badges a{background:#213958;border-color:#38516f;color:#c9ddf7}
+[data-theme=dark] .athlete-data-note,[data-theme=dark] .athlete-card-copy,[data-theme=dark] .athlete-text-button,[data-theme=dark] .athlete-stats-table a{color:#b4c9e3}
+[data-theme=dark] .performance-chart{--chart-color:color-mix(in srgb,var(--team-primary,#ed243d) 70%,#fff)}[data-theme=dark] .chart-grid-line{stroke:#304761}[data-theme=dark] .chart-axis{fill:#adc4e2}[data-theme=dark] .chart-point{stroke:#142136}
+[data-theme=dark] .chart-summary>span,[data-theme=dark] .chart-values>summary{color:#abc1de}[data-theme=dark] .chart-summary strong{color:#e6f0ff}[data-theme=dark] .chart-values{border-color:#2b405b}
+[data-theme=dark] .plus-summary-grid{border-color:#2c415e;background:#2c415e}[data-theme=dark] .plus-summary-grid>div{background:#142136}[data-theme=dark] .plus-summary-grid span{color:#a7bdd9}
+[data-theme=dark] .plus-status{background:#263e60;color:#b9cde8}
+[data-theme=dark] .weekly-stat-leader>span,[data-theme=dark] .weekly-stat-leader small,[data-theme=dark] .weekly-award-grid span,[data-theme=dark] .weekly-award-grid p,[data-theme=dark] .weekly-results>a>span,[data-theme=dark] .weekly-results small{color:#aec1dd}
+[data-theme=dark] .weekly-stat-leader>div{border-color:#2b405b}
+[data-theme=dark] .search-result-art{background:#223c5b;color:#c6d9f4}[data-theme=dark] .search-result small,[data-theme=dark] .search-result>span>span,[data-theme=dark] .search-result em{color:#abc1de}
+[data-theme=dark] .playoff-pairing>span,[data-theme=dark] .playoff-pairing b,[data-theme=dark] .playoff-pairing strong small,[data-theme=dark] .playoff-table td:last-child,[data-theme=dark] .playoff-table td:nth-child(2)>small,[data-theme=dark] .playoff-rules>div{color:#abc0dd}
+[data-theme=dark] .playoff-table tr[data-playoff-zone=field] td:first-child{color:#a2dfc0}[data-theme=dark] .playoff-table tr[data-playoff-zone=cutline-tie] td:first-child{color:#ead49b}
+[data-theme=dark] .milestone-card>span:first-child,[data-theme=dark] .milestone-card small,[data-theme=dark] .milestone-card p,[data-theme=dark] .milestone-player-heading p{color:#a9bedb}
+[data-theme=dark] .milestone-card progress,[data-theme=dark] .milestone-card progress::-webkit-progress-bar{background:#2c4464}[data-theme=dark] .milestone-card .milestone-unavailable{background:repeating-linear-gradient(90deg,#2c4464 0,#2c4464 10px,transparent 10px,transparent 16px)}
+[data-theme=dark] .milestone-reached{color:#9ed9b9}[data-theme=dark] .athlete-overview-grid>aside .profile-milestone-grid .milestone-card+.milestone-card{border-color:#2b405b}
+[data-theme=dark] .my-team-settings p,[data-theme=dark] .my-team-game small{color:#a9beda}[data-theme=dark] .my-team-game{border-color:#2b405b}[data-theme=dark] .my-team-players>a{background:#213854}[data-theme=dark] .my-team-players span{color:#b0c4df}
+[data-theme=dark] .notice{background:#1d3453;border-color:#80b4ff}[data-theme=dark] .notice p{color:#b2c8e6}
+[data-theme=dark] .box-stat-section{background:#142136;border-color:#2b405b}[data-theme=dark] .box-stat-section h3{border-color:#2b405b}
+@media(prefers-reduced-motion:reduce){.weekly-game-feature{transition:none}.weekly-game-feature:hover{transform:none}}

@@ -22,6 +22,7 @@ const document={
 const context=vm.createContext({window:{},document,console,Intl,URL,structuredClone});
 // Follow index.html: current-season.js loads before app.js defines shared helpers.
 vm.runInContext(fs.readFileSync(path.join(root,'season-stats.js'),'utf8'),context,{filename:'season-stats.js'});
+vm.runInContext(fs.readFileSync(path.join(root,'playoff-rules.js'),'utf8'),context,{filename:'playoff-rules.js'});
 vm.runInContext(fs.readFileSync(path.join(root,'current-season.js'),'utf8'),context,{filename:'current-season.js'});
 const app=fs.readFileSync(path.join(root,'app.js'),'utf8').split("addEventListener('hashchange',route);")[0];
 vm.runInContext(app,context,{filename:'app.js'});
