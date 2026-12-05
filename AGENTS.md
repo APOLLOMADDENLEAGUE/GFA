@@ -16,6 +16,8 @@ December 4 results are imported by `scripts/record-dec04-results.py`. Preserve t
 
 Team statistics in `season-stats.js` use valid game's `teamStats[teamId]` and, only for missing fields, complete game-log snapshots keyed by both `gameId` and recorded `teamId`. Never sum current roster player aggregates. Transfers must leave all team totals unchanged. Yards allowed come from the opponent's saved game totals. Awarded decisions affect W/L and decision GP; voided games add no statistics or per-game denominator. Unknown or incomplete fields stay unknown. Typed TD leaders exclude incomplete splits and disclose the unavailable player count; total TD credits stay accessible. `stats-sort.js` provides keyboard-accessible column sorting across statistics tables, with unknown values last in either direction and career totals fixed in the footer.
 
+Player averages and efficiency metrics are derived at display time in `season-stats.js` from saved counting totals. Season/career tables and profiles must agree. Divide combined career totals, never sum rates or average season averages. Missing numerators, missing denominators, and zero/nonpositive denominators produce N/A; known zero numerators remain zero. Do not infer rushing attempts or TD splits. Preserve negative YAC. Sort rates using unrounded numeric values, with unavailable rates last in either direction. Keep active-season totals and recorded game appearances unchanged.
+
 Before publishing changes to statistics, their importer, or their display, run:
 
 ```sh

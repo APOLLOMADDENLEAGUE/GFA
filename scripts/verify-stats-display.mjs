@@ -36,6 +36,37 @@ const table=html=>({
   rows:[...(html.match(/<tbody>([\s\S]*?)<\/tbody>/)?.[1]||'').matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map(m=>cells(m[1])),
 });
 const fmt=(value,key)=>value===null||value===undefined?(key==='YAC'?'N/A':'—'):typeof value==='number'?value.toLocaleString('en-US'):String(value);
+const rates=context.window.GFAStats;
+const sourceBefore=JSON.stringify({season,archive});
+// Independent football examples catch reversed denominators, rounding, and
+// accidentally treating unavailable source totals as zero.
+const rateFixture={'Games Played':4,Attempts:40,Completions:25,'Pass Yards':1000,'Pass TDs':4,'Pass INTs':2,Receptions:10,'Rec Yards':250,'Rec TDs':3,YAC:-20,'Rush Attempts':8,'Rush Yards':48,'Rush TDs':1,Tackles:17,Sacks:3,INTs:1,Blocks:85,Pancakes:2,'Recorded TDs':9};
+const fixtureRates={'Pass Yards/Game':250,'Pass Yards/Attempt':25,'Pass Yards/Completion':40,'Pass TDs/Game':1,'Pass INTs/Game':0.5,'Pass TD %':10,'Pass INT %':5,AVG:25,'Rec Yards/Game':62.5,'Receptions/Game':2.5,'Rec TDs/Game':0.75,'YAC/Catch':-2,'Rush Yards/Carry':6,'Rush Yards/Game':12,'Rush TDs/Game':0.25,'Tackles/Game':4.25,'Sacks/Game':0.75,'INTs/Game':0.25,'Blocks/Game':21.25,'Pancakes/Game':0.5,'TD Credits/Game':2.25};
+for(const [key,expected] of Object.entries(fixtureRates))assert.equal(rates.playerValue(rateFixture,key),expected,key);
+assert.equal(rates.formatPlayerRate(10,'Pass TD %'),'10.00%');
+assert.equal(rates.formatPlayerRate(-2,'YAC/Catch'),'-2.0');
+assert.equal(rates.formatPlayerRate(null,'AVG'),'N/A');
+assert.equal(rates.playerValue({Receptions:10,'Rec Yards':null,AVG:99},'AVG'),null,'Stored/partial averages must never override missing counts');
+assert.equal(rates.playerValue({'Rush Yards':100,'Rush Attempts':0},'Rush Yards/Carry'),null,'Do not infer carries from yards');
+assert.equal(rates.playerValue({'Games Played':0,'Rec Yards':0},'Rec Yards/Game'),null);
+assert.equal(rates.playerValue({'Games Played':2,'Rec Yards':0},'Rec Yards/Game'),0,'Known zero is valid');
+assert.equal(rates.playerValue({Attempts:30,'Pass TDs':null,'Recorded TDs':5},'Pass TD %'),null,'Combined TDs cannot become passing rates');
+assert.equal(rates.playerValue({'Games Played':2,'Recorded TDs':5},'TD Credits/Game'),2.5);
+
+const rateSpecs=[
+  ['Passing','Pass Yards/Game','Pass Yards','Games Played',1],['Passing','Pass Yards/Attempt','Pass Yards','Attempts',1],['Passing','Pass Yards/Completion','Pass Yards','Completions',1],['Passing','Pass TDs/Game','Pass TDs','Games Played',2],['Passing','Pass INTs/Game','Pass INTs','Games Played',2],['Passing','Pass TD %','Pass TDs','Attempts',2,100],['Passing','Pass INT %','Pass INTs','Attempts',2,100],
+  ['Receiving','AVG','Rec Yards','Receptions',1],['Receiving','Rec Yards/Game','Rec Yards','Games Played',1],['Receiving','Receptions/Game','Receptions','Games Played',1],['Receiving','Rec TDs/Game','Rec TDs','Games Played',2],['Receiving','YAC/Catch','YAC','Receptions',1],
+  ['Rushing','Rush Yards/Carry','Rush Yards','Rush Attempts',1],['Rushing','Rush Yards/Game','Rush Yards','Games Played',1],['Rushing','Rush TDs/Game','Rush TDs','Games Played',2],
+  ['Defense','Tackles/Game','Tackles','Games Played',2],['Defense','Sacks/Game','Sacks','Games Played',2],['Defense','INTs/Game','INTs','Games Played',2],['Blocking','Blocks/Game','Blocks','Games Played',1],['Blocking','Pancakes/Game','Pancakes','Games Played',2],['Scoring','TD Credits/Game','Recorded TDs','Games Played',2]
+];
+const count=value=>value==null||value===''?null:Number(String(value).replaceAll(',',''));
+const expectedRate=(rows,[,key,top,bottom,decimals,multiplier=1])=>{
+  const totals=[top,bottom].map(field=>rows.every(row=>count(row[field])!==null)?rows.reduce((sum,row)=>sum+count(row[field]),0):null);
+  return totals[0]===null||totals[1]===null||totals[1]<=0?'N/A':(multiplier*totals[0]/totals[1]).toLocaleString('en-US',{minimumFractionDigits:decimals,maximumFractionDigits:decimals})+(multiplier===100?'%':'');
+};
+const rateTitles=html=>[...html.matchAll(/<thead>([\s\S]*?)<\/thead>/g)][0]?.[1].match(/<abbr title="[^"]+">/g)?.map(tag=>text(tag.match(/title="([^"]+)"/)[1]))||[];
+let checkedRates=0;
+
 
 // Exercise an awarded decision alongside the two teams' valid played games.
 // A missing numeric score must not turn the decision into a tie or an upcoming game.
@@ -109,16 +140,23 @@ for(const player of season.players.filter(p=>p.stats)){
   const sourceSeasons=[...archived,player.stats];
   const totalFor=key=>sourceSeasons.reduce((sum,row)=>sum+Number(String(row[key]).replaceAll(',','')),0);
   const expectedGames=totalFor('Games Played');
+  const overviewTitles=rateTitles(overview);
+  for(const spec of rateSpecs){
+    const column=overviewTitles.indexOf(rates.playerRates[spec[1]].title);
+    if(column<0)continue;
+    assert.equal(overviewTotal[column+1],expectedRate(sourceSeasons,spec),`${player.name}: career ${spec[1]} must use combined counts`);
+    checkedRates++;
+  }
   assert.equal(overviewTable.rows.filter(row=>row[0]==='Season '+season.id).length,1,`Overview omits or duplicates current season: ${player.name}`);
   assert.equal(overviewTotal[overviewTable.columns.indexOf('GP')],fmt(expectedGames),`Overview career omits current games: ${player.name}`);
   for(const [column,key] of [['REC','Receptions'],['YDS',player.position==='QB'?'Pass Yards':'Rec Yards'],['BLK','Blocks']]){
     const index=overviewTable.columns.indexOf(column);
     if(index>=0)assert.equal(overviewTotal[index],fmt(totalFor(key)),`Career ${column} omits current season: ${player.name}`);
   }
-  if(overviewTable.columns.includes('AVG')){
+  if(overviewTable.columns.includes('Y/C')){
     const receptions=totalFor('Receptions');
-    const expectedAverage=receptions?(totalFor('Rec Yards')/receptions).toFixed(1):'—';
-    assert.equal(overviewTotal[overviewTable.columns.indexOf('AVG')],expectedAverage,`Career average must use combined yards and catches: ${player.name}`);
+    const expectedAverage=receptions?(totalFor('Rec Yards')/receptions).toFixed(1):'N/A';
+    assert.equal(overviewTotal[overviewTable.columns.indexOf('Y/C')],expectedAverage,`Career average must use combined yards and catches: ${player.name}`);
   }
   if(overviewTable.columns.includes('CMP%')){
     const attempts=totalFor('Attempts'),completions=totalFor('Completions');
@@ -132,9 +170,9 @@ for(const player of season.players.filter(p=>p.stats)){
   assert(!/RECORDED TD|TDs \(recorded\)/.test(header),'Duplicate/internal TD label in summary');
   if(player.id==='sebb'){
     const old=table(overview);
-    assert.deepEqual(old.columns,['SEASON','GP','REC','YDS','TD','YAC','AVG']);
-    assert.deepEqual(old.rows.map(row=>row.slice(1)),[['2','38','680','8*','N/A','17.9'],['7','47','857','8','N/A','18.2'],['5','30','550','6','N/A','18.3']]);
-    assert.deepEqual(overviewTotal,['Career total','14','115','2,087','22*','N/A','18.1']);
+    assert.deepEqual(old.columns,['SEASON','GP','REC','YDS','TD','YAC','Y/C','REC YDS/G','REC/G','REC TD/G','YAC/C']);
+    assert.deepEqual(old.rows.map(row=>row.slice(1,7)),[['2','38','680','8*','N/A','17.9'],['7','47','857','8','N/A','18.2'],['5','30','550','6','N/A','18.3']]);
+    assert.deepEqual(overviewTotal.slice(0,7),['Career total','14','115','2,087','22*','N/A','18.1']);
     assert(overview.includes('YAC was not included in the Seasons 1–4 archive.'));
     assert(!overview.includes('RECORDED TD'));
   }
@@ -144,7 +182,7 @@ for(const player of season.players.filter(p=>p.stats)){
     const gp=6+player.stats['Games Played'],rec=26+player.stats.Receptions;
     const yards=469+player.stats['Rec Yards'],td=7+player.stats['Rec TDs'];
     const average=(yards/rec).toFixed(1);
-    assert.deepEqual(overviewTotal,['Career total',fmt(gp),fmt(rec),fmt(yards),fmt(td),'N/A',average]);
+    assert.deepEqual(overviewTotal.slice(0,7),['Career total',fmt(gp),fmt(rec),fmt(yards),fmt(td),'N/A',average]);
     assert.equal(text(overview.match(/<dl class="athlete-career-summary">([\s\S]*?)<\/dl>/)?.[1]||''),`REC${fmt(rec)}YDS${fmt(yards)}TD${fmt(td)}AVG${average}`);
     assert(overview.includes('REGULAR SEASON · S1–4 + SEASON I'));
   }
@@ -159,7 +197,7 @@ for(const player of season.players.filter(p=>p.stats)){
     get('#athlete-stat-category').value='Receiving';
     get('#athlete-stat-category').onchange();
     const receiving=table(get('#athlete-stat-table').innerHTML);
-    assert.deepEqual(receiving.columns,['SEASON','GP','REC','YDS','TD','YAC','AVG']);
+    assert.deepEqual(receiving.columns,['SEASON','GP','REC','YDS','TD','YAC','Y/C','REC YDS/G','REC/G','REC TD/G','YAC/C']);
     const current=receiving.rows.find(row=>row[0]==='Season '+season.id);
     assert.equal(current[receiving.columns.indexOf('TD')],player.id==='sebb'?'8*':fmt(player.stats['Rec TDs']));
     assert.equal(current[receiving.columns.indexOf('YAC')],player.id==='sebb'?'N/A':fmt(player.stats.YAC));
@@ -178,6 +216,12 @@ for(const player of season.players.filter(p=>p.stats)){
   const titles=[...get('#athlete-game-log-table').innerHTML.matchAll(/<abbr title="([^"]+)">/g)].map(m=>text(m[1]));
   assert.equal(logs.rows.length,source.length,`Missing game: ${player.name}`);
   for(let i=0;i<source.length;i++){
+    for(const spec of rateSpecs){
+      const column=titles.indexOf(rates.playerRates[spec[1]].title);
+      assert(column>=0,`Game log hides rate ${spec[1]}`);
+      assert.equal(logs.rows[i][column+1],expectedRate([source[i].stats],spec),`${player.name} ${source[i].gameId}: ${spec[1]}`);
+      checkedRates++;
+    }
     for(const [key,value] of Object.entries(source[i].stats)){
       if(key==='Games Played')continue;
       const displayKey=['Scoreboard TDs','Recorded TDs'].includes(key)?'TDs':key;
@@ -188,4 +232,46 @@ for(const player of season.players.filter(p=>p.stats)){
     }
   }
 }
-console.log(JSON.stringify({playersChecked:season.players.filter(p=>p.stats).length,gameLogValuesChecked:checked,awardedResult:'passed',voidedStatsExcluded:'passed',careerIncludesCurrentSeason:'passed',careerSummaryMatchesTotals:'passed',seasonTDs:'passed',singleReceivingTDColumn:'passed',archiveYACAvailability:'passed',zeroYACPreserved:'passed',allSourceFields:'passed'}));
+// Season tables expose every rate and retain unrounded values for sorting.
+get('#current-stat-team').value='';get('#current-player-search').value='';
+for(const category of ['Passing','Receiving','Rushing','Defense','Blocking','Scoring']){
+  get('#current-stat-category').value=category;
+  site.route('stats',['stats',season.id,'players',category]);
+  const html=get('#current-stats').innerHTML,view=table(html),titles=rateTitles(html);
+  const rows=new Map(view.rows.map(row=>[row[0],row]));
+  for(const spec of rateSpecs.filter(row=>row[0]===category)){
+    const index=titles.indexOf(rates.playerRates[spec[1]].title);
+    assert(index>=0,`Season table hides ${spec[1]}`);
+    for(const player of season.players.filter(p=>p.stats)){
+      assert.equal(rows.get(player.name)[index+2],expectedRate([player.stats],spec),`${player.name}: season ${spec[1]}`);
+      checkedRates++;
+    }
+  }
+}
+// Explicit weighted example: CSN's archived/current catches must not be averaged by season.
+site.route('player',['player','csn']);
+const csn=get('#player-profile-content').innerHTML,csnTable=table(csn),csnTotal=cells(csn.match(/<tfoot>([\s\S]*?)<\/tfoot>/)[1]);
+assert.equal(csnTotal[csnTable.columns.indexOf('Y/C')],'19.7');
+assert.equal(csnTotal[csnTable.columns.indexOf('REC YDS/G')],'112.3');
+assert.equal(csnTotal[csnTable.columns.indexOf('YAC/C')],'N/A');
+assert(text(csn).includes('Yards per catch22.7'));
+assert(text(csn).includes('Receiving yards per game287.7'));
+assert(csn.includes(`data-sort-value="${863/38}"`),'Receiving rate lost its unrounded sort value');
+// Old players and archive season tables expose the same rates.
+const currentNames=new Set(season.players.flatMap(p=>[p.name,...(p.aliases||[])]).map(name=>name.toLowerCase()));
+const oldReceiver=archive.players.all.find(row=>!currentNames.has(row['Player Name'].toLowerCase())&&Number(row.Receptions)>0&&Number(row['Games Played'])>0);
+assert(oldReceiver,'Archive receiver fixture not found');
+site.route('player',['player',oldReceiver['Player Name']]);
+assert(text(get('#player-profile-content').innerHTML).includes('Career averages'));
+buttons[1].onclick();
+assert(get('#player-profile-content').innerHTML.includes('Yards per catch'));
+buttons[3].onclick();
+const oldHTML=get('#player-profile-content').innerHTML,oldTable=table(oldHTML),oldTotal=cells(oldHTML.match(/<tfoot>([\s\S]*?)<\/tfoot>/)[1]);
+assert.equal(oldTotal[oldTable.columns.indexOf('Y/C')],expectedRate([oldReceiver],rateSpecs.find(row=>row[1]==='AVG')));
+context.oldReceiver=oldReceiver;
+const archiveStats=vm.runInContext('statsTable([oldReceiver],categories.Receiving)',context);
+const archivedReceiving=table(archiveStats).rows[0];
+assert.equal(archivedReceiving[table(archiveStats).columns.indexOf('Y/C')],expectedRate([oldReceiver],rateSpecs.find(row=>row[1]==='AVG')));
+assert(!oldHTML.includes('undefined'),'A career column has no label');
+assert.equal(JSON.stringify({season,archive}),sourceBefore,'Displaying rates changed source totals');
+console.log(JSON.stringify({playersChecked:season.players.filter(p=>p.stats).length,gameLogValuesChecked:checked,derivedRatesChecked:checkedRates,weightedCareerRates:'passed',missingDenominators:'passed',sourceTotalsUnchanged:'passed',awardedResult:'passed',voidedStatsExcluded:'passed',careerIncludesCurrentSeason:'passed',careerSummaryMatchesTotals:'passed',seasonTDs:'passed',singleReceivingTDColumn:'passed',archiveYACAvailability:'passed',zeroYACPreserved:'passed',allSourceFields:'passed'}));

@@ -114,6 +114,13 @@ const percent=table([['A','9.2%'],['B','82.4%'],['C','100.0%']]);sort(percent,1)
 assert.deepEqual(percent.tBodies[0].rows.map(row=>row.cells[0].textContent),['C','B','A']);
 const credits=table([['A','9'],['B','22*'],['C','N/A']]);sort(credits,1);
 assert.deepEqual(credits.tBodies[0].rows.map(row=>row.cells[0].textContent),['B','A','C']);
+const rounded=table([['Alice','10.0'],['Zed','10.0'],['Missing','N/A']]);
+rounded.tBodies[0].rows[0].cells[1]=cell('10.0','10.01');
+rounded.tBodies[0].rows[1].cells[1]=cell('10.0','10.04');
+sort(rounded,1);
+assert.deepEqual(rounded.tBodies[0].rows.map(row=>row.cells[0].textContent),['Zed','Alice','Missing'],'Rounded display values hid the true rate order');
+sort(rounded,1);
+assert.deepEqual(rounded.tBodies[0].rows.map(row=>row.cells[0].textContent),['Alice','Zed','Missing']);
 const names=table([['Zed','1'],['Alice','2'],['Bob','3']]);sort(names,0);
 assert.deepEqual(names.tBodies[0].rows.map(row=>row.cells[0].textContent),['Alice','Bob','Zed']);
 console.log(JSON.stringify({teamsChecked:totals.length,transferInvariance:'passed',boxScoreReconciliation:'passed',voidedStatsExcluded:'passed',incompleteTotals:'passed',leaderEligibilityAndTies:'passed',numericAndAccessibleSorting:'passed'}));

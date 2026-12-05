@@ -10,6 +10,66 @@ window.GFAStats = (() => {
   const countingGames = data => data.games.filter(g=>final(g)&&!awarded(g)&&g.statsStatus!=='void');
   const sum = values => !values.length||values.some(v=>number(v)===null)?null:values.reduce((total,v)=>total+number(v),0);
 
+  // Rates are views of counting totals. Never persist or add rounded averages.
+  const playerRates={};
+  const rate=(key,numerator,denominator,label,title,decimals=1,multiplier=1)=>{
+    playerRates[key]={numerator,denominator,label,title,decimals,multiplier};
+    return key;
+  };
+  const playerRateGroups={
+    Passing:[
+      rate('Pass Yards/Game','Pass Yards','Games Played','PASS YDS/G','Passing yards per game'),
+      rate('Pass Yards/Attempt','Pass Yards','Attempts','Y/A','Passing yards per attempt'),
+      rate('Pass Yards/Completion','Pass Yards','Completions','Y/CMP','Passing yards per completion'),
+      rate('Pass TDs/Game','Pass TDs','Games Played','PASS TD/G','Passing touchdowns per game',2),
+      rate('Pass INTs/Game','Pass INTs','Games Played','PASS INT/G','Interceptions thrown per game',2),
+      rate('Pass TD %','Pass TDs','Attempts','TD%','Passing touchdown percentage',2,100),
+      rate('Pass INT %','Pass INTs','Attempts','INT%','Passing interception percentage',2,100)
+    ],
+    Receiving:[
+      rate('AVG','Rec Yards','Receptions','Y/C','Yards per catch'),
+      rate('Rec Yards/Game','Rec Yards','Games Played','REC YDS/G','Receiving yards per game'),
+      rate('Receptions/Game','Receptions','Games Played','REC/G','Receptions per game'),
+      rate('Rec TDs/Game','Rec TDs','Games Played','REC TD/G','Receiving touchdowns per game',2),
+      rate('YAC/Catch','YAC','Receptions','YAC/C','Yards after catch per reception')
+    ],
+    Rushing:[
+      rate('Rush Yards/Carry','Rush Yards','Rush Attempts','Y/CAR','Rushing yards per carry'),
+      rate('Rush Yards/Game','Rush Yards','Games Played','RUSH YDS/G','Rushing yards per game'),
+      rate('Rush TDs/Game','Rush TDs','Games Played','RUSH TD/G','Rushing touchdowns per game',2)
+    ],
+    Defense:[
+      rate('Tackles/Game','Tackles','Games Played','TKL/G','Tackles per game',2),
+      rate('Sacks/Game','Sacks','Games Played','SACK/G','Sacks per game',2),
+      rate('INTs/Game','INTs','Games Played','DEF INT/G','Defensive interceptions per game',2)
+    ],
+    Blocking:[
+      rate('Blocks/Game','Blocks','Games Played','BLK/G','Blocks per game'),
+      rate('Pancakes/Game','Pancakes','Games Played','PAN/G','Pancakes per game',2)
+    ],
+    Scoring:[rate('TD Credits/Game','TDs','Games Played','TD/G','Total TD credits per game, including passing credits',2)]
+  };
+  const isPlayerRate=key=>Object.hasOwn(playerRates,key);
+  function playerValue(stats,key) {
+    if(!stats)return null;
+    if(isPlayerRate(key)){
+      const {numerator,denominator,multiplier}=playerRates[key];
+      const top=number(playerValue(stats,numerator)),bottom=number(stats[denominator]);
+      return top===null||bottom===null||bottom<=0?null:multiplier*top/bottom;
+    }
+    if(key!=='TDs')return stats[key];
+    if(number(stats.TDs)!==null)return stats.TDs;
+    if(number(stats['Recorded TDs'])!==null)return stats['Recorded TDs'];
+    const types=['Pass TDs','Rec TDs','Rush TDs'];
+    return types.every(type=>number(stats[type])!==null)?types.reduce((total,type)=>total+number(stats[type]),0)+(number(stats['Other TDs'])||0):null;
+  }
+  function formatPlayerRate(value,key) {
+    const n=number(value),definition=playerRates[key];
+    if(n===null)return 'N/A';
+    return n.toLocaleString('en-US',{minimumFractionDigits:definition.decimals,maximumFractionDigits:definition.decimals})+(definition.multiplier===100?'%':'');
+  }
+  const withPlayerRates=groups=>Object.fromEntries(Object.entries(groups).map(([name,keys])=>[name,[...new Set([...keys,...(playerRateGroups[name]||[])])]]));
+
   function teamTotals(data) {
     const played=countingGames(data);
     const logs=new Map();
@@ -80,5 +140,5 @@ window.GFAStats = (() => {
     }).filter(row=>row.rank<=limit);
     return {ranked,unknown,eligible:eligible.length,complete:eligible.length-unknown};
   }
-  return {number,teamTotals,countingGames,leaders};
+  return {number,teamTotals,countingGames,leaders,playerRates,playerRateGroups,isPlayerRate,playerValue,formatPlayerRate,withPlayerRates};
 })();

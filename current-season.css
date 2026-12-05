@@ -222,3 +222,13 @@
 .season-card-footer .season-card-link{color:color-mix(in srgb,var(--team-primary) 70%,#fff)}
 
 .box-team-columns.is-scoreboard{grid-template-columns:1fr}
+
+/* Player averages use full labels on the overview and precise values in tables. */
+.athlete-rate-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 20px;margin:0;padding:22px}
+.athlete-rate-grid>div{min-width:0}
+.athlete-rate-grid dt{font-size:14px;line-height:1.4;color:var(--athlete-muted,#62646b)}
+.athlete-rate-grid dd{font-size:27px;line-height:1.2;font-weight:700;letter-spacing:-.5px;margin:7px 0 0;color:#25262b}
+.athlete-rate-grid abbr{text-decoration:none}
+.athlete-rate-note{padding-top:0;padding-bottom:20px}
+@media(max-width:1100px){.athlete-rate-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:500px){.athlete-rate-grid{padding:18px;gap:22px 18px}.athlete-rate-note{padding-bottom:18px}}
