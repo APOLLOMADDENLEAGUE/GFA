@@ -136,6 +136,8 @@ footer>div{flex:1 1 600px;min-width:0;flex-wrap:wrap;justify-content:flex-end;ga
 [data-theme=dark] .score-tile-team strong{color:#a5b7d0}[data-theme=dark] .score-tile-team .score-winner{color:#f0f6ff}
 [data-theme=dark] .score-strip-controls button{background:#1c2e49;border-color:#324762;color:#d6e4f6}
 [data-theme=dark] .panel,[data-theme=dark] .season-game,[data-theme=dark] .season-empty,[data-theme=dark] .award,[data-theme=dark] .season-card,[data-theme=dark] .stat-leader-card,[data-theme=dark] .league-explore-card,[data-theme=dark] .league-feature-card,[data-theme=dark] .athlete-card,[data-theme=dark] .weekly-stat-leader,[data-theme=dark] .weekly-results>a,[data-theme=dark] .search-result,[data-theme=dark] .playoff-pairing,[data-theme=dark] .milestone-card{background:#142136;border-color:#2b3d56;color:#e7effc;box-shadow:0 8px 26px #0000000b}
+/* Archive surfaces share the dark palette; current club cards retain team colors. */
+[data-theme=dark] .team-card:not(.season-team-card),[data-theme=dark] .leader,[data-theme=dark] .game,[data-theme=dark] .summary-grid>div,[data-theme=dark] .season-strip,[data-theme=dark] .skip{background:#142136;border-color:#2b3d56;color:#e7effc}
 [data-theme=dark] .season-game:hover,[data-theme=dark] .league-explore-card:hover,[data-theme=dark] .search-result:hover{border-color:#526b8e}
 [data-theme=dark] .feature-card-head,[data-theme=dark] .stat-leader-heading,[data-theme=dark] .stat-leader-row,[data-theme=dark] .stat-leader-coverage,[data-theme=dark] .key-player-row{border-color:#2a3d57}
 [data-theme=dark] .feature-note,[data-theme=dark] .feature-muted,[data-theme=dark] .feature-kicker,[data-theme=dark] .plus-explanation,[data-theme=dark] .league-explore-card p,[data-theme=dark] .stats-description,[data-theme=dark] .stat-sort-help,[data-theme=dark] .schedule-guidance,[data-theme=dark] .schedule-count,[data-theme=dark] .schedule-week-heading p{color:#a6b8d1}
@@ -151,7 +153,11 @@ footer>div{flex:1 1 600px;min-width:0;flex-wrap:wrap;justify-content:flex-end;ga
 [data-theme=dark] input::placeholder{color:#8da5c6}
 [data-theme=dark] .tabs button,[data-theme=dark] .record-scope-tabs a,[data-theme=dark] .compare-swap,[data-theme=dark] .search-suggestions a{background:#1a2d49;border-color:#354b69;color:#d2e0f4}
 [data-theme=dark] .tabs button.selected,[data-theme=dark] .record-scope-tabs a[aria-current=page]{background:#d3e4ff;border-color:#d3e4ff;color:#12233e}
-[data-theme=dark] .stats-view-nav a{color:#b5c7df}[data-theme=dark] .stats-view-nav a[aria-current=page]{color:#f3f7ff;background:#263e60}
+[data-theme=dark] .stats-view-nav a{background:#142136;border-color:#3b5270;color:#c6d6ed}
+[data-theme=dark] .stats-view-nav a:hover{background:#20314a;border-color:#80b4ff;color:#f3f7ff}
+[data-theme=dark] .stats-view-nav a[aria-current=page]{background:#263e60;border-color:#526b8e;color:#f3f7ff}
+[data-theme=dark] .player-stat-team{color:#b4c9e3}
+[data-theme=dark] .player-stat-team:hover{color:#f3f7ff}
 [data-theme=dark] th,[data-theme=dark] .sortable-stats thead th,[data-theme=dark] .athlete-stats-table thead th{background:#1b2e49;color:#b5c7e1}
 [data-theme=dark] td,[data-theme=dark] .athlete-stats-table th,[data-theme=dark] .athlete-stats-table td,[data-theme=dark] .feature-comparison tbody th{border-color:#2a3d57}
 [data-theme=dark] .sortable-stats tbody tr:nth-child(even),[data-theme=dark] .athlete-stats-table tbody tr:nth-child(even){background:#112035}
