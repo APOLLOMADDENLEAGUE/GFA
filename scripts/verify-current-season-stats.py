@@ -10,10 +10,12 @@ source_discrepancies={
     'i-r02-g04':{'mambas':{'Pass Yards':{'passing':416,'receiving':375},'Pass TDs':{'passing':4,'receiving':3}}},
     'i-r02-g05':{'red-clover':{'Completions':{'passing':26,'receiving':25}}},
     'i-r02-g03':{'hexxed':{'Pass Yards':{'passing':713,'receiving':691}}},
+    'i-r03-g08':{'pink-flamingos':{'Completions':{'passing':20,'receiving':13},'Pass Yards':{'passing':499,'receiving':379}}},
 }
 reported_team_totals={
     'i-r02-g07':{'tapirs':{'Blocks':245},'pink-flamingos':{'Blocks':240}},
     'i-r03-g06':{'tapirs':{'Blocks':212},'red-clover':{'Blocks':248}},
+    'i-r01-g07':{'old-timers':{'Blocks':271},'spartans':{'Blocks':232}},
 }
 assert len(players)==len(s['players'])
 keys=[(l['gameId'],l.get('playerId') or l.get('sourceName')) for l in s['gameLogs']]
@@ -50,6 +52,19 @@ for game in s['games']:
         assert game['homeScore'] is None and game['awayScore'] is None
         continue
     assert len(logs)==14, game['id']
+    if game.get('statParts'):
+        parts=game['statParts']
+        assert game['homeScore']==sum(part['scores'][game['homeTeamId']] for part in parts)
+        assert game['awayScore']==sum(part['scores'][game['awayTeamId']] for part in parts)
+        for part in parts:
+            assert len(part['gameLogs'])==len({row['playerId'] for row in part['gameLogs']})==14
+        for log in logs:
+            components=[next(row['stats'] for row in part['gameLogs'] if row['playerId']==log['playerId']) for part in parts]
+            for key,value in log['stats'].items():
+                if key in ['Games Played','Comp %']:
+                    continue
+                values=[row.get(key) for row in components]
+                assert value==(None if any(item is None for item in values) else sum(values)),(game['id'],log['playerId'],key)
     for tid in [game['homeTeamId'],game['awayTeamId']]:
         rows=[l['stats'] for l in logs if l['teamId']==tid]
         assert len(rows)==7
@@ -124,6 +139,23 @@ assert line('i-r02-g07','goodbadugly')['Rec TDs']==1
 assert line('i-r02-g07','spoof')['Pass Yards']==255
 assert line('i-r02-g07','jantz')['Pass Yards']==586
 assert games['i-r02-g07']['homeScore']==26 and games['i-r02-g07']['awayScore']==33
+# The two sessions are one game, with one player appearance and weighted CMP%.
+overtime=games['i-r01-g07']
+assert overtime['overtime'] and (overtime['homeScore'],overtime['awayScore'])==(28,31)
+assert [part['label'] for part in overtime['statParts']]==['Regulation','Overtime']
+assert (line('i-r01-g07','how11e')['Completions'],line('i-r01-g07','how11e')['Attempts'])==(13,19)
+assert line('i-r01-g07','how11e')['Pass Yards']==328 and line('i-r01-g07','how11e')['Rush Yards']==219
+assert line('i-r01-g07','how11e')['Comp %']=='68.4%'
+assert (line('i-r01-g07','jig')['Receptions'],line('i-r01-g07','jig')['Rec Yards'],line('i-r01-g07','jig')['YAC'])==(4,61,34)
+assert line('i-r01-g07','jig')['Sacks']==3 and line('i-r01-g07','xtails')['Sacks']==7
+assert line('i-r01-g07','uki')['Blocks']==67
+for pid in ['aquas','how11e','visc','numms','lyndeaux']:
+    assert line('i-r01-g07',pid)['Blocks'] is None and line('i-r01-g07',pid)['Pancakes'] is None
+assert games['i-r03-g08']['homeTeamId']=='old-timers' and games['i-r03-g08']['homeScore']==69
+assert games['i-r03-g08']['awayTeamId']=='pink-flamingos' and games['i-r03-g08']['awayScore']==26
+assert line('i-r03-g08','aquas')['Rec TDs']==5 and line('i-r03-g08','aquas')['YAC']==140
+assert line('i-r03-g08','how11e')['Pass TDs']==8 and line('i-r03-g08','how11e')['Rush TDs']==2
+assert players['kulstar']['teamId']=='pink-flamingos' and line('i-r03-g08','kulstar')['Blocks']==8
 for pid,tid in [('spxrks','pink-kangaroos'),('marrero','pink-kangaroos'),('dootmean','ghost'),('jbl','ghost'),('cbz','tapirs')]:
     assert players[pid]['teamId']==tid
 assert 'Sparks' in players['spxrks']['aliases'] and 'sjw' in players['jbl']['aliases']

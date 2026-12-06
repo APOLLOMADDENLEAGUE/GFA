@@ -33,7 +33,7 @@ window.GFAStatsSort = (() => {
       if(table.closest('.box-team-comparison')||!table.tHead||!table.tBodies[0])continue;
       table.classList.add('sortable-stats');
       for(const [index,th] of [...table.tHead.rows[0].cells].entries()){
-        if(th.dataset.statSortReady)continue;
+        if(th.dataset.statSortReady||th.dataset.sortDisabled==='true')continue;
         const name=th.querySelector('abbr')?.getAttribute('title')||th.textContent.trim();
         if(!name)continue;
         th.dataset.statSortReady='true';th.dataset.sortKey=th.dataset.sortKey||name;

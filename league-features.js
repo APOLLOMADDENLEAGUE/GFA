@@ -83,7 +83,7 @@ window.GFAFeatures=(()=>{
   function scoreStrip(){
     const root=document.querySelector('#league-score-strip');if(!root)return;
     const week=model.activeWeek(),games=model.season.games.filter(g=>g.week===week.number).sort(order);
-    root.innerHTML=`<div class="score-strip-inner"><a class="score-strip-label" href="#games/${url(model.season.id)}"><span>SEASON ${html(model.season.id)}</span><strong>WEEK ${week.number}</strong><small>Scoreboard</small></a><div class="score-strip-games" id="weekly-score-games" tabindex="0" aria-label="Week ${week.number} games, scroll horizontally">${games.map(g=>`<a class="score-tile" href="${gameHref(g)}" aria-label="${html(model.team(g.awayTeamId)?.name)} ${score(g,g.awayTeamId)}, ${html(model.team(g.homeTeamId)?.name)} ${score(g,g.homeTeamId)}, ${isAwarded(g)?'overturned':isFinal(g)?'final':'upcoming'}"><span class="score-tile-status">${isAwarded(g)?'OVERTURNED':isFinal(g)?'FINAL':'UPCOMING'}</span>${[g.awayTeamId,g.homeTeamId].map(id=>`<span class="score-tile-team"><span>${logo(model.team(id))}</span><b>${html(model.team(id)?.name)}</b><strong${isFinal(g)&&model.outcome(g,id)==='W'?' class="score-winner"':''}>${score(g,id)}</strong></span>`).join('')}</a>`).join('')}</div><div class="score-strip-controls"><button type="button" aria-label="Previous scoreboard games" data-score-scroll="-1">‹</button><button type="button" aria-label="Next scoreboard games" data-score-scroll="1">›</button></div></div>`;
+    root.innerHTML=`<div class="score-strip-inner"><a class="score-strip-label" href="#games/${url(model.season.id)}"><span>SEASON ${html(model.season.id)}</span><strong>WEEK ${week.number}</strong><small>Scoreboard</small></a><div class="score-strip-games" id="weekly-score-games" tabindex="0" aria-label="Week ${week.number} games, scroll horizontally">${games.map(g=>`<a class="score-tile" href="${gameHref(g)}" aria-label="${html(model.team(g.awayTeamId)?.name)} ${score(g,g.awayTeamId)}, ${html(model.team(g.homeTeamId)?.name)} ${score(g,g.homeTeamId)}, ${isAwarded(g)?'overturned':isFinal(g)?'final':'upcoming'}"><span class="score-tile-status">${isAwarded(g)?'OVERTURNED':isFinal(g)?g.overtime?'FINAL · OT':'FINAL':'UPCOMING'}</span>${[g.awayTeamId,g.homeTeamId].map(id=>`<span class="score-tile-team"><span>${logo(model.team(id))}</span><b>${html(model.team(id)?.name)}</b><strong${isFinal(g)&&model.outcome(g,id)==='W'?' class="score-winner"':''}>${score(g,id)}</strong></span>`).join('')}</a>`).join('')}</div><div class="score-strip-controls"><button type="button" aria-label="Previous scoreboard games" data-score-scroll="-1">‹</button><button type="button" aria-label="Next scoreboard games" data-score-scroll="1">›</button></div></div>`;
     document.querySelectorAll('[data-score-scroll]').forEach(button=>button.onclick=()=>document.querySelector('#weekly-score-games').scrollBy({left:Number(button.dataset.scoreScroll)*360,behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}));
   }
   function hero(){
@@ -94,9 +94,13 @@ window.GFAFeatures=(()=>{
   function homeExplore(){
     return `<section class="league-explore" aria-label="Explore the league">${[['weekly','THE WEEK IN GFA','Follow every result.','Recaps, standouts, and official weekly awards.'],['playoffs','EIGHT TEAMS ADVANCE','Follow the race.','Projected seeds and quarterfinal matchups.'],['my-team','YOUR TEAM. YOUR VIEW.','Make it yours.','Keep your team’s games and players together.']].map(([page,kicker,heading,description])=>`<a href="#${page}/${url(model.season.id)}" class="league-explore-card"><span>${kicker}</span><h2>${heading}</h2><p>${description}</p></a>`).join('')}</section>`;
   }
+  const recentFormGames=(data,id)=>data.teamGames(id).sort((a,b)=>(Number(a.resultOrder)||0)-(Number(b.resultOrder)||0)||order(a,b)).slice(-5);
   function form(id){
-    const games=model.teamGames(id).slice(-5);
-    return games.length?`<span class="form-results" aria-label="Results in schedule order">${games.map(g=>`<a href="#game/${url(model.season.id)}/${url(g.id)}" class="form-result is-${model.outcome(g,id).toLowerCase()}" title="Week ${g.week}: ${html(model.team(g.homeTeamId===id?g.awayTeamId:g.homeTeamId)?.name)}${isAwarded(g)?' · awarded result':''}">${model.outcome(g,id)}</a>`).join('')}</span>`:'<span class="feature-muted">No results yet</span>';
+    const games=recentFormGames(model,id);
+    return games.length?`<span class="form-results" aria-label="Last five recorded results, latest recorded result on the right">${games.map(g=>{
+      const result=model.outcome(g,id),opponent=model.team(g.homeTeamId===id?g.awayTeamId:g.homeTeamId),description=`${{W:'Win',L:'Loss',T:'Tie'}[result]} ${g.homeTeamId===id?'vs.':'at'} ${opponent?.name}, ${isAwarded(g)?'awarded result':score(g,id)+'–'+score(g,opponent?.id)+(g.overtime?' in overtime':'')}, Week ${g.week}`;
+      return `<a href="#game/${url(model.season.id)}/${url(g.id)}" class="form-result is-${result.toLowerCase()}" title="${html(description)}" aria-label="${html(description)}">${result}</a>`;
+    }).join('')}</span>`:'<span class="feature-muted">No results yet</span>';
   }
   function matchup(id){
     const g=model.season.games.find(g=>g.id===id);if(!g)return false;
@@ -196,5 +200,5 @@ window.GFAFeatures=(()=>{
     if(page==='records')return recordBook(decoded);
     return false;
   }
-  return {init,route,hero,homeExplore,badges,performance,bindProfile,teamHistory,createModel,combine,chartData,confirmedMoves,recordMetrics,getModel:()=>model};
+  return {init,route,hero,homeExplore,form,recentFormGames,badges,performance,bindProfile,teamHistory,createModel,combine,chartData,confirmedMoves,recordMetrics,getModel:()=>model};
 })();

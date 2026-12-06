@@ -51,7 +51,7 @@ assert(!model.records('season','YAC').rows.some(row=>['1','2','3','4'].includes(
 assert.equal(model.activeWeek('2026-12-05').number,1);
 assert.equal(model.activeWeek('2026-12-07').number,2);
 assert.equal(model.activeWeek('2026-12-21').number,4);
-assert.equal(model.featured('2026-12-05').id,'i-r01-g07');
+assert.equal(model.featured('2026-12-05').id,'i-r02-g01');
 assert.equal(model.rankTeam('nobles','Yards per Game').total,16);
 assert.equal(model.teamTotals.find(row=>row.id==='nobles').stats.Wins,1);
 assert.equal(model.teamGames('alien').find(g=>g.id==='i-r01-g01').homeScore,null);
@@ -95,7 +95,7 @@ assert(nodes.get('main').innerHTML.includes('6,302'));
 assert(features.route('records',['records','I','games','Pass%20Yards']));
 assert(nodes.get('main').innerHTML.includes('889'));
 assert(nodes.get('main').innerHTML.includes('archived player game logs are not available'));
-assert(features.route('matchup',['matchup','I','i-r01-g07']));
+assert(features.route('matchup',['matchup','I','i-r02-g01']));
 assert(nodes.get('main').innerHTML.includes('Exact kickoff time TBA'));
 assert(!nodes.get('main').innerHTML.includes('undefined'));
 assert(features.route('matchup',['matchup','I','i-r01-g01']));

@@ -77,8 +77,8 @@ const rulingFixture={...season,games:season.games.filter(game=>rulingGames.inclu
 site.init(rulingFixture);
 site.route('standings',['standings',season.id]);
 const standingRows=new Map(table(get('main').innerHTML).rows.map(row=>[row[0],row]));
-assert.deepEqual(standingRows.get('Nobles'),['Nobles','1','1','0','0','97','-97']);
-assert.deepEqual(standingRows.get('Alien'),['Alien','0','2','0','34','49','-15']);
+assert.deepEqual(standingRows.get('Nobles'),['Nobles','1','1','0','0','97','-97','—']);
+assert.deepEqual(standingRows.get('Alien'),['Alien','0','2','0','34','49','-15','—']);
 const rulingCard=html=>html.match(/<article[^>]+data-game-id="i-r01-g01"[\s\S]*?<\/article>/)?.[0]||'';
 for(const [teamId,result] of [['nobles','W'],['alien','L']]){
   site.route('team',['team',season.id,teamId]);

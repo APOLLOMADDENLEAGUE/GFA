@@ -1,0 +1,41 @@
+/* Player artwork and exact recorded totals share the matchup studio's visual style. */
+.player-card-studio{display:grid;grid-template-columns:310px minmax(0,1fr);gap:30px;align-items:start}
+.player-card-controls{padding:24px;display:flex;flex-direction:column;gap:22px;min-width:0}
+.player-card-controls label{display:flex;flex-direction:column;gap:10px;font-size:14px;color:#61728b;min-width:0}
+.player-card-controls select{min-height:44px;width:100%;max-width:100%;min-width:0;padding:11px 35px 11px 12px;border:1px solid #c9d3e0;border-radius:5px;background-color:#fff;color:#152b49;font-size:14px}
+.player-card-controls .btn{justify-content:center;font-size:14px;min-height:48px}.player-card-controls .btn:disabled{opacity:.65;cursor:wait}.player-card-controls .text-link{align-self:start}
+.player-card-controls .btn.secondary{border-color:#bcc9dc;color:#344d70;background:transparent}
+.player-card-controls .feature-note{padding:0;font-size:14px;line-height:1.65}
+.player-card-preview-frame{background:#0a1424;border:1px solid #2b3b51;border-radius:12px;overflow:hidden;min-width:0}
+#player-card-preview>svg{display:block;width:100%;height:auto;max-height:85vh}
+.standings-table td:last-child{min-width:210px}.standings-form-heading{font-size:12px;letter-spacing:1px}
+.team-form-strip{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:20px 24px;margin:0 0 25px;background:#fff;border:1px solid #dce4ee;border-radius:10px}
+.team-form-strip>strong{font-size:14px;letter-spacing:1px}.team-form-strip>small{font-size:13px;color:#6a7b94;margin-left:auto}
+.form-results a{min-width:36px;min-height:36px;transition:background .15s,transform .15s}.form-results a:hover{transform:translateY(-2px)}
+.my-team-banner .form-results{margin-top:16px}.playoff-table .form-results{min-width:200px}
+.box-source-parts{margin-top:30px;border:1px solid #dce4ee;border-radius:10px;background:#fff;overflow:hidden}
+.box-source-parts>summary{padding:22px 24px;font-size:17px;font-weight:700;cursor:pointer}.box-source-parts>p,.box-source-parts>section{padding:0 24px 20px}.box-source-parts>section>h2{font-size:32px;margin:20px 0}.box-source-parts h3{font-size:22px}
+.player-periods{padding:20px 24px;border-top:1px solid #dce4ee}.player-periods>summary{font-size:15px;font-weight:700;cursor:pointer}.player-periods p{font-size:14px;color:#66758b}.player-periods table{margin-top:16px}.player-periods td:first-child{font-weight:600}
+.box-period-score{font-size:16px;color:#62738b}.source-part-team{margin-bottom:25px}.source-part-team>h3{margin:16px 0}
+[data-theme=dark] .player-card-controls label,[data-theme=dark] .player-card-controls .feature-note,[data-theme=dark] .team-form-strip>small,[data-theme=dark] .box-period-score,[data-theme=dark] .player-periods p{color:#adbed5}
+[data-theme=dark] .player-card-controls select{background-color:#192e49;color:#e7effb;border-color:#38506d}
+[data-theme=dark] .player-card-controls .btn.secondary{border-color:#48617e;color:#e3ecfa}
+[data-theme=dark] .team-form-strip,[data-theme=dark] .box-source-parts{background:#142136;border-color:#2b3d56}
+[data-theme=dark] .player-periods{border-color:#2b3d56}
+[data-theme=dark] .form-result.is-w{background:#1f493c;color:#a1edc6}[data-theme=dark] .form-result.is-l{background:#502838;color:#ffb4c4}[data-theme=dark] .form-result.is-t{background:#2a3a51;color:#c2d0e2}
+@media(max-width:1100px){.player-card-studio{grid-template-columns:280px minmax(0,1fr);gap:23px}}
+@media(max-width:700px){
+  header>nav{gap:10px}header>nav a{font-size:14px}.season-nav{gap:23px}.season-nav a{font-size:14px}
+  .player-card-studio{grid-template-columns:1fr;gap:22px}.player-card-controls{padding:20px;gap:18px}.player-card-controls select{font-size:16px}#player-card-preview>svg{max-height:none}
+  .team-form-strip{padding:18px;gap:12px}.team-form-strip>small{flex-basis:100%;margin-left:0;font-size:13px}.form-results a{min-width:36px;min-height:36px}.standings-table td:last-child{min-width:207px}
+  .box-source-parts>summary{padding:18px;font-size:16px}.box-source-parts>p,.box-source-parts>section{padding-left:18px;padding-right:18px}.player-periods{padding:18px}.player-periods>summary{font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){.form-results a{transition:none}.form-results a:hover{transform:none}}
+@page player-card{size:auto;margin:12mm}
+@media print{
+  body:has(.player-card-studio){page:player-card;background:#07152d!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  body:has(.player-card-studio)>:not(main),body:has(.player-card-studio) main>:not(.player-card-studio),body:has(.player-card-studio) .player-card-controls{display:none!important}
+  body:has(.player-card-studio) .player-card-studio{display:block!important;margin:0!important;padding:0!important;max-width:none!important}
+  body:has(.player-card-studio) .player-card-preview-frame{border:0!important;border-radius:0!important;background:#07152d!important;break-inside:avoid}
+  body:has(.player-card-studio) #player-card-preview>svg{display:block;width:100%;height:auto;max-height:94vh}
+}
