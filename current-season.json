@@ -572,7 +572,7 @@
         "Comp %": null
       },
       "aliases": [
-        "Esitt™"
+        "Esitt\u2122"
       ]
     },
     {
@@ -862,7 +862,7 @@
       "additionalRoles": [
         "Flex"
       ],
-      "teamId": "tapirs",
+      "teamId": null,
       "number": null
     },
     {
@@ -903,7 +903,7 @@
     {
       "id": "dome",
       "name": "Dome",
-      "position": "OL",
+      "position": "FLEX",
       "teamId": "tapirs",
       "number": null,
       "stats": {
@@ -938,7 +938,7 @@
         "TogaEd"
       ],
       "position": "OL",
-      "teamId": "tapirs",
+      "teamId": null,
       "number": null
     },
     {
@@ -2240,7 +2240,7 @@
     {
       "id": "itachi",
       "name": "Itachi",
-      "teamId": "ghost",
+      "teamId": null,
       "position": "RB",
       "number": null
     },
@@ -2280,6 +2280,7 @@
       "position": "WR",
       "number": null,
       "additionalRoles": [
+        "RB",
         "Co-captain"
       ],
       "stats": {
@@ -4502,7 +4503,7 @@
       "id": "jbl",
       "name": "JBL",
       "teamId": "ghost",
-      "position": "WR",
+      "position": "RB",
       "number": null,
       "aliases": [
         "sjw"
@@ -4592,6 +4593,37 @@
         "Recorded TDs": 0,
         "Comp %": null
       }
+    },
+    {
+      "id": "shaggy-tapir",
+      "name": "Shaggy Tapir",
+      "teamId": "tapirs",
+      "position": "FLEX",
+      "number": null,
+      "stats": {
+        "Games Played": 1,
+        "Completions": 0,
+        "Attempts": 0,
+        "Pass Yards": 0,
+        "Pass TDs": 0,
+        "Pass INTs": 0,
+        "Rush Attempts": null,
+        "Rush Yards": 0,
+        "Rush TDs": 0,
+        "Receptions": 5,
+        "Rec Yards": 68,
+        "Rec TDs": 0,
+        "YAC": null,
+        "Tackles": 2,
+        "Sacks": 0,
+        "INTs": 0,
+        "Blocks": 28,
+        "Pancakes": null,
+        "Scoreboard TDs": 0,
+        "Game Score": 405,
+        "Comp %": null,
+        "Recorded TDs": 0
+      }
     }
   ],
   "games": [
@@ -4658,7 +4690,7 @@
         "image(20261205-044635-35560712).png"
       ],
       "statNotes": [
-        "Box Score and Scoreboard values combined. Pancakes for Matteh, Mai, Death, and Miskie were not visible and remain unknown. Jett’s supplied YAC is -9.",
+        "Box Score and Scoreboard values combined. Pancakes for Matteh, Mai, Death, and Miskie were not visible and remain unknown. Jett\u2019s supplied YAC is -9.",
         "For teams with one listed passer, passing interceptions are derived from the opposing defensive interceptions."
       ]
     },
@@ -4704,9 +4736,9 @@
       },
       "statSource": "box-score",
       "statNotes": [
-        "Includes Quan’s supplementary scoreboard row, which was missing from the box-score team totals.",
+        "Includes Quan\u2019s supplementary scoreboard row, which was missing from the box-score team totals.",
         "Manual correction: CSN +1 reception and +58 receiving yards; Lunar +58 passing yards, treated as one extra completion and attempt; Quan +1 tackle.",
-        "Quan’s YAC and pancakes were not shown.",
+        "Quan\u2019s YAC and pancakes were not shown.",
         "Passing interceptions are assigned to the only passer with an incomplete attempt; all other listed passes were completed. Rushing carries follow the screenshots."
       ]
     },
@@ -4895,7 +4927,7 @@
         "image(20261206-141202-29197574).png"
       ],
       "statNotes": [
-        "Spartans won 31–28 in overtime. The 28–28 regulation session and 0–3 overtime session are combined into one game and one appearance per player.",
+        "Spartans won 31\u201328 in overtime. The 28\u201328 regulation session and 0\u20133 overtime session are combined into one game and one appearance per player.",
         "Regulation blocks and pancakes for Aquas, How11e, Visc, numms, and Lyndeaux were cut off and not supplied. Their complete game totals stay unavailable; the separate-session breakdown preserves the visible overtime counts. Team blocks use the supplied totals: Old Timers 235 + 36 = 271; Spartans 220 + 12 = 232.",
         "Each team has one listed passer; interceptions thrown follow the opposing defensive interceptions."
       ],
@@ -5868,7 +5900,7 @@
       ],
       "statNotes": [
         "Source mismatch: Hexxed passing yards are 713, while receiving rows total 691 yards. All supplied values are preserved; no receiver was assigned the unmatched 22 yards.",
-        "Commissioner confirmed all 3 Hexxed interceptions thrown belong to MvP. Miskie’s 0 blocks follow from the team total; his pancakes were not visible.",
+        "Commissioner confirmed all 3 Hexxed interceptions thrown belong to MvP. Miskie\u2019s 0 blocks follow from the team total; his pancakes were not visible.",
         "For teams with one listed passer, passing interceptions are derived from the opposing defensive interceptions."
       ],
       "statDiscrepancies": {
@@ -6058,7 +6090,7 @@
         "image(20261205-044747-23636637).png"
       ],
       "statNotes": [
-        "Combined the crashed 12–8 part and the restarted 27–18 part as one game. Commissioner correction: subtract 6 Tapirs points, 1 Spoof passing TD, and 1 Goodbadugly receiving TD from the first part. Official result: Tapirs 33–26.",
+        "Combined the crashed 12\u20138 part and the restarted 27\u201318 part as one game. Commissioner correction: subtract 6 Tapirs points, 1 Spoof passing TD, and 1 Goodbadugly receiving TD from the first part. Official result: Tapirs 33\u201326.",
         "Bottom blocking rows were cut off. Unseen player block and pancake values remain unknown; team blocks use the two supplied team totals. First-part Qwack blocks (1) and unlisted zero-count rows reconcile to the supplied team totals.",
         "For teams with one listed passer, passing interceptions are derived from the opposing defensive interceptions."
       ],
@@ -6163,7 +6195,7 @@
       },
       "statSource": "box-score",
       "statNotes": [
-        "Matt’s 25 blocks are the remainder of 214 team blocks after the six visible player rows; his pancakes were not visible.",
+        "Matt\u2019s 25 blocks are the remainder of 214 team blocks after the six visible player rows; his pancakes were not visible.",
         "Passing interceptions are assigned to the only passer with an incomplete attempt; all other listed passes were completed. Rushing carries follow the screenshots."
       ]
     },
@@ -6208,7 +6240,7 @@
         }
       },
       "statNotes": [
-        "Matteh’s passing interceptions are derived from Hexxed’s six defensive interceptions.",
+        "Matteh\u2019s passing interceptions are derived from Hexxed\u2019s six defensive interceptions.",
         "Rushing attempts and negative YAC follow the screenshots."
       ]
     },
@@ -6253,7 +6285,7 @@
       },
       "statNotes": [
         "Recorded from the Scoreboard tab. TD* is the combined TD value displayed there; passing/rushing/receiving TD breakdowns, carries, YAC, and pancakes were not provided.",
-        "Passing interceptions are derived from the opposing team’s defensive interceptions; each team has one listed passer.",
+        "Passing interceptions are derived from the opposing team\u2019s defensive interceptions; each team has one listed passer.",
         "League TD defaults: WR credits count as receiving TDs and QB credits count as passing TDs, unless a screenshot or commissioner correction explicitly identifies another type."
       ]
     },
@@ -6470,7 +6502,7 @@
         "Screenshot_2026-12-05_205949.png"
       ],
       "statNotes": [
-        "Commissioner confirmed Old Timers beat Pink Flamingos 69–26; the initial Spartans label was corrected.",
+        "Commissioner confirmed Old Timers beat Pink Flamingos 69\u201326; the initial Spartans label was corrected.",
         "Kulstar is a newly confirmed Pink Flamingos player.",
         "Source mismatch: Jantz has 20 completions and 499 passing yards; the supplied receiving rows total 13 catches and 379 yards. Preserve all supplied values without assigning the unmatched 7 catches or 120 yards to a player.",
         "Each team has one listed passer; interceptions thrown follow the opposing defensive interceptions."
@@ -10019,7 +10051,7 @@
       "gameId": "i-r01-g08"
     },
     {
-      "playerId": null,
+      "playerId": "shaggy-tapir",
       "sourceName": "Shaggy Tapir",
       "sourcePosition": "WR",
       "teamId": "tapirs",
@@ -13501,7 +13533,7 @@
     },
     {
       "playerId": "esitt",
-      "sourceName": "Esitt™",
+      "sourceName": "Esitt\u2122",
       "sourcePosition": "WR",
       "teamId": "hellhounds",
       "stats": {
