@@ -169,11 +169,16 @@ for(const player of season.players.filter(p=>p.stats)){
     assert.equal(text(td||'').replace('*',''),fmt(player.stats['Recorded TDs']),`Player summary hides known TDs: ${player.name}`);
   }
   assert(!/RECORDED TD|TDs \(recorded\)/.test(header),'Duplicate/internal TD label in summary');
+  if(['WR','QB'].includes(player.position)&&['Pass TDs','Rec TDs','Rush TDs'].every(key=>player.stats[key]!==null)){
+    const td=header.match(/<dt>TD<\/dt><dd>([\s\S]*?)<\/dd>/)?.[1]||'';
+    assert(!text(td).includes('*'),`Resolved WR/QB touchdown count has an asterisk: ${player.name}`);
+    if(player.id==='club')assert.equal(text(td),'1','Club’s receiving touchdown must stay visible on his QB/WR profile');
+  }
   if(player.id==='sebb'){
     const old=table(overview);
     assert.deepEqual(old.columns,['SEASON','GP','REC','YDS','TD','YAC','Y/C','REC YDS/G','REC/G','REC TD/G','YAC/C']);
-    assert.deepEqual(old.rows.map(row=>row.slice(1,7)),[['2','38','680','8*','N/A','17.9'],['7','47','857','8','N/A','18.2'],['5','30','550','6','N/A','18.3']]);
-    assert.deepEqual(overviewTotal.slice(0,7),['Career total','14','115','2,087','22*','N/A','18.1']);
+    assert.deepEqual(old.rows.map(row=>row.slice(1,7)),[['2','38','680','8','N/A','17.9'],['7','47','857','8','N/A','18.2'],['5','30','550','6','N/A','18.3']]);
+    assert.deepEqual(overviewTotal.slice(0,7),['Career total','14','115','2,087','22','N/A','18.1']);
     assert(overview.includes('YAC was not included in the Seasons 1–4 archive.'));
     assert(!overview.includes('RECORDED TD'));
   }
@@ -200,7 +205,7 @@ for(const player of season.players.filter(p=>p.stats)){
     const receiving=table(get('#athlete-stat-table').innerHTML);
     assert.deepEqual(receiving.columns,['SEASON','GP','REC','YDS','TD','YAC','Y/C','REC YDS/G','REC/G','REC TD/G','YAC/C']);
     const current=receiving.rows.find(row=>row[0]==='Season '+season.id);
-    assert.equal(current[receiving.columns.indexOf('TD')],player.id==='sebb'?'8*':fmt(player.stats['Rec TDs']));
+    assert.equal(current[receiving.columns.indexOf('TD')],fmt(player.stats['Rec TDs']));
     assert.equal(current[receiving.columns.indexOf('YAC')],player.id==='sebb'?'N/A':fmt(player.stats.YAC));
     const career=cells(get('#athlete-stat-table').innerHTML.match(/<tfoot>([\s\S]*?)<\/tfoot>/)?.[1]||'');
     assert.equal(career[receiving.columns.indexOf('YAC')],'N/A','Missing historical YAC must not turn a partial total into zero');

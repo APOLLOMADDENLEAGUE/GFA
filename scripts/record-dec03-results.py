@@ -1,6 +1,7 @@
 """Record six supplied Week 1 results; keep unreported fields and identities unknown."""
 import json
 from pathlib import Path
+from stat_rules import apply_touchdown_defaults
 
 ROOT = Path(__file__).resolve().parent.parent
 path = ROOT / 'current-season.json'
@@ -222,6 +223,8 @@ for log in season['gameLogs']:
     st['Recorded TDs']=st['Scoreboard TDs'] if st.get('Scoreboard TDs') is not None else sum(st.get(key) or 0 for key in ['Pass TDs','Rec TDs','Rush TDs','Other TDs'])
 
 # Preserve complete totals; an unreported field in any game stays unknown.
+apply_touchdown_defaults(season)
+
 for player in season['players']:
     rows=[l['stats'] for l in season['gameLogs'] if l['playerId']==player['id']]
     if not rows:

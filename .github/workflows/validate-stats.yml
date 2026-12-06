@@ -49,6 +49,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Reconcile source statistics and season totals
         run: python3 scripts/verify-current-season-stats.py
+      - name: Validate WR and QB TD defaults and explicit exceptions
+        run: python3 scripts/verify-td-defaults.py
       - name: Check player summaries, weighted averages, season leaders, and every game-log field
         run: node scripts/verify-stats-display.mjs
       - name: Validate schedule and awarded-result metadata

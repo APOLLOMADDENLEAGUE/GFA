@@ -45,7 +45,7 @@ assert.equal(sum('Point Differential'),0);
 assert.equal(byId.get('pink-kangaroos')['Pass TDs'],18);
 assert.equal(byId.get('pink-kangaroos')['Comp %'],100*93/154,'Team passing must include Icczz’s 1/1 trick play');
 assert.equal(byId.get('pink-kangaroos')['Yards per Game'],2227/3);
-assert.equal(byId.get('ghost')['Pass TDs'],null,'Unknown TD splits became a team passing total');
+assert.equal(byId.get('ghost')['Pass TDs'],25,'QB default passing TDs must remain with their recorded team');
 assert.equal(byId.get('ghost').YAC,null,'Missing YAC became zero');
 assert.equal(byId.get('nobles').Wins,1);
 assert.equal(byId.get('nobles').Losses,1);

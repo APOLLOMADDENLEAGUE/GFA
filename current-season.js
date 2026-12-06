@@ -52,7 +52,7 @@ window.GFASeason = (() => {
     const combined=allowCombined&&['Pass TDs','Rec TDs','Rush TDs'].includes(key)&&!hasValue(value)&&hasValue(sourceValue(stats,'TDs'));
     return combined?`<abbr title="Combined TD count from the scoreboard; the TD type was not supplied">${format(sourceValue(stats,'TDs'),key)}*</abbr>`:format(value,key);
   };
-  const scoringNote='* TD count from the Scoreboard; the passing, rushing or receiving split was not supplied. N/A means a required statistic was not supplied or the rate has no positive denominator. Per-game averages use recorded appearances. Career rates use combined totals. It does not mean zero.';
+  const scoringNote='WR TD credits count as receiving and QB TD credits count as passing unless an explicit screenshot or commissioner correction identifies another type. * marks combined credits with an unresolved type for other roles. N/A means a required statistic was not supplied or the rate has no positive denominator. Per-game averages use recorded appearances. Career rates use combined totals. It does not mean zero.';
   function currentStatPlayers() {
     const pending=new Map();
     for(const log of season.gameLogs.filter(log=>!season.players.some(p=>p.id===log.playerId))) {
@@ -344,7 +344,7 @@ window.GFASeason = (() => {
     const summaryFor=stats=>summaryKeys.map(([title,key])=>{
       const missingTD=['Pass TDs','Rec TDs','Rush TDs'].includes(key)&&!available(stats?.[key]);
       const untypedCredits=title==='TD'&&['Pass TDs','Rec TDs','Rush TDs'].some(type=>!available(stats?.[type]))&&num(sourceValue(stats,'TDs'))>num(stats?.[key]);
-      if(untypedCredits)return ['TD','TDs'];
+      if(untypedCredits||title==='TD'&&available(sourceValue(stats,'TDs'))&&num(stats?.[key])===0&&num(sourceValue(stats,'TDs'))>0)return ['TD','TDs'];
       return available(sourceValue(stats,'TDs'))&&(missingTD||isLineman&&key==='Games Played'&&num(sourceValue(stats,'TDs'))>0)?(isLineman?['TD','TDs']:['TD',key]):[title,key];
     }).filter(([title],index,items)=>title!=='TD'||items.findIndex(([name])=>name==='TD')===index);
     const combinedSummary=(stats,key)=>key==='TDs'&&['Pass TDs','Rec TDs','Rush TDs'].some(type=>!available(stats?.[type]));

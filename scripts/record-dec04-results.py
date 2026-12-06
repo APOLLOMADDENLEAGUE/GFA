@@ -1,6 +1,7 @@
 """Import supplied December 4 results without changing other games or archives."""
 import json
 from pathlib import Path
+from stat_rules import apply_touchdown_defaults
 
 ROOT = Path(__file__).resolve().parent.parent
 path = ROOT / 'current-season.json'
@@ -368,6 +369,8 @@ record('i-r02-g03', {hx:78,bp:27},
     pass_ints={'mvp':3,'dong':0,'azzeatinszn':0,'conr':0})
 
 # Rebuild from valid logs, preserving unknown fields and all earlier results.
+apply_touchdown_defaults(season)
+
 for player in season['players']:
     rows = [l['stats'] for l in season['gameLogs'] if l['playerId'] == player['id']]
     if not rows:

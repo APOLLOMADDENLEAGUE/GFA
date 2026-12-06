@@ -27,9 +27,11 @@ const careerRec=archive.players['2'].filter(row=>row['Player Name']==='Chazz').r
   +model.person('csn').stats.Receptions;
 assert.equal(career.fields.find(row=>row.key==='Receptions').value,careerRec,'Current season must enter a career once');
 assert.equal(career.fields.find(row=>row.key==='YAC').text,'N/A');
-assert.equal(cards.state(model,'jipper','current','Passing').fields.find(row=>row.key==='Pass TDs').text,'N/A');
-assert(cards.state(model,'jipper','current','Passing').note.includes('total TD credits'));
-assert(cards.state(model,'how11e','current','Passing').note.includes('scoring splits incomplete'));
+assert.equal(cards.state(model,'jipper','current','Passing').fields.find(row=>row.key==='Pass TDs').value,26);
+assert.equal(cards.state(model,'how11e','current','Passing').fields.find(row=>row.key==='Pass TDs').value,14);
+assert.equal(cards.state(model,'sebb','current','Receiving').fields.find(row=>row.key==='Rec TDs').text,'8');
+assert.equal(cards.state(model,'milky','current','Receiving').fields.find(row=>row.key==='Rec TDs').text,'N/A');
+assert(cards.state(model,'milky','current','Receiving').note.includes('total TD credits'));
 const matteh=cards.state(model,'matteh','current','Passing');
 assert.equal(matteh.portrait,'assets/players/matteh-headshot.webp');
 assert(fs.existsSync(path.join(root,matteh.portrait)));

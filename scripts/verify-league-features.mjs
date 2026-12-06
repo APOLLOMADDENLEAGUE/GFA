@@ -44,8 +44,8 @@ for(const scope of ['games','season','career'])for(const key of features.recordM
     assert.equal(row.rank,previous.value===row.value?previous.rank:i+1,'Tied record has wrong rank');
   }
 }
-assert(model.records('career','Pass TDs').unknown>0,'Unknown scoring splits disappeared');
-assert(!model.records('season','Pass TDs').rows.some(row=>row.playerId==='jipper'&&row.season==='I'));
+assert(model.records('career','Rec TDs').unknown>0,'Unresolved TD types for other roles disappeared');
+assert.equal(model.records('season','Pass TDs').rows.find(row=>row.playerId==='jipper'&&row.season==='I').value,26);
 assert(!model.records('season','YAC').rows.some(row=>['1','2','3','4'].includes(row.season)),'Historical YAC was invented');
 
 assert.equal(model.activeWeek('2026-12-05').number,1);

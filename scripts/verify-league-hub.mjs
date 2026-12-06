@@ -74,7 +74,7 @@ const model=features.getModel(),week=plus.weeklySummary(model,1);
 assert.equal(week.decisions.length,18);assert.equal(week.played.length,17);assert.equal(week.pending,6);assert.equal(week.points,1280);assert.equal(week.awarded.length,1);
 assert.equal(week.closest.id,'i-r02-g07');assert.equal(week.biggest.id,'i-r03-g03');assert.equal(week.shootout.id,'i-r02-g03');
 assert.equal(week.players.find(row=>row.id==='csn').stats['Rec Yards'],863);
-assert.equal(week.players.find(row=>row.id==='jipper').stats['Pass TDs'],null);
+assert.equal(week.players.find(row=>row.id==='jipper').stats['Pass TDs'],26);
 assert(!week.players.some(row=>row.logs.some(stats=>stats['Pass Yards']===456&&stats['Rush Yards']===101)),'Overturned Alien statistics entered recap');
 assert.equal(plus.weeklySummary(model,2).decisions.length,0);
 const index=plus.buildSearchIndex(model);
@@ -86,7 +86,7 @@ assert(plus.search('Bonillax','player','all',index).length>0);assert.equal(plus.
 const csn=plus.milestonesFor(model,'csn'),rec=csn.find(item=>item.key==='Receptions');
 assert.equal(rec.value,114);assert.equal(rec.reached,100);assert.equal(rec.next,150);assert.equal(rec.remaining,36);
 assert.equal(csn.find(item=>item.key==='Rec Yards').value,2245);
-assert.equal(plus.milestonesFor(model,'jipper').find(item=>item.key==='Pass TDs').known,false);
+assert.equal(plus.milestonesFor(model,'jipper').find(item=>item.key==='Pass TDs').value,141);
 assert.equal(plus.milestonesFor(model,'csn','current').find(item=>item.key==='Receptions').value,38);
 for(const [format,size] of Object.entries(plus.graphicFormats)){
   const svg=plus.graphicSVG(model,season.games.find(g=>g.id==='i-r02-g07'),format,'<script>alert(1)</script>');

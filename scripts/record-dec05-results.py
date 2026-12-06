@@ -2,6 +2,7 @@
 import json
 from copy import deepcopy
 from pathlib import Path
+from stat_rules import apply_touchdown_defaults
 
 ROOT = Path(__file__).resolve().parent.parent
 path = ROOT / 'current-season.json'
@@ -184,6 +185,8 @@ record('i-r03-g08', [flamingos], [
     'Kulstar is a newly confirmed Pink Flamingos player.',
     'Source mismatch: Jantz has 20 completions and 499 passing yards; the supplied receiving rows total 13 catches and 379 yards. Preserve all supplied values without assigning the unmatched 7 catches or 120 yards to a player.',
 ], {pf:{'Completions':{'passing':20,'receiving':13}, 'Pass Yards':{'passing':499,'receiving':379}}})
+
+apply_touchdown_defaults(season)
 
 for player in season['players']:
     appearances = [log['stats'] for log in season['gameLogs'] if log['playerId'] == player['id']]
