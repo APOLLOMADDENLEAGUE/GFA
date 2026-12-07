@@ -46,6 +46,7 @@ const fixtureRates={'Pass Yards/Game':250,'Pass Yards/Attempt':25,'Pass Yards/Co
 for(const [key,expected] of Object.entries(fixtureRates))assert.equal(rates.playerValue(rateFixture,key),expected,key);
 assert.equal(rates.formatPlayerRate(10,'Pass TD %'),'10.00%');
 assert.equal(rates.formatPlayerRate(-2,'YAC/Catch'),'-2.0');
+assert.equal(rates.formatPlayerRate(639/20,'AVG'),'32.0','Decimal half-up rounding must be consistent across rate displays');
 assert.equal(rates.formatPlayerRate(null,'AVG'),'N/A');
 assert.equal(rates.playerValue({Receptions:10,'Rec Yards':null,AVG:99},'AVG'),null,'Stored/partial averages must never override missing counts');
 assert.equal(rates.playerValue({'Rush Yards':100,'Rush Attempts':0},'Rush Yards/Carry'),null,'Do not infer carries from yards');
@@ -139,7 +140,7 @@ for(const player of season.players.filter(p=>p.stats)){
   const names=new Set([player.name,...(player.aliases||[])].map(name=>name.trim().toLowerCase()));
   const archived=[1,2,3,4].flatMap(n=>(archive.players[n]||[]).filter(row=>names.has(row['Player Name'].trim().toLowerCase())));
   const sourceSeasons=[...archived,player.stats];
-  const totalFor=key=>sourceSeasons.reduce((sum,row)=>sum+Number(String(row[key]).replaceAll(',','')),0);
+  const totalFor=key=>sourceSeasons.some(row=>row[key]===null||row[key]===undefined||row[key]===''||!Number.isFinite(Number(String(row[key]).replaceAll(',',''))))?null:sourceSeasons.reduce((sum,row)=>sum+Number(String(row[key]).replaceAll(',','')),0);
   const expectedGames=totalFor('Games Played');
   const overviewTitles=rateTitles(overview);
   for(const spec of rateSpecs){
@@ -156,7 +157,10 @@ for(const player of season.players.filter(p=>p.stats)){
   }
   if(overviewTable.columns.includes('Y/C')){
     const receptions=totalFor('Receptions');
-    const expectedAverage=receptions?(totalFor('Rec Yards')/receptions).toFixed(1):'N/A';
+    // Match decimal half-up presentation (639/20 is 31.95 => 32.0), rather
+    // than toFixed's binary floating-point tie behavior (31.9).
+    const yards=totalFor('Rec Yards');
+    const expectedAverage=receptions>0&&yards!==null?(yards/receptions).toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}):'N/A';
     assert.equal(overviewTotal[overviewTable.columns.indexOf('Y/C')],expectedAverage,`Career average must use combined yards and catches: ${player.name}`);
   }
   if(overviewTable.columns.includes('CMP%')){

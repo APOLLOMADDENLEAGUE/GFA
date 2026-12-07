@@ -73,8 +73,8 @@ assert.equal(sampleCard.fields.find(row=>row.key==='YAC').text,'-3');assert.equa
 assert.equal(sampleCard.fields.find(row=>row.key==='AVG').text,'5.0');
 const escaped=cards.cardSVG(sample,'sample');assert(escaped.includes('A&amp;B &lt;WR&gt;'));assert(escaped.includes('#0'));assert(!escaped.includes('fill="not-a-color"'));
 const spartanForm=features.recentFormGames(model,'spartans');
-assert.deepEqual(plain(spartanForm.map(game=>game.id)),['i-r03-g05','i-r01-g07']);
-assert.deepEqual(plain(spartanForm.map(game=>model.outcome(game,'spartans'))),['L','W']);
+assert.deepEqual(plain(spartanForm.map(game=>game.id)),['i-r03-g05','i-r01-g07','i-r02-g06']);
+assert.deepEqual(plain(spartanForm.map(game=>model.outcome(game,'spartans'))),['L','W','W']);
 const spartanLinks=features.form('spartans');assert(spartanLinks.includes('31–28 in overtime'));assert(spartanLinks.includes('#game/I/i-r01-g07'));
 const nobles=features.form('nobles');assert(nobles.includes('awarded result'));assert(!nobles.includes('null'));assert(!nobles.includes('106'));
 assert.equal(cards.action('Chazz'),'<a href="#player-cards/I/csn/current">Create player card</a>');

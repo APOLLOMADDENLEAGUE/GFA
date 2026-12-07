@@ -11,11 +11,15 @@ source_discrepancies={
     'i-r02-g05':{'red-clover':{'Completions':{'passing':26,'receiving':25}}},
     'i-r02-g03':{'hexxed':{'Pass Yards':{'passing':713,'receiving':691}}},
     'i-r03-g08':{'pink-flamingos':{'Completions':{'passing':20,'receiving':13},'Pass Yards':{'passing':499,'receiving':379}}},
+    'i-r03-g07':{'hellhounds':{'Pass Yards':{'passing':644,'receiving':636}}},
 }
 reported_team_totals={
     'i-r02-g07':{'tapirs':{'Blocks':245},'pink-flamingos':{'Blocks':240}},
     'i-r03-g06':{'tapirs':{'Blocks':212},'red-clover':{'Blocks':248}},
     'i-r01-g07':{'old-timers':{'Blocks':271},'spartans':{'Blocks':232}},
+    'i-r02-g01':{'alien':{'Blocks':198}},
+    'i-r02-g06':{'spartans':{'Blocks':206},'primetime':{'Blocks':208}},
+    'i-r03-g07':{'hellhounds':{'Blocks':213},'primetime':{'Blocks':185}},
 }
 assert len(players)==len(s['players'])
 keys=[(l['gameId'],l.get('playerId') or l.get('sourceName')) for l in s['gameLogs']]
@@ -156,6 +160,29 @@ assert games['i-r03-g08']['awayTeamId']=='pink-flamingos' and games['i-r03-g08']
 assert line('i-r03-g08','aquas')['Rec TDs']==5 and line('i-r03-g08','aquas')['YAC']==140
 assert line('i-r03-g08','how11e')['Pass TDs']==8 and line('i-r03-g08','how11e')['Rush TDs']==2
 assert players['kulstar']['teamId']=='pink-flamingos' and line('i-r03-g08','kulstar')['Blocks']==8
+# Supplied December 7 screenshots, including the supplementary blocking crop.
+assert (games['i-r02-g01']['awayScore'],games['i-r02-g01']['homeScore'])==(38,14)
+assert (games['i-r02-g06']['homeScore'],games['i-r02-g06']['awayScore'])==(57,12)
+assert (games['i-r03-g07']['awayScore'],games['i-r03-g07']['homeScore'])==(69,26)
+assert (line('i-r02-g01','skitso')['Completions'],line('i-r02-g01','skitso')['Attempts'],line('i-r02-g01','skitso')['Pass Yards'],line('i-r02-g01','skitso')['Pass TDs'])==(19,23,401,5)
+assert line('i-r02-g01','skitso')['Pass INTs']==3 and line('i-r02-g01','matteh')['Pass INTs']==7
+assert (line('i-r02-g01','matteh')['Pass TDs'],line('i-r02-g01','matteh')['Rush TDs'])==(1,1)
+assert (line('i-r02-g01','flows')['Rec TDs'],line('i-r02-g01','flows')['INTs'])==(3,4)
+assert (line('i-r02-g01','death')['Blocks'],line('i-r02-g01','matteh')['Blocks'],line('i-r02-g01','mai')['Blocks'])==(9,8,5)
+assert (line('i-r02-g01','ambition')['Blocks'],line('i-r02-g01','flows')['Blocks'],line('i-r02-g01','creamy')['Blocks'])==(30,10,5)
+assert line('i-r02-g01','death')['YAC']==60 and line('i-r02-g01','bball')['Rec Yards']==77
+assert (line('i-r02-g06','lyndeaux')['Pass Yards'],line('i-r02-g06','lyndeaux')['Pass TDs'],line('i-r02-g06','lyndeaux')['Rush TDs'])==(557,5,3)
+assert line('i-r02-g06','xtails')['Sacks']==10 and line('i-r02-g06','hypers')['INTs']==5
+assert line('i-r02-g06','visc')['Receptions']==10 and line('i-r02-g06','visc')['Rec Yards']==311
+assert line('i-r02-g06','tco')['YAC']==0 and line('i-r02-g06','yoloswag')['Pass INTs']==9
+assert (line('i-r03-g07','darksubject')['Pass Yards'],line('i-r03-g07','darksubject')['Pass TDs'],line('i-r03-g07','darksubject')['Pass INTs'])==(644,10,2)
+assert (line('i-r03-g07','gaminbruh')['Rec Yards'],line('i-r03-g07','gaminbruh')['Rec TDs'])==(197,5)
+assert line('i-r03-g07','rocket-man')['Sacks']==7 and line('i-r03-g07','major-syn')['YAC']==42
+assert line('i-r03-g07','yoloswag')['Pass INTs']==5 and line('i-r03-g07','nick-chubb')['Rec TDs']==2
+for gid,ids in {'i-r02-g01':['loba','skitso'],'i-r02-g06':['visc','lyndeaux','tco','yoloswag'],'i-r03-g07':['darksubject','gaminbruh','davante','exceptionally-medicore','major-syn','nick-chubb','yoloswag']}.items():
+    for pid in ids:assert line(gid,pid)['Blocks'] is None and line(gid,pid)['Pancakes'] is None,(gid,pid)
+assert players['bball']['teamId']=='alien' and players['hamps']['teamId']=='primetime'
+assert players['hamps']['stats']['Games Played']==2
 for pid,tid in [('spxrks','pink-kangaroos'),('marrero','pink-kangaroos'),('dootmean','ghost'),('jbl','ghost'),('cbz','tapirs')]:
     assert players[pid]['teamId']==tid
 assert 'Sparks' in players['spxrks']['aliases'] and 'sjw' in players['jbl']['aliases']
