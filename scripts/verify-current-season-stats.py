@@ -183,6 +183,21 @@ for gid,ids in {'i-r02-g01':['loba','skitso'],'i-r02-g06':['visc','lyndeaux','tc
     for pid in ids:assert line(gid,pid)['Blocks'] is None and line(gid,pid)['Pancakes'] is None,(gid,pid)
 assert players['bball']['teamId']=='alien' and players['hamps']['teamId']=='primetime'
 assert players['hamps']['stats']['Games Played']==2
+# Week 2 Tapirs–Hexxed: two screenshots describe one complete game.
+tapirs_hexxed=games['i-r06-g03']
+assert (tapirs_hexxed['week'],tapirs_hexxed['homeScore'],tapirs_hexxed['awayScore'])==(2,52,0)
+assert (line('i-r06-g03','mvp')['Pass Yards'],line('i-r06-g03','mvp')['Pass TDs'])==(690,7)
+assert (line('i-r06-g03','conr')['Completions'],line('i-r06-g03','conr')['Attempts'])==(1,1)
+assert (line('i-r06-g03','dong')['Completions'],line('i-r06-g03','dong')['Attempts'])==(1,2)
+assert (line('i-r06-g03','dong')['Rush Yards'],line('i-r06-g03','dong')['Rec Yards'],line('i-r06-g03','dong')['Rec TDs'])==(-61,367,4)
+assert tapirs_hexxed['teamStats']['hexxed']['Rush Yards']==-41
+assert tapirs_hexxed['teamStats']['hexxed']['Total Yards']==649
+assert (line('i-r06-g03','conr')['INTs'],line('i-r06-g03','resp')['Sacks'],line('i-r06-g03','crims')['Tackles'])==(5,7,21)
+assert line('i-r06-g03','spoof')['Pass INTs']==11
+assert line('i-r06-g03','mvp')['Pancakes'] is None
+assert line('i-r06-g03','velacrus')['Blocks']==52 and line('i-r06-g03','briggs')['Pancakes']==1
+hex_passing_ints=[line('i-r06-g03',pid)['Pass INTs'] for pid in ['mvp','dong']]
+assert all(value is None for value in hex_passing_ints) or (all(isinstance(value,int) for value in hex_passing_ints) and sum(hex_passing_ints)==3)
 for pid,tid in [('spxrks','pink-kangaroos'),('marrero','pink-kangaroos'),('dootmean','ghost'),('jbl','ghost'),('cbz','tapirs')]:
     assert players[pid]['teamId']==tid
 assert 'Sparks' in players['spxrks']['aliases'] and 'sjw' in players['jbl']['aliases']
