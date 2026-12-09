@@ -215,6 +215,18 @@ assert (line('i-r04-g02','ak41')['Rec Yards'],line('i-r04-g02','ak41')['YAC'],li
 assert (line('i-r04-g02','sebb')['Receptions'],line('i-r04-g02','sebb')['Rec TDs'])==(12,3)
 assert line('i-r04-g02','jbx')['Pass INTs']==7 and line('i-r04-g02','jipper')['Pass INTs']==4
 assert line('i-r04-g02','destin')['Rec TDs']==2
+# Ghost–Hexxed: the commissioner's additional Ralstoc INT changes both sides.
+assert (games['i-r05-g02']['week'],games['i-r05-g02']['homeScore'],games['i-r05-g02']['awayScore'])==(2,33,25)
+assert line('i-r05-g02','ralstoc')['INTs']==5
+assert games['i-r05-g02']['teamStats']['ghost']['INTs']==6
+assert line('i-r05-g02','mvp')['Pass INTs']==6
+assert line('i-r05-g02','gunslinger')['Pass INTs']==4
+assert games['i-r05-g02']['statCorrections']['ralstoc']['INTs']=={'reported':4,'adjustment':1,'corrected':5}
+assert (line('i-r05-g02','mvp')['Pass TDs'],line('i-r05-g02','mvp')['Rush TDs'])==(1,2)
+assert (line('i-r05-g02','gunslinger')['Pass TDs'],line('i-r05-g02','gunslinger')['Rush TDs'])==(4,1)
+assert line('i-r05-g02','dootmean')['YAC']==0 and line('i-r05-g02','dootmean')['Rec TDs']==2
+assert line('i-r05-g02','avrell-reese')['Sacks']==5 and line('i-r05-g02','resp')['Sacks']==6
+assert line('i-r05-g02','gunslinger')['Blocks']==0 and line('i-r05-g02','gunslinger')['Pancakes'] is None
 for pid in ['jipper','ak41','sebb','matt','jbx']:
     assert line('i-r04-g02',pid)['Blocks'] is None and line('i-r04-g02',pid)['Pancakes'] is None
 for pid,tid in [('spxrks','pink-kangaroos'),('marrero','pink-kangaroos'),('dootmean','ghost'),('jbl','ghost'),('cbz','tapirs')]:
