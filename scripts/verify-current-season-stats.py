@@ -196,8 +196,7 @@ assert (line('i-r06-g03','conr')['INTs'],line('i-r06-g03','resp')['Sacks'],line(
 assert line('i-r06-g03','spoof')['Pass INTs']==11
 assert line('i-r06-g03','mvp')['Pancakes'] is None
 assert line('i-r06-g03','velacrus')['Blocks']==52 and line('i-r06-g03','briggs')['Pancakes']==1
-hex_passing_ints=[line('i-r06-g03',pid)['Pass INTs'] for pid in ['mvp','dong']]
-assert all(value is None for value in hex_passing_ints) or (all(isinstance(value,int) for value in hex_passing_ints) and sum(hex_passing_ints)==3)
+assert [line('i-r06-g03',pid)['Pass INTs'] for pid in ['mvp','dong','conr']]==[3,0,0]
 for pid,tid in [('spxrks','pink-kangaroos'),('marrero','pink-kangaroos'),('dootmean','ghost'),('jbl','ghost'),('cbz','tapirs')]:
     assert players[pid]['teamId']==tid
 assert 'Sparks' in players['spxrks']['aliases'] and 'sjw' in players['jbl']['aliases']
