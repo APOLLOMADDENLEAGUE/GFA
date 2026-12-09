@@ -18,14 +18,18 @@ assert.equal(model.person('Sparks').id,'spxrks');
 assert.equal(model.person('bus jibber').id,'lunar');
 assert.equal(model.person('BBALL').id,'bball');
 assert.equal(model.person('Hamps').id,'hamps');
-assert(!model.people.some(p=>p.id==='archive:bball'||p.id==='archive:hamps'),'New current roster entries duplicated their archive identities');
+assert.equal(model.person('Jibbs').id,'jibbs');
+assert.equal(model.person('Destin').id,'destin');
+assert(!model.people.some(p=>['archive:bball','archive:hamps','archive:jibbs','archive:destin'].includes(p.id)),'New current roster entries duplicated their archive identities');
 assert.equal(model.person('Bonillax').id,'archive:bonillax');
-assert.equal(model.stats('csn','career').Receptions,114);
-assert.equal(model.stats('csn','career')['Rec Yards'],2245);
-assert.equal(model.stats('csn','career')['Games Played'],20);
-assert.equal(model.stats('csn','career')['Rec TDs'],19);
+const csn=season.players.find(p=>p.id==='csn').stats;
+// Fixed archive totals plus an expanding current season, included once.
+assert.equal(model.stats('csn','career').Receptions,76+csn.Receptions);
+assert.equal(model.stats('csn','career')['Rec Yards'],1382+csn['Rec Yards']);
+assert.equal(model.stats('csn','career')['Games Played'],17+csn['Games Played']);
+assert.equal(model.stats('csn','career')['Rec TDs'],13+csn['Rec TDs']);
 assert.equal(model.stats('csn','career').YAC,null);
-assert.equal(context.window.GFAStats.playerValue(model.stats('csn','career'),'AVG'),2245/114);
+assert.equal(context.window.GFAStats.playerValue(model.stats('csn','career'),'AVG'),(1382+csn['Rec Yards'])/(76+csn.Receptions));
 const cole=season.players.find(p=>p.id==='coleworld');
 assert.equal(model.stats('coleworld','career').Receptions,26+cole.stats.Receptions);
 assert.equal(model.stats('coleworld','career')['Rec Yards'],469+cole.stats['Rec Yards']);
@@ -48,7 +52,7 @@ for(const scope of ['games','season','career'])for(const key of features.recordM
   }
 }
 assert(model.records('career','Rec TDs').unknown>0,'Unresolved TD types for other roles disappeared');
-assert.equal(model.records('season','Pass TDs').rows.find(row=>row.playerId==='jipper'&&row.season==='I').value,26);
+assert.equal(model.records('season','Pass TDs').rows.find(row=>row.playerId==='jipper'&&row.season==='I').value,season.players.find(p=>p.id==='jipper').stats['Pass TDs']);
 assert(!model.records('season','YAC').rows.some(row=>['1','2','3','4'].includes(row.season)),'Historical YAC was invented');
 
 assert.equal(model.activeWeek('2026-12-05').number,1);
@@ -90,7 +94,7 @@ assert(features.route('compare',['compare','I','csn','coleworld','career','Recei
 assert(nodes.get('main').innerHTML.includes('Career totals include'));
 assert(nodes.get('main').innerHTML.includes('comparison-controls league-feature-card'));
 assert(!/class="[^"]*\sfeature-card(?:\s|")/.test(nodes.get('main').innerHTML),'Legacy marketing card styles leaked into feature controls');
-assert(nodes.get('main').innerHTML.includes('2,245'));
+assert(nodes.get('main').innerHTML.includes((1382+csn['Rec Yards']).toLocaleString('en-US')));
 assert(!nodes.get('main').innerHTML.includes('undefined'));
 assert(features.route('compare',['compare','I','Bonillax']));
 assert(nodes.get('main').innerHTML.includes('value="career" selected'),'Archived profile comparison did not choose career stats');

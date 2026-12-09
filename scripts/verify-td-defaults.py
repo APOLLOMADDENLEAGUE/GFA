@@ -33,11 +33,16 @@ assert json.dumps(fixture,sort_keys=True)==before,'Applying a TD rule twice chan
 
 season=json.loads((Path(__file__).resolve().parent.parent/'current-season.json').read_text())
 players={player['id']:player for player in season['players']}
-assert players['sebb']['stats']['Rec TDs']==8
-assert players['jipper']['stats']['Pass TDs']==26
-assert players['how11e']['stats']['Pass TDs']==14 and players['how11e']['stats']['Rush TDs']==4
-assert players['aquas']['stats']['Rec TDs']==7
-assert players['club']['stats']['Rec TDs']==1 and players['club']['stats']['Pass TDs']==0
+games={game['id']:game for game in season['games']}
+def week_one(pid, field):
+    return sum(log['stats'][field] for log in season['gameLogs']
+               if log['playerId']==pid and games[log['gameId']]['week']==1)
+# Later weeks extend season totals, while the original TD corrections stay fixed.
+assert week_one('sebb','Rec TDs')==8
+assert week_one('jipper','Pass TDs')==26
+assert week_one('how11e','Pass TDs')==14 and week_one('how11e','Rush TDs')==4
+assert week_one('aquas','Rec TDs')==7
+assert week_one('club','Rec TDs')==1 and week_one('club','Pass TDs')==0
 death=next(log for log in season['gameLogs'] if log['gameId']=='i-r01-g02' and log['playerId']=='death')
 assert death['stats']['Rec TDs']==0 and death['stats']['Rush TDs']==1
 for log in season['gameLogs']:

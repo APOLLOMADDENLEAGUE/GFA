@@ -181,8 +181,12 @@ for(const player of season.players.filter(p=>p.stats)){
   if(player.id==='sebb'){
     const old=table(overview);
     assert.deepEqual(old.columns,['SEASON','GP','REC','YDS','TD','YAC','Y/C','REC YDS/G','REC/G','REC TD/G','YAC/C']);
-    assert.deepEqual(old.rows.map(row=>row.slice(1,7)),[['2','38','680','8','N/A','17.9'],['7','47','857','8','N/A','18.2'],['5','30','550','6','N/A','18.3']]);
-    assert.deepEqual(overviewTotal.slice(0,7),['Career total','14','115','2,087','22','N/A','18.1']);
+    const average=(yards,rec)=>(yards/rec).toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
+    assert.deepEqual(old.rows.map(row=>row.slice(1,7)),[
+      [fmt(player.stats['Games Played']),fmt(player.stats.Receptions),fmt(player.stats['Rec Yards']),fmt(player.stats['Rec TDs']),'N/A',average(player.stats['Rec Yards'],player.stats.Receptions)],
+      ['7','47','857','8','N/A','18.2'],['5','30','550','6','N/A','18.3']]);
+    // Archived Sebb: 12 GP, 77 REC, 1,407 YDS and 14 TD, plus this season once.
+    assert.deepEqual(overviewTotal.slice(0,7),['Career total',fmt(12+player.stats['Games Played']),fmt(77+player.stats.Receptions),fmt(1407+player.stats['Rec Yards']),fmt(14+player.stats['Rec TDs']),'N/A',average(1407+player.stats['Rec Yards'],77+player.stats.Receptions)]);
     assert(overview.includes('YAC was not included in the Seasons 1–4 archive.'));
     assert(!overview.includes('RECORDED TD'));
   }
@@ -261,12 +265,14 @@ for(const category of ['Passing','Receiving','Rushing','Defense','Blocking','Sco
 // Explicit weighted example: CSN's archived/current catches must not be averaged by season.
 site.route('player',['player','csn']);
 const csn=get('#player-profile-content').innerHTML,csnTable=table(csn),csnTotal=cells(csn.match(/<tfoot>([\s\S]*?)<\/tfoot>/)[1]);
-assert.equal(csnTotal[csnTable.columns.indexOf('Y/C')],'19.7');
-assert.equal(csnTotal[csnTable.columns.indexOf('REC YDS/G')],'112.3');
+const csnSource=season.players.find(player=>player.id==='csn').stats;
+const oneDecimal=value=>value.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
+assert.equal(csnTotal[csnTable.columns.indexOf('Y/C')],oneDecimal((1382+csnSource['Rec Yards'])/(76+csnSource.Receptions)));
+assert.equal(csnTotal[csnTable.columns.indexOf('REC YDS/G')],oneDecimal((1382+csnSource['Rec Yards'])/(17+csnSource['Games Played'])));
 assert.equal(csnTotal[csnTable.columns.indexOf('YAC/C')],'N/A');
-assert(text(csn).includes('Yards per catch22.7'));
-assert(text(csn).includes('Receiving yards per game287.7'));
-assert(csn.includes(`data-sort-value="${863/38}"`),'Receiving rate lost its unrounded sort value');
+assert(text(csn).includes('Yards per catch'+oneDecimal(csnSource['Rec Yards']/csnSource.Receptions)));
+assert(text(csn).includes('Receiving yards per game'+oneDecimal(csnSource['Rec Yards']/csnSource['Games Played'])));
+assert(csn.includes(`data-sort-value="${csnSource['Rec Yards']/csnSource.Receptions}"`),'Receiving rate lost its unrounded sort value');
 // Old players and archive season tables expose the same rates.
 const currentNames=new Set(season.players.flatMap(p=>[p.name,...(p.aliases||[])]).map(name=>name.toLowerCase()));
 const oldReceiver=archive.players.all.find(row=>!currentNames.has(row['Player Name'].toLowerCase())&&Number(row.Receptions)>0&&Number(row['Games Played'])>0);

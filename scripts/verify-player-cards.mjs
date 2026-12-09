@@ -27,9 +27,9 @@ const careerRec=archive.players['2'].filter(row=>row['Player Name']==='Chazz').r
   +model.person('csn').stats.Receptions;
 assert.equal(career.fields.find(row=>row.key==='Receptions').value,careerRec,'Current season must enter a career once');
 assert.equal(career.fields.find(row=>row.key==='YAC').text,'N/A');
-assert.equal(cards.state(model,'jipper','current','Passing').fields.find(row=>row.key==='Pass TDs').value,26);
-assert.equal(cards.state(model,'how11e','current','Passing').fields.find(row=>row.key==='Pass TDs').value,14);
-assert.equal(cards.state(model,'sebb','current','Receiving').fields.find(row=>row.key==='Rec TDs').text,'8');
+assert.equal(cards.state(model,'jipper','week:1','Passing').fields.find(row=>row.key==='Pass TDs').value,26);
+assert.equal(cards.state(model,'how11e','week:1','Passing').fields.find(row=>row.key==='Pass TDs').value,14);
+assert.equal(cards.state(model,'sebb','week:1','Receiving').fields.find(row=>row.key==='Rec TDs').text,'8');
 assert.equal(cards.state(model,'milky','current','Receiving').fields.find(row=>row.key==='Rec TDs').text,'N/A');
 assert(cards.state(model,'milky','current','Receiving').note.includes('total TD credits'));
 const matteh=cards.state(model,'matteh','current','Passing');
@@ -39,11 +39,19 @@ const historical=cards.state(model,'Bonillax','current','Receiving');
 assert.equal(historical.scope,'career');assert.equal(historical.team,undefined);assert.equal(historical.person.current,false);
 assert.equal(cards.state(model,'Bonillax','week:1','Receiving').scope,'career');
 assert.equal(cards.state(model,'csn','week:1','Receiving').scopeLabel,'WEEK 1');
-const future=cards.state(model,'csn','week:2','Receiving');
+const weekTwoIds=new Set(season.games.filter(game=>game.week===2).map(game=>game.id));
+const weekTwoLogs=season.gameLogs.filter(log=>log.playerId==='csn'&&weekTwoIds.has(log.gameId));
+const realWeekTwo=cards.state(model,'csn','week:2','Receiving');
+assert.equal(realWeekTwo.games,weekTwoLogs.length);
+for(const key of ['Receptions','Rec Yards','Rec TDs'])assert.equal(realWeekTwo.fields.find(field=>field.key===key).value,weekTwoLogs.reduce((sum,log)=>sum+log.stats[key],0));
+const emptyFixture=structuredClone(season);
+emptyFixture.gameLogs=emptyFixture.gameLogs.filter(log=>!weekTwoIds.has(log.gameId));
+const future=cards.state(features.createModel(emptyFixture,archive),'csn','week:2','Receiving');
 assert.equal(future.games,0);assert(future.fields.every(field=>field.text==='N/A'));assert(future.note.includes('No statistics recorded'));
 // Put a single regulation+OT game in another week. Only that appearance counts,
 // and the typed passing TDs become known independently of older missing splits.
 const weeklyFixture=structuredClone(season);
+weeklyFixture.gameLogs=weeklyFixture.gameLogs.filter(log=>!weekTwoIds.has(log.gameId));
 weeklyFixture.games.find(game=>game.id==='i-r01-g07').week=2;
 weeklyFixture.games.find(game=>game.id==='i-r02-g04').week=2;
 weeklyFixture.games.find(game=>game.id==='i-r03-g05').week=2;
@@ -61,8 +69,8 @@ assert(cards.cardSVG(weeklyModel,'how11e','week:2','Passing').includes('>WEEK 2<
 for(const [format,size] of Object.entries(context.window.GFAPlus.graphicFormats)){
   const svg=cards.cardSVG(model,'csn','career','Receiving',format);
   assert(svg.includes(`width="${size.width}" height="${size.height}"`));
-  assert(svg.includes('>CAREER</text>'));assert(svg.includes('>114</text>'));
-  assert(svg.includes('>2,245</text>'));assert(svg.includes('N/A'));
+  assert(svg.includes('>CAREER</text>'));assert(svg.includes(`>${careerRec.toLocaleString('en-US')}</text>`));
+  assert(svg.includes(`>${career.fields.find(field=>field.key==='Rec Yards').text}</text>`));assert(svg.includes('N/A'));
   assert(svg.includes('#11'));assert(svg.includes('csn-headshot.webp'));
 }
 const fakePerson={id:'sample',name:'A&B <WR>',position:'WR',current:true,number:0,teamId:'sample'};

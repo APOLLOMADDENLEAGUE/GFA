@@ -20,6 +20,7 @@ reported_team_totals={
     'i-r02-g01':{'alien':{'Blocks':198}},
     'i-r02-g06':{'spartans':{'Blocks':206},'primetime':{'Blocks':208}},
     'i-r03-g07':{'hellhounds':{'Blocks':213},'primetime':{'Blocks':185}},
+    'i-r04-g02':{'mambas':{'Blocks':188},'rat-pack':{'Blocks':271}},
 }
 assert len(players)==len(s['players'])
 keys=[(l['gameId'],l.get('playerId') or l.get('sourceName')) for l in s['gameLogs']]
@@ -197,6 +198,25 @@ assert line('i-r06-g03','spoof')['Pass INTs']==11
 assert line('i-r06-g03','mvp')['Pancakes'] is None
 assert line('i-r06-g03','velacrus')['Blocks']==52 and line('i-r06-g03','briggs')['Pancakes']==1
 assert [line('i-r06-g03',pid)['Pass INTs'] for pid in ['mvp','dong','conr']]==[3,0,0]
+# December 8 Week 2 reports preserve trick-play passes, typed TDs and cut-off rows.
+assert (games['i-r06-g08']['week'],games['i-r06-g08']['homeScore'],games['i-r06-g08']['awayScore'])==(2,30,52)
+assert [line('i-r06-g08',pid)['Pass INTs'] for pid in ['lunar','coleworld','icczz','blurry']]==[7,0,0,8]
+assert (line('i-r06-g08','csn')['Receptions'],line('i-r06-g08','csn')['Rec Yards'],line('i-r06-g08','csn')['Rec TDs'])==(13,264,4)
+assert (line('i-r06-g08','jibbs')['INTs'],line('i-r06-g08','jibbs')['Tackles'])==(5,12)
+assert line('i-r06-g08','cornman')['Blocks']==68
+assert games['i-r06-g08']['teamStats']['pink-kangaroos']['Completions']==31
+assert games['i-r06-g08']['teamStats']['pink-kangaroos']['Attempts']==44
+assert (games['i-r04-g01']['homeScore'],games['i-r04-g01']['awayScore'])==(57,28)
+assert (line('i-r04-g01','mvp')['Pass TDs'],line('i-r04-g01','mvp')['Rush TDs'],line('i-r04-g01','mvp')['Pass INTs'])==(4,4,1)
+assert line('i-r04-g01','creamy')['YAC']==-1
+assert (line('i-r04-g01','dong')['Completions'],line('i-r04-g01','dong')['Attempts'],line('i-r04-g01','dong')['Pancakes'])==(2,2,2)
+assert (games['i-r04-g02']['homeScore'],games['i-r04-g02']['awayScore'])==(51,35)
+assert (line('i-r04-g02','ak41')['Rec Yards'],line('i-r04-g02','ak41')['YAC'],line('i-r04-g02','ak41')['Rec TDs'])==(283,122,4)
+assert (line('i-r04-g02','sebb')['Receptions'],line('i-r04-g02','sebb')['Rec TDs'])==(12,3)
+assert line('i-r04-g02','jbx')['Pass INTs']==7 and line('i-r04-g02','jipper')['Pass INTs']==4
+assert line('i-r04-g02','destin')['Rec TDs']==2
+for pid in ['jipper','ak41','sebb','matt','jbx']:
+    assert line('i-r04-g02',pid)['Blocks'] is None and line('i-r04-g02',pid)['Pancakes'] is None
 for pid,tid in [('spxrks','pink-kangaroos'),('marrero','pink-kangaroos'),('dootmean','ghost'),('jbl','ghost'),('cbz','tapirs')]:
     assert players[pid]['teamId']==tid
 assert 'Sparks' in players['spxrks']['aliases'] and 'sjw' in players['jbl']['aliases']
