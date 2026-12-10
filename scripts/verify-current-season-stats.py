@@ -227,6 +227,20 @@ assert (line('i-r05-g02','gunslinger')['Pass TDs'],line('i-r05-g02','gunslinger'
 assert line('i-r05-g02','dootmean')['YAC']==0 and line('i-r05-g02','dootmean')['Rec TDs']==2
 assert line('i-r05-g02','avrell-reese')['Sacks']==5 and line('i-r05-g02','resp')['Sacks']==6
 assert line('i-r05-g02','gunslinger')['Blocks']==0 and line('i-r05-g02','gunslinger')['Pancakes'] is None
+# PK–Hellhounds: catch/yard corrections and passing INTs must stay separate from defensive INTs.
+assert (games['i-r04-g06']['week'],games['i-r04-g06']['homeScore'],games['i-r04-g06']['awayScore'])==(2,30,66)
+assert (line('i-r04-g06','davante')['Receptions'],line('i-r04-g06','davante')['Rec Yards'])==(14,248)
+assert line('i-r04-g06','darksubject')['Pass Yards']==364
+assert games['i-r04-g06']['teamStats']['hellhounds']['Total Yards']==527
+assert [line('i-r04-g06',pid)['Pass INTs'] for pid in ['darksubject','lunar','icczz']]==[8,2,1]
+assert [line('i-r04-g06',pid)['INTs'] for pid in ['lunar','icczz']]==[1,1]
+assert games['i-r04-g06']['statCorrections']['davante']['Receptions']=={'reported':13,'adjustment':1,'corrected':14}
+assert games['i-r04-g06']['statCorrections']['davante']['Rec Yards']=={'reported':209,'adjustment':39,'corrected':248}
+assert games['i-r04-g06']['statCorrections']['darksubject']['Pass Yards']=={'reported':325,'adjustment':39,'corrected':364}
+assert line('i-r04-g06','esitt')['YAC']==-2
+assert (line('i-r04-g06','lunar')['Pass TDs'],line('i-r04-g06','lunar')['Rush TDs'])==(8,1)
+assert line('i-r04-g06','icczz')['Rec TDs']==3
+assert line('i-r04-g06','lunar')['Blocks']==0 and line('i-r04-g06','lunar')['Pancakes'] is None
 for pid in ['jipper','ak41','sebb','matt','jbx']:
     assert line('i-r04-g02',pid)['Blocks'] is None and line('i-r04-g02',pid)['Pancakes'] is None
 for pid,tid in [('spxrks','pink-kangaroos'),('marrero','pink-kangaroos'),('dootmean','ghost'),('jbl','ghost'),('cbz','tapirs')]:
