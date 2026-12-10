@@ -21,6 +21,7 @@ reported_team_totals={
     'i-r02-g06':{'spartans':{'Blocks':206},'primetime':{'Blocks':208}},
     'i-r03-g07':{'hellhounds':{'Blocks':213},'primetime':{'Blocks':185}},
     'i-r04-g02':{'mambas':{'Blocks':188},'rat-pack':{'Blocks':271}},
+    'i-r06-g07':{'the-burger-people':{'Blocks':240},'primetime':{'Blocks':176}},
 }
 assert len(players)==len(s['players'])
 keys=[(l['gameId'],l.get('playerId') or l.get('sourceName')) for l in s['gameLogs']]
@@ -183,7 +184,7 @@ assert line('i-r03-g07','yoloswag')['Pass INTs']==5 and line('i-r03-g07','nick-c
 for gid,ids in {'i-r02-g01':['loba','skitso'],'i-r02-g06':['visc','lyndeaux','tco','yoloswag'],'i-r03-g07':['darksubject','gaminbruh','davante','exceptionally-medicore','major-syn','nick-chubb','yoloswag']}.items():
     for pid in ids:assert line(gid,pid)['Blocks'] is None and line(gid,pid)['Pancakes'] is None,(gid,pid)
 assert players['bball']['teamId']=='alien' and players['hamps']['teamId']=='primetime'
-assert players['hamps']['stats']['Games Played']==2
+assert sum(log['stats']['Games Played'] for log in s['gameLogs'] if log['playerId']=='hamps' and games[log['gameId']]['week']==1)==2
 # Week 2 Tapirs–Hexxed: two screenshots describe one complete game.
 tapirs_hexxed=games['i-r06-g03']
 assert (tapirs_hexxed['week'],tapirs_hexxed['homeScore'],tapirs_hexxed['awayScore'])==(2,52,0)
@@ -249,6 +250,23 @@ assert [line('i-r05-g01',pid)['Pass INTs'] for pid in ['djkay','jipper']]==[4,4]
 assert [line('i-r05-g01',pid)['Blocks'] for pid in ['flows','ak41','jipper']]==[10,6,1]
 assert line('i-r05-g01','djkay')['Blocks']==0 and line('i-r05-g01','djkay')['Pancakes'] is None
 assert players['djkay']['position']=='FLEX' and next(l for l in s['gameLogs'] if l['gameId']=='i-r05-g01' and l['playerId']=='djkay')['sourcePosition']=='QB'
+# Red Clover–Old Timers combines Box Score splits with the supplementary Scoreboard.
+assert (games['i-r04-g07']['week'],games['i-r04-g07']['homeScore'],games['i-r04-g07']['awayScore'])==(2,33,32)
+assert line('i-r04-g07','blurry')['Rush Yards']==159 and games['i-r04-g07']['teamStats']['red-clover']['Total Yards']==546
+assert games['i-r04-g07']['statCorrections']['blurry']['Rush Yards']=={'reported':149,'adjustment':10,'corrected':159}
+assert [line('i-r04-g07','blurry')[key] for key in ['Pass TDs','Rush TDs','Scoreboard TDs','Recorded TDs','Game Score']]==[4,1,5,5,2440]
+assert [line('i-r04-g07',pid)['Blocks'] for pid in ['blurry','bo-blazin','captain-smith-njigba','aquas','how11e']]==[13,12,13,12,1]
+assert line('i-r04-g07','bubblegum')['YAC']==120 and line('i-r04-g07','ethan')['YAC']==0
+for pid in ['blurry','bo-blazin','captain-smith-njigba','aquas','how11e']:
+    assert line('i-r04-g07',pid)['Pancakes'] is None
+# Burger People–Primetime preserves partial blocking rows and known passing/rushing splits.
+assert (games['i-r06-g07']['week'],games['i-r06-g07']['homeScore'],games['i-r06-g07']['awayScore'])==(2,39,36)
+assert [line('i-r06-g07','miskie')[key] for key in ['Pass TDs','Rush TDs','Recorded TDs']]==[3,2,5]
+assert [line('i-r06-g07',pid)['Pass INTs'] for pid in ['miskie','yoloswag']]==[2,2]
+assert (line('i-r06-g07','jett')['Receptions'],line('i-r06-g07','jett')['Rec Yards'],line('i-r06-g07','jett')['Rec TDs'])==(8,219,2)
+assert line('i-r06-g07','papa-shock')['YAC']==0 and line('i-r06-g07','hamps')['Sacks']==3
+for pid in ['miskie','thunder','yoloswag','papa-shock']:
+    assert line('i-r06-g07',pid)['Blocks'] is None and line('i-r06-g07',pid)['Pancakes'] is None
 for pid in ['jipper','ak41','sebb','matt','jbx']:
     assert line('i-r04-g02',pid)['Blocks'] is None and line('i-r04-g02',pid)['Pancakes'] is None
 for pid,tid in [('spxrks','pink-kangaroos'),('marrero','pink-kangaroos'),('dootmean','ghost'),('jbl','ghost'),('cbz','tapirs')]:
