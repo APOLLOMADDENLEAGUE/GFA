@@ -241,6 +241,14 @@ assert line('i-r04-g06','esitt')['YAC']==-2
 assert (line('i-r04-g06','lunar')['Pass TDs'],line('i-r04-g06','lunar')['Rush TDs'])==(8,1)
 assert line('i-r04-g06','icczz')['Rec TDs']==3
 assert line('i-r04-g06','lunar')['Blocks']==0 and line('i-r04-g06','lunar')['Pancakes'] is None
+# Alien–Mambas: explicit QB splits survive roster roles and the supplementary crop.
+assert (games['i-r05-g01']['week'],games['i-r05-g01']['homeScore'],games['i-r05-g01']['awayScore'])==(2,32,30)
+assert (line('i-r05-g01','djkay')['Pass TDs'],line('i-r05-g01','djkay')['Rush TDs'],line('i-r05-g01','djkay')['Recorded TDs'])==(1,3,4)
+assert (line('i-r05-g01','jipper')['Pass TDs'],line('i-r05-g01','jipper')['Rush TDs'])==(3,1)
+assert [line('i-r05-g01',pid)['Pass INTs'] for pid in ['djkay','jipper']]==[4,4]
+assert [line('i-r05-g01',pid)['Blocks'] for pid in ['flows','ak41','jipper']]==[10,6,1]
+assert line('i-r05-g01','djkay')['Blocks']==0 and line('i-r05-g01','djkay')['Pancakes'] is None
+assert players['djkay']['position']=='FLEX' and next(l for l in s['gameLogs'] if l['gameId']=='i-r05-g01' and l['playerId']=='djkay')['sourcePosition']=='QB'
 for pid in ['jipper','ak41','sebb','matt','jbx']:
     assert line('i-r04-g02',pid)['Blocks'] is None and line('i-r04-g02',pid)['Pancakes'] is None
 for pid,tid in [('spxrks','pink-kangaroos'),('marrero','pink-kangaroos'),('dootmean','ghost'),('jbl','ghost'),('cbz','tapirs')]:
