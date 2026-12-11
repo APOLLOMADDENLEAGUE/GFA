@@ -22,6 +22,7 @@ reported_team_totals={
     'i-r03-g07':{'hellhounds':{'Blocks':213},'primetime':{'Blocks':185}},
     'i-r04-g02':{'mambas':{'Blocks':188},'rat-pack':{'Blocks':271}},
     'i-r06-g07':{'the-burger-people':{'Blocks':240},'primetime':{'Blocks':176}},
+    'i-r05-g04':{'tapirs':{'Blocks':238},'fang':{'Blocks':187}},
 }
 assert len(players)==len(s['players'])
 keys=[(l['gameId'],l.get('playerId') or l.get('sourceName')) for l in s['gameLogs']]
@@ -267,6 +268,29 @@ assert (line('i-r06-g07','jett')['Receptions'],line('i-r06-g07','jett')['Rec Yar
 assert line('i-r06-g07','papa-shock')['YAC']==0 and line('i-r06-g07','hamps')['Sacks']==3
 for pid in ['miskie','thunder','yoloswag','papa-shock']:
     assert line('i-r06-g07',pid)['Blocks'] is None and line('i-r06-g07',pid)['Pancakes'] is None
+# December 10: complete trick-play rows, explicit TD splits and duplicate source files.
+assert (games['i-r05-g07']['homeScore'],games['i-r05-g07']['awayScore'])==(71,14)
+assert [line('i-r05-g07',pid)['Pass INTs'] for pid in ['lunar','coleworld','csn','spxrks','yfi']]==[2,0,0,0,0]
+assert (games['i-r05-g07']['teamStats']['pink-kangaroos']['Completions'],games['i-r05-g07']['teamStats']['pink-kangaroos']['Attempts'])==(31,48)
+assert (line('i-r05-g07','lunar')['Pass TDs'],line('i-r05-g07','lunar')['Rush TDs'])==(6,4)
+assert line('i-r05-g07','ganstagary')['Sacks']==10 and line('i-r05-g07','yfi')['Blocks']==81
+for pid in ['itachi','charlemagne','demystify','stimp']:
+    assert players[pid]['teamId']=='pink-flamingos'
+assert (games['i-r05-g04']['homeScore'],games['i-r05-g04']['awayScore'])==(17,57)
+assert (line('i-r05-g04','matteh')['Pass TDs'],line('i-r05-g04','matteh')['Rush TDs'])==(6,1)
+assert line('i-r05-g04','dome')['Rush Yards']==34 and line('i-r05-g04','dome')['Rec TDs']==1
+assert line('i-r05-g04','pulzy')['Sacks']==10 and line('i-r05-g04','mai')['INTs']==4
+assert [line('i-r05-g04',pid)['Pass INTs'] for pid in ['spoof','matteh']]==[8,4]
+for pid in ['spoof','velacrus','twhy','cbz','matteh','mai']:
+    assert line('i-r05-g04',pid)['Blocks'] is None and line('i-r05-g04',pid)['Pancakes'] is None
+assert (games['i-r05-g08']['homeScore'],games['i-r05-g08']['awayScore'])==(30,34)
+assert [line('i-r05-g08',pid)['Pass INTs'] for pid in ['yoloswag','blurry']]==[3,4]
+assert [line('i-r05-g08','blurry')[key] for key in ['Pass TDs','Rush TDs','Recorded TDs','Game Score']]==[5,0,5,2380]
+assert line('i-r05-g08','yoloswag')['Pass TDs']==5 and line('i-r05-g08','cj')['Rec TDs']==3
+assert line('i-r05-g08','bubblegum')['INTs']==3 and line('i-r05-g08','gardner')['Receptions']==3
+for log in s['gameLogs']:
+    if log['gameId']=='i-r05-g08':
+        assert log['stats']['YAC'] is None and log['stats']['Pancakes'] is None and log['stats']['Rush Attempts'] is None
 for pid in ['jipper','ak41','sebb','matt','jbx']:
     assert line('i-r04-g02',pid)['Blocks'] is None and line('i-r04-g02',pid)['Pancakes'] is None
 for pid,tid in [('spxrks','pink-kangaroos'),('marrero','pink-kangaroos'),('dootmean','ghost'),('jbl','ghost'),('cbz','tapirs')]:

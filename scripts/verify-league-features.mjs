@@ -20,7 +20,13 @@ assert.equal(model.person('BBALL').id,'bball');
 assert.equal(model.person('Hamps').id,'hamps');
 assert.equal(model.person('Jibbs').id,'jibbs');
 assert.equal(model.person('Destin').id,'destin');
-assert(!model.people.some(p=>['archive:bball','archive:hamps','archive:jibbs','archive:destin'].includes(p.id)),'New current roster entries duplicated their archive identities');
+assert.equal(model.person('Charlemagne').id,'charlemagne');
+assert.equal(model.person('Demystify').id,'demystify');
+assert.equal(model.person('Stimp').id,'stimp');
+assert(!model.people.some(p=>['archive:bball','archive:hamps','archive:jibbs','archive:destin','archive:charlemagne','archive:demystify','archive:stimp'].includes(p.id)),'New current roster entries duplicated their archive identities');
+assert.equal(model.stats('charlemagne','career').Blocks,1409+season.players.find(p=>p.id==='charlemagne').stats.Blocks);
+assert.equal(model.stats('demystify','career')['Pass Yards'],1122+season.players.find(p=>p.id==='demystify').stats['Pass Yards']);
+assert.equal(model.stats('stimp','career')['Games Played'],8+season.players.find(p=>p.id==='stimp').stats['Games Played']);
 assert.equal(model.person('Bonillax').id,'archive:bonillax');
 const csn=season.players.find(p=>p.id==='csn').stats;
 // Fixed archive totals plus an expanding current season, included once.
