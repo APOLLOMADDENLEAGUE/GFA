@@ -23,6 +23,7 @@ reported_team_totals={
     'i-r04-g02':{'mambas':{'Blocks':188},'rat-pack':{'Blocks':271}},
     'i-r06-g07':{'the-burger-people':{'Blocks':240},'primetime':{'Blocks':176}},
     'i-r05-g04':{'tapirs':{'Blocks':238},'fang':{'Blocks':187}},
+    'i-r05-g06':{'old-timers':{'Blocks':231},'the-burger-people':{'Blocks':272}},
 }
 assert len(players)==len(s['players'])
 keys=[(l['gameId'],l.get('playerId') or l.get('sourceName')) for l in s['gameLogs']]
@@ -58,23 +59,28 @@ for game in s['games']:
         assert game.get('winnerTeamId') in [game['homeTeamId'],game['awayTeamId']]
         assert game['homeScore'] is None and game['awayScore'] is None
         continue
-    assert len(logs)==14, game['id']
     if game.get('statParts'):
         parts=game['statParts']
+        participants={(row['teamId'],row['playerId']) for part in parts for row in part['gameLogs']}
+        assert {(row['teamId'],row['playerId']) for row in logs}==participants,game['id']
+        assert len(logs)==len(participants),game['id']
         assert game['homeScore']==sum(part['scores'][game['homeTeamId']] for part in parts)
         assert game['awayScore']==sum(part['scores'][game['awayTeamId']] for part in parts)
         for part in parts:
             assert len(part['gameLogs'])==len({row['playerId'] for row in part['gameLogs']})==14
         for log in logs:
-            components=[next(row['stats'] for row in part['gameLogs'] if row['playerId']==log['playerId']) for part in parts]
+            components=[row['stats'] for part in parts for row in part['gameLogs'] if row['playerId']==log['playerId']]
             for key,value in log['stats'].items():
                 if key in ['Games Played','Comp %']:
                     continue
                 values=[row.get(key) for row in components]
                 assert value==(None if any(item is None for item in values) else sum(values)),(game['id'],log['playerId'],key)
+    else:
+        assert len(logs)==14,game['id']
     for tid in [game['homeTeamId'],game['awayTeamId']]:
         rows=[l['stats'] for l in logs if l['teamId']==tid]
-        assert len(rows)==7
+        expected_participants=len({row['playerId'] for part in game['statParts'] for row in part['gameLogs'] if row['teamId']==tid}) if game.get('statParts') else 7
+        assert len(rows)==expected_participants,(game['id'],tid)
         team=game['teamStats'][tid]
         for field,value in team.items():
             if field in ['Comp %','Total Yards']:
@@ -293,6 +299,40 @@ for log in s['gameLogs']:
         assert log['stats']['YAC'] is None and log['stats']['Pancakes'] is None and log['stats']['Rush Attempts'] is None
 for pid in ['jipper','ak41','sebb','matt','jbx']:
     assert line('i-r04-g02',pid)['Blocks'] is None and line('i-r04-g02',pid)['Pancakes'] is None
+# December 13: six results, including a restart with different participants.
+for gid,score in {'i-r04-g05':(103,0),'i-r05-g06':(35,57),'i-r06-g04':(23,32),
+                  'i-r05-g03':(43,21),'i-r04-g08':(28,16),'i-r06-g05':(31,14)}.items():
+    assert (games[gid]['homeScore'],games[gid]['awayScore'])==score,gid
+    assert games[gid]['week']==2 and games[gid]['date'] is None
+assert [line('i-r04-g05','miskie')[key] for key in ['Pass Yards','Pass TDs','Rush TDs','Recorded TDs','Pass INTs']]==[666,11,2,13,3]
+assert [line('i-r04-g05','jett')[key] for key in ['Receptions','Rec Yards','Rec TDs','INTs']]==[15,367,5,6]
+assert line('i-r04-g05','mcburger')['Sacks']==9 and line('i-r04-g05','spoof')['Pass INTs']==11
+assert line('i-r04-g05','twhy')['YAC']==-1
+assert line('i-r04-g05','kasper')['Blocks']==82
+assert line('i-r05-g06','gronk')['Rec Yards']==91 and 'EyeZ/Gronk' in players['gronk']['aliases']
+assert [line('i-r05-g06','miskie')[key] for key in ['Pass TDs','Rush TDs','Recorded TDs']]==[6,2,8]
+for pid in ['miskie','jett','hyreek','how11e','aquas']:
+    assert line('i-r05-g06',pid)['Blocks'] is None and line('i-r05-g06',pid)['Pancakes'] is None
+assert [line('i-r06-g04','quan')[key] for key in ['Receptions','Rec Yards','INTs']]==[13,324,5]
+assert line('i-r06-g04','camnewtonslaptop')['Blocks']==60 and line('i-r05-g03','camnewtonslaptop')['Blocks']==70
+assert [line('i-r05-g03','jbx')[key] for key in ['Scoreboard TDs','Recorded TDs','Pass TDs','Game Score']]==[6,6,6,2265]
+assert line('i-r05-g03','quan')['Completions']==1 and games['i-r05-g03']['teamStats']['rat-pack']['Completions']==19
+assert line('i-r05-g03','dank')['Recorded TDs']==1 and line('i-r05-g03','dank')['Rec TDs'] is None
+assert [line('i-r04-g08','larrythelegend')[key] for key in ['Pass Yards','Rush Yards','Pass TDs','Pass INTs']]==[310,156,4,5]
+assert line('i-r04-g08','ghostdg')['Rec Yards']==195 and line('i-r04-g08','togaed')['Sacks']==5
+assert 'Larry!' in players['larrythelegend']['aliases'] and 'togaed64' in players['togaed']['aliases']
+restart=games['i-r06-g05']
+assert not restart.get('overtime') and [part['label'] for part in restart['statParts']]==['Before restart','After restart']
+assert len([log for log in s['gameLogs'] if log['gameId']==restart['id']])==16
+assert [line(restart['id'],'matteh')[key] for key in ['Games Played','Completions','Attempts','Pass Yards','Pass TDs','Pass INTs','Rush Yards','Rush TDs','Comp %']]==[1,15,26,354,2,4,151,2,'57.7%']
+assert [line(restart['id'],'how11e')[key] for key in ['Completions','Attempts','Pass Yards','Rush Yards','Pass INTs','Blocks','Pancakes']]==[15,24,254,155,5,1,None]
+assert line(restart['id'],'club')['YAC']==17 and restart['statParts'][0]['gameLogs'][9]['stats']['YAC']==-5
+assert restart['teamStats']['fang']['Total Yards']==505 and restart['teamStats']['old-timers']['Total Yards']==409
+assert [line(restart['id'],pid)['Games Played'] for pid in ['death','the-guy','ethan','jig']]==[1,1,1,1]
+assert next(log for log in s['gameLogs'] if log['gameId']==restart['id'] and log['playerId']=='the-guy')['teamId']=='fang'
+assert players['the-guy']['teamId']=='hellhounds'
+for pid in ['gronk','camnewtonslaptop','larrythelegend','ghostdg','togaed','destin']:
+    assert players[pid]['teamId'] is None
 for pid,tid in [('spxrks','pink-kangaroos'),('marrero','pink-kangaroos'),('dootmean','ghost'),('jbl','ghost'),('cbz','tapirs')]:
     assert players[pid]['teamId']==tid
 assert 'Sparks' in players['spxrks']['aliases'] and 'sjw' in players['jbl']['aliases']

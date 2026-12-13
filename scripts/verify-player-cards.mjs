@@ -80,11 +80,15 @@ const sampleCard=cards.state(sample,'sample','current','Receiving');
 assert.equal(sampleCard.fields.find(row=>row.key==='YAC').text,'-3');assert.equal(sampleCard.fields.find(row=>row.key==='Rec TDs').text,'0');
 assert.equal(sampleCard.fields.find(row=>row.key==='AVG').text,'5.0');
 const escaped=cards.cardSVG(sample,'sample');assert(escaped.includes('A&amp;B &lt;WR&gt;'));assert(escaped.includes('#0'));assert(!escaped.includes('fill="not-a-color"'));
-const spartanForm=features.recentFormGames(model,'spartans');
+// Later weeks extend recent form; isolate the original Week 1 order/OT fixture.
+const formFixture={...season,games:season.games.filter(game=>game.week===1),gameLogs:season.gameLogs.filter(log=>!weekTwoIds.has(log.gameId))};
+const spartanForm=features.recentFormGames(features.createModel(formFixture,archive),'spartans');
 assert.deepEqual(plain(spartanForm.map(game=>game.id)),['i-r03-g05','i-r01-g07','i-r02-g06']);
 assert.deepEqual(plain(spartanForm.map(game=>model.outcome(game,'spartans'))),['L','W','W']);
+features.init(formFixture,archive);
 const spartanLinks=features.form('spartans');assert(spartanLinks.includes('31–28 in overtime'));assert(spartanLinks.includes('#game/I/i-r01-g07'));
 const nobles=features.form('nobles');assert(nobles.includes('awarded result'));assert(!nobles.includes('null'));assert(!nobles.includes('106'));
+features.init(season,archive);
 assert.equal(cards.action('Chazz'),'<a href="#player-cards/I/csn/current">Create player card</a>');
 assert.equal(JSON.stringify({season,archive}),before,'Player cards or form changed source data');
 console.log(JSON.stringify({playerCardScopes:'passed',weeklyFiltersAndAverages:'passed',weeklyTeamOwnership:'passed',overtimeOneWeeklyAppearance:'passed',emptyWeeks:'passed',careerIncludesCurrentOnce:'passed',confirmedAliases:'passed',weightedRates:'passed',unknownAndNegativeValues:'passed',combinedTDNote:'passed',artworkLookup:'passed',threeExportSizes:'passed',xmlEscaping:'passed',recentFormAndOvertime:'passed',awardedForm:'passed',sourceDataUnchanged:'passed'}));

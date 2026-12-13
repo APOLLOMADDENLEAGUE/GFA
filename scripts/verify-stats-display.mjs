@@ -176,7 +176,7 @@ for(const player of season.players.filter(p=>p.stats)){
   if(['WR','QB'].includes(player.position)&&['Pass TDs','Rec TDs','Rush TDs'].every(key=>player.stats[key]!==null)){
     const td=header.match(/<dt>TD<\/dt><dd>([\s\S]*?)<\/dd>/)?.[1]||'';
     assert(!text(td).includes('*'),`Resolved WR/QB touchdown count has an asterisk: ${player.name}`);
-    if(player.id==='club')assert.equal(text(td),'1','Club’s receiving touchdown must stay visible on his QB/WR profile');
+    if(player.id==='club')assert.equal(text(td),fmt(player.stats['Recorded TDs']),'Club’s receiving touchdowns must stay visible on his QB/WR profile');
   }
   if(player.id==='sebb'){
     const old=table(overview);
@@ -289,5 +289,19 @@ const archiveStats=vm.runInContext('statsTable([oldReceiver],categories.Receivin
 const archivedReceiving=table(archiveStats).rows[0];
 assert.equal(archivedReceiving[table(archiveStats).columns.indexOf('Y/C')],expectedRate([oldReceiver],rateSpecs.find(row=>row[1]==='AVG')));
 assert(!oldHTML.includes('undefined'),'A career column has no label');
+// A crash/restart is one game and must not be presented as overtime.
+site.route('game',['game',season.id,'i-r06-g05']);
+const restartHTML=get('main').innerHTML;
+assert(text(restartHTML).includes('Before and after restart breakdown'));
+assert(!text(restartHTML).includes('Regulation and overtime'));
+assert(text(restartHTML).includes('Before restart')&&text(restartHTML).includes('After restart'));
+for(const id of ['death','the-guy','ethan','jig'])assert(restartHTML.includes(`href="#player/${id}"`),`A participant in only one session disappeared: ${id}`);
+site.route('player',['player','matteh']);
+get('#athlete-log-category').value='All stats';buttons[2].onclick();
+assert(text(get('#athlete-game-log-table').innerHTML).includes('Before and after restart'));
+assert(text(get('#athlete-game-log-table').innerHTML).includes('Before restart'));
+assert(text(get('#athlete-game-log-table').innerHTML).includes('After restart'));
+site.route('game',['game',season.id,'i-r01-g07']);
+assert(text(get('main').innerHTML).includes('Regulation and overtime breakdown'),'The original overtime game lost its session label');
 assert.equal(JSON.stringify({season,archive}),sourceBefore,'Displaying rates changed source totals');
 console.log(JSON.stringify({playersChecked:season.players.filter(p=>p.stats).length,gameLogValuesChecked:checked,derivedRatesChecked:checkedRates,weightedCareerRates:'passed',missingDenominators:'passed',sourceTotalsUnchanged:'passed',awardedResult:'passed',voidedStatsExcluded:'passed',careerIncludesCurrentSeason:'passed',careerSummaryMatchesTotals:'passed',seasonTDs:'passed',singleReceivingTDColumn:'passed',archiveYACAvailability:'passed',zeroYACPreserved:'passed',allSourceFields:'passed'}));
