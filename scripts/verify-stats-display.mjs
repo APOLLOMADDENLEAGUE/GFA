@@ -55,6 +55,59 @@ assert.equal(rates.playerValue({'Games Played':2,'Rec Yards':0},'Rec Yards/Game'
 assert.equal(rates.playerValue({Attempts:30,'Pass TDs':null,'Recorded TDs':5},'Pass TD %'),null,'Combined TDs cannot become passing rates');
 assert.equal(rates.playerValue({'Games Played':2,'Recorded TDs':5},'TD Credits/Game'),2.5);
 
+// League places must honor ties, participation, unavailable totals, and the
+// underlying ratio rather than the rounded number printed on a profile.
+const rankPlayers=[
+  {id:'rank-a',name:'Rank Alpha',position:'WR',teamId:'pink-kangaroos',stats:{'Games Played':1,Receptions:10,'Rec Yards':200,'Rec TDs':3}},
+  {id:'rank-b',name:'Rank Beta',position:'WR',teamId:'hexxed',stats:{'Games Played':1,Receptions:10,'Rec Yards':150,'Rec TDs':3}},
+  {id:'rank-c',name:'Rank Gamma',position:'WR',teamId:'fang',stats:{'Games Played':1,Receptions:5,'Rec Yards':50,'Rec TDs':1}},
+  {id:'inactive',name:'Inactive Player',position:'WR',stats:{'Games Played':0,Receptions:1000,'Rec Yards':10000}},
+  {id:'unknown',name:'Unknown Player',position:'WR',stats:{'Games Played':1,Receptions:2,'Rec Yards':null,AVG:999}},
+];
+const place=(players,id,key,options={})=>rates.formatPlayerRank(rates.playerRank(players,id,key,options));
+assert.equal(place(rankPlayers,'rank-a','Receptions',{kind:'receiving'}),'T-1st');
+assert.equal(place(rankPlayers,'rank-b','Receptions',{kind:'receiving'}),'T-1st');
+assert.equal(place(rankPlayers,'rank-c','Receptions',{kind:'receiving'}),'3rd');
+assert.equal(place(rankPlayers,'inactive','Receptions',{kind:'receiving'}),'—');
+assert.equal(place(rankPlayers,'unknown','AVG',{kind:'receiving'}),'—','A partial/stored average cannot earn a league place');
+assert.equal(place([], 'rank-a','Receptions'),'—');
+const nearRates=[
+  {id:'a',stats:{'Games Played':1,Receptions:3,'Rec Yards':100}},
+  {id:'b',stats:{'Games Played':1,Receptions:3,'Rec Yards':99.99}},
+  {id:'no-catches',stats:{'Games Played':1,Receptions:0,'Rec Yards':1000}},
+];
+assert.equal(rates.formatPlayerRate(rates.playerValue(nearRates[0].stats,'AVG'),'AVG'),rates.formatPlayerRate(rates.playerValue(nearRates[1].stats,'AVG'),'AVG'));
+assert.equal(place(nearRates,'a','AVG',{kind:'receiving'}),'1st');
+assert.equal(place(nearRates,'b','AVG',{kind:'receiving'}),'2nd');
+assert.equal(place(nearRates,'no-catches','AVG',{kind:'receiving'}),'—');
+const passers=[
+  {id:'a',stats:{'Games Played':1,Attempts:10001,Completions:8001,'Comp %':'80.0%','Pass INTs':0}},
+  {id:'b',stats:{'Games Played':1,Attempts:10000,Completions:8000,'Comp %':'80.0%','Pass INTs':2}},
+  {id:'trick',stats:{'Games Played':1,Attempts:1,Completions:1,'Comp %':'100.0%','Pass INTs':0}},
+];
+assert.equal(place(passers,'a','Comp %',{kind:'passing',minAttempts:10}),'1st');
+assert.equal(place(passers,'b','Comp %',{kind:'passing',minAttempts:10}),'2nd');
+assert.equal(place(passers,'trick','Comp %',{kind:'passing',minAttempts:10}),'—');
+assert.equal(place(passers,'b','Pass INTs',{kind:'passing'}),'1st','Counting-stat places follow the league tables: most first');
+assert.equal(place(passers,'a','Pass INTs',{kind:'passing'}),'T-2nd','Known zero totals remain eligible');
+assert.equal(place([{id:'a',stats:{'Games Played':1,YAC:-10}},{id:'b',stats:{'Games Played':1,YAC:0}}],'a','YAC'),'2nd','Negative values must remain rankable');
+for(const [rank,expected] of [[11,'11th'],[12,'12th'],[13,'13th'],[21,'21st'],[22,'22nd'],[23,'23rd'],[111,'111th']])assert.equal(rates.formatPlayerRank({rank,tied:false}),expected);
+
+// Exercise the production profile markup. Ranks live under the existing value,
+// without replacing it or changing the career summary's different timeframe.
+site.init({...season,players:rankPlayers,gameLogs:[]});
+site.route('player',['player','rank-a']);
+const rankSummary=get('main').innerHTML.match(/<aside class="athlete-season-summary"[\s\S]*?<\/aside>/)?.[0]||'';
+const renderedRank=key=>text(rankSummary.match(new RegExp('<dd class="athlete-stat-rank"[^>]*data-stat-key="'+key+'"[^>]*>(.*?)<\\/dd>'))?.[1]||'');
+assert(rankSummary.includes('<dt>REC</dt><dd>10</dd>'));
+assert.equal(renderedRank('Receptions'),'T-1st');
+assert.equal(renderedRank('Rec Yards'),'1st');
+assert.equal(renderedRank('Rec TDs'),'T-1st');
+assert.equal(renderedRank('AVG'),'1st');
+assert(rankSummary.includes(`aria-label="Tied for 1st in ${season.name} — Receptions"`));
+assert(!get('#player-profile-content').innerHTML.includes('athlete-stat-rank'),'Season ranks must not be attached to career totals');
+site.init(season);
+
 const rateSpecs=[
   ['Passing','Pass Yards/Game','Pass Yards','Games Played',1],['Passing','Pass Yards/Attempt','Pass Yards','Attempts',1],['Passing','Pass Yards/Completion','Pass Yards','Completions',1],['Passing','Pass TDs/Game','Pass TDs','Games Played',2],['Passing','Pass INTs/Game','Pass INTs','Games Played',2],['Passing','Pass TD %','Pass TDs','Attempts',2,100],['Passing','Pass INT %','Pass INTs','Attempts',2,100],
   ['Receiving','AVG','Rec Yards','Receptions',1],['Receiving','Rec Yards/Game','Rec Yards','Games Played',1],['Receiving','Receptions/Game','Receptions','Games Played',1],['Receiving','Rec TDs/Game','Rec TDs','Games Played',2],['Receiving','YAC/Catch','YAC','Receptions',1],

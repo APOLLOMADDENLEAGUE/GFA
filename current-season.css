@@ -115,6 +115,7 @@
 .athlete-season-summary dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0}
 .athlete-season-summary dt{font-size:14px;color:var(--athlete-muted)}
 .athlete-season-summary dd{font-size:28px;font-weight:700;line-height:1.2;letter-spacing:-.5px;margin:6px 0 0}
+.athlete-season-summary .athlete-stat-rank{font-size:14px;font-weight:500;line-height:1.25;letter-spacing:0;color:var(--athlete-muted);margin-top:6px;font-variant-numeric:tabular-nums}
 .athlete-season-summary p{font-size:14px;color:var(--athlete-muted);margin:18px 0 0}
 .athlete-tabbar{background:#fff;border-bottom:1px solid #d7d9de}
 .athlete-tabbar .profile-tabbar{max-width:1420px;margin:auto;background:transparent;border:0;padding:0 5%;gap:30px}

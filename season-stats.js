@@ -119,15 +119,42 @@ window.GFAStats = (() => {
     });
   }
 
+  function playerEligible(player,{kind='',minAttempts=0}={}) {
+    const s=player.stats||{};
+    if(!(number(s['Games Played'])>0))return false;
+    if(kind==='passing')return number(s.Attempts)>0&&number(s.Attempts)>=minAttempts;
+    if(kind==='receiving')return number(s.Receptions)>0||number(s['Rec Yards'])!==null&&number(s['Rec Yards'])!==0;
+    if(kind==='rushing')return number(s['Rush Yards'])!==null&&number(s['Rush Yards'])!==0||number(s['Rush Attempts'])>0||number(s['Rush TDs'])>0;
+    return true;
+  }
+
+  // Profile places use competition ranks (1, 1, 3) across the same league
+  // participants as the leaders. Unknown totals and inactive players cannot rank.
+  function playerRank(players,playerId,key,options={}) {
+    const value=stats=>{
+      if(key==='Comp %'){
+        const completions=number(stats?.Completions),attempts=number(stats?.Attempts);
+        return completions===null||attempts===null||attempts<=0?null:100*completions/attempts;
+      }
+      return number(playerValue(stats,key));
+    };
+    const eligible=players.filter(player=>playerEligible(player,options));
+    const target=eligible.find(player=>player.id===playerId);
+    const targetValue=target?value(target.stats):null;
+    if(targetValue===null)return null;
+    const values=eligible.map(player=>value(player.stats)).filter(value=>value!==null);
+    return {rank:1+values.filter(value=>value>targetValue).length,tied:values.filter(value=>value===targetValue).length>1};
+  }
+
+  function formatPlayerRank(result) {
+    if(!result||!Number.isInteger(result.rank)||result.rank<1)return '—';
+    const n=result.rank,lastTwo=n%100;
+    const suffix=lastTwo>=11&&lastTwo<=13?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th');
+    return `${result.tied?'T-':''}${n}${suffix}`;
+  }
+
   function leaders(players,key,{kind='',limit=3,minAttempts=0}={}) {
-    const eligible=players.filter(p=>{
-      const s=p.stats||{};
-      if(!number(s['Games Played']))return false;
-      if(kind==='passing')return number(s.Attempts)>0&&number(s.Attempts)>=minAttempts;
-      if(kind==='receiving')return number(s.Receptions)>0||number(s['Rec Yards'])!==null&&number(s['Rec Yards'])!==0;
-      if(kind==='rushing')return number(s['Rush Yards'])!==null&&number(s['Rush Yards'])!==0||number(s['Rush Attempts'])>0||number(s['Rush TDs'])>0;
-      return true;
-    });
+    const eligible=players.filter(player=>playerEligible(player,{kind,minAttempts}));
     const unknown=eligible.filter(p=>number(p.stats[key])===null).length;
     const sorted=eligible.filter(p=>number(p.stats[key])!==null&&number(p.stats[key])!==0)
       .sort((a,b)=>number(b.stats[key])-number(a.stats[key])||a.name.localeCompare(b.name));
@@ -140,5 +167,5 @@ window.GFAStats = (() => {
     }).filter(row=>row.rank<=limit);
     return {ranked,unknown,eligible:eligible.length,complete:eligible.length-unknown};
   }
-  return {number,teamTotals,countingGames,leaders,playerRates,playerRateGroups,isPlayerRate,playerValue,formatPlayerRate,withPlayerRates};
+  return {number,teamTotals,countingGames,leaders,playerRank,formatPlayerRank,playerRates,playerRateGroups,isPlayerRate,playerValue,formatPlayerRate,withPlayerRates};
 })();
