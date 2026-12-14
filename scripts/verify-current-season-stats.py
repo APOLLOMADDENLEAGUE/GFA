@@ -12,6 +12,7 @@ source_discrepancies={
     'i-r02-g03':{'hexxed':{'Pass Yards':{'passing':713,'receiving':691}}},
     'i-r03-g08':{'pink-flamingos':{'Completions':{'passing':20,'receiving':13},'Pass Yards':{'passing':499,'receiving':379}}},
     'i-r03-g07':{'hellhounds':{'Pass Yards':{'passing':644,'receiving':636}}},
+    'i-r06-g06':{'pink-flamingos':{'Pass Yards':{'passing':432,'receiving':437}}},
 }
 reported_team_totals={
     'i-r02-g07':{'tapirs':{'Blocks':245},'pink-flamingos':{'Blocks':240}},
@@ -333,6 +334,31 @@ assert next(log for log in s['gameLogs'] if log['gameId']==restart['id'] and log
 assert players['the-guy']['teamId']=='hellhounds'
 for pid in ['gronk','camnewtonslaptop','larrythelegend','ghostdg','togaed','destin']:
     assert players[pid]['teamId'] is None
+# Nobles' remaining Week 2 reports: complete supplementary rows and confirmed names.
+for gid,score in {'i-r04-g04':(107,7),'i-r06-g06':(46,7),'i-r05-g05':(24,68)}.items():
+    assert (games[gid]['homeScore'],games[gid]['awayScore'])==score,gid
+    assert games[gid]['week']==2 and games[gid]['date'] is None
+assert [line('i-r04-g04','lyndeaux')[key] for key in ['Completions','Attempts','Pass Yards','Pass TDs','Rush TDs','Recorded TDs','Pass INTs']]==[27,39,738,11,4,15,2]
+assert line('i-r04-g04','luck')['Pass INTs']==12
+assert line('i-r04-g04','seen')['Rush Yards']==-1
+assert games['i-r04-g04']['teamStats']['nobles']['Rush Yards']==35
+assert line('i-r04-g04','xtails')['Sacks']==12
+assert line('i-r04-g04','big-joey')['Tackles']==0 and line('i-r04-g04','big-joey')['Blocks']==49
+assert line('i-r04-g04','luck')['Pancakes']==2 and line('i-r04-g04','lyndeaux')['Blocks']==2
+assert [line('i-r06-g06','larrythelegend')[key] for key in ['Pass Yards','Pass TDs','Rush TDs','Pass INTs']]==[432,6,0,2]
+assert games['i-r06-g06']['teamStats']['pink-flamingos']['Total Yards']==471
+assert games['i-r06-g06']['statConfirmedValues']=={'larrythelegend':{'Pass Yards':432}}
+assert [variant['teamStats']['Pass Yards'] for variant in games['i-r06-g06']['statSourceVariants']]==[432,437]
+assert line('i-r06-g06','astro')['YAC']==-1 and line('i-r06-g06','itachi')['INTs']==5
+assert line('i-r06-g06','luck')['Blocks']==10 and line('i-r06-g06','seen')['Blocks']==6
+assert line('i-r06-g06','ty')['Blocks']==5 and line('i-r06-g06','larrythelegend')['Blocks']==5
+assert [line('i-r05-g05','darksubject')[key] for key in ['Pass Yards','Pass TDs','Rush TDs','Pass INTs']]==[610,6,3,4]
+assert [line('i-r05-g05','davante')[key] for key in ['Rec Yards','Rec TDs','YAC','INTs']]==[186,2,99,5]
+assert games['i-r05-g05']['statIdentityNotes']['davante']['status']=='confirmed'
+assert line('i-r05-g05','luck')['Pass INTs']==9 and line('i-r05-g05','luck')['Blocks']==1
+assert line('i-r05-g05','folapa')['Pancakes']==1 and line('i-r05-g05','esitt')['Pancakes']==1
+for pid in ['bonquiqui','big-joey']:
+    assert players[pid]['stats']['Games Played']==3
 for pid,tid in [('spxrks','pink-kangaroos'),('marrero','pink-kangaroos'),('dootmean','ghost'),('jbl','ghost'),('cbz','tapirs')]:
     assert players[pid]['teamId']==tid
 assert 'Sparks' in players['spxrks']['aliases'] and 'sjw' in players['jbl']['aliases']
