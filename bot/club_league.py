@@ -1,5 +1,5 @@
 """GFA catalog, odds and settlement from official regular-season data only."""
-from signatures import POWERS
+from signatures import POWERS, PRINTS, UNIQUE
 import hashlib
 import math
 import random
@@ -180,6 +180,7 @@ def catalog(season,archive,champions):
     for era in '1234':
         def old(name,pos,tid,stats=None,source='Regular season'):
             name=name.strip()
+            if era=='4' and name.casefold()=='resp' and tid=='toronto-road-runners':pos='OL'
             add(era+':'+uid(name),name,pos,tid,stats or {},era,source=source)
         for table in ['players','playoffs']:
             for p in archive[table].get(era,[]):
@@ -252,6 +253,10 @@ def legends(cards):
         ('quan','Quan','QB',94,94,96,94,95,'Minions Edition'),
         ('jipper','Jipper','QB',97,97,96,95,99,'IF Man • Jiffer')]
     for tag,name,pos,ovr,skill,speed,defense,power,edition in events:
+        if edition in ('Halloween','Turkey Bowl'):
+            trim=3 if tag in ('dongfrog','icczz') else 6
+            ovr,skill,speed,defense=[v-trim for v in (ovr,skill,speed,defense)]
+            if power:power-=trim
         key='event:'+tag
         if edition.startswith('Halloween'):
             team,brand,skin='samhain-syndicate','Samhain Syndicate','halloween'
@@ -266,8 +271,31 @@ def legends(cards):
                         foil=tag if tag in ('jbx','kenny','icczz') else skin,source=source,
                         gp=0,stats={},ovr=ovr,skill=skill,speed=speed,**{'def':defense})
         if power:cards[key]['power']=power
+    # Commissioner prints are standalone cards, never league records.
+    for tag,name,pos,team,edition,brand,ovr,skill,speed,defense in [
+        ('spot','Dootmean','WR','ghost','The Spot','Spot Bot',100,100,99,98),
+        ('glitch','Jimmy Numbers','WR','apollo','Glitch 1.1','System Error',90,91,100,82),
+        ('chazz','Chazz','WR','apollo','Double Dash Demon','Apollo',92,94,100,88),
+        ('world','ColeWorld','WR','pink-kangaroos','Never Miss a Pug','Epic Games Playtest',99,99,97,99),
+        ('sandal','Deion Sandals','DL','ghost','Sandals','Sole Crusher',99,99,92,99),
+        ('viking','Resp','OL','toronto-road-runners','Champion','Road Runners',97,99,89,98),
+        ('creator','Icy','FLEX','apollo','Game Dev','Gridiron Creator',100,100,99,100),
+        ('confidence','Broly','WR','alien','With Confidence','Limit Break',92,93,94,91),
+        ('live','Onkey','OL','ghost','GFA Live','Broadcast Team',97,97,90,98),
+        ('banned','AK41','WR','mambas','Banned','Lockout',97,97,97,99)]:
+        key='legend:'+tag
+        cards[key]=dict(id=key,name=name,team=team,teams=[team],num=None,photo=None,
+                        pos=pos,role='OL' if pos in ('DL','OL') else 'WR',season='special',
+                        edition=edition,brand=brand,foil=tag,series='Rift',source='Sevens • '+brand,
+                        gp=0,stats={},ovr=ovr,skill=skill,speed=speed,**{'def':defense})
     for c in cards.values():
-        if c.get('foil'):c['signature']=POWERS[c['id']]['name']
+        key=c['id']
+        if key in POWERS:c['signature']=POWERS[key]['name']
+        elif key in PRINTS:c['print']=PRINTS[key]
+        c['rarity']=next(label for floor,label in ((100,'1 of 1'),(99,'Mythic'),(96,'Legendary'),
+            (90,'Epic'),(80,'Rare'),(70,'Uncommon'),(0,'Common')) if c['ovr']>=floor)
+        if c['ovr']==100 and key not in UNIQUE:raise ValueError('Missing unique edition')
+        if key not in ('legend:chazz','legend:glitch'):c['speed']=min(99,c['speed'])
         if c['role']=='QB' and 'power' not in c:c['power']=c['skill']
 
 def squad(cards,preferred=(),randomize=False):
@@ -297,6 +325,9 @@ def showcases(cards,alltime):
     pool=sorted((c for c in cards.values() if c['season']=='I'),key=lambda c:-c['ovr'])
     output={}
     previews={
+        'rift':['event:quan','legend:spot','legend:chazz','legend:glitch','legend:sandal','legend:viking','legend:live'],
+        'dev':['legend:mvp','legend:creator','legend:confidence','legend:banned'],
+        'world':['legend:shaq','legend:world'],
         'eclipse':['legend:eclipse','legend:reaper','legend:bullfrog'],
         'shaq':['legend:shaq','legend:mai','legend:dootmean'],
         'mvp':['legend:mvp','legend:mai','legend:dootmean'],
@@ -314,8 +345,8 @@ def showcases(cards,alltime):
             # Fill with teammates first, including reserves if the regular
             # edition of a featured player would otherwise be on the field.
             options=[cards[k] for k in roster]+[c for c in pool if c['team']==tid]+pool
-            for position in ('WR','OL'):
-                needed=3-sum(c['role']==position for c in selected)
+            for position in ('QB','WR','OL'):
+                needed=(1 if position=='QB' else 3)-sum(c['role']==position for c in selected)
                 for c in options:
                     if needed<=0 or len(selected)>=7:break
                     name=c['name'].casefold()

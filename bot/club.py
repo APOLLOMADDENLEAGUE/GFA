@@ -179,7 +179,7 @@ class Club:
                    "SELECT owner,max(score) score FROM records WHERE mode=? GROUP BY owner")
             boards[key]=rows(db,"SELECT m.handle,m.plate,m.banner,m.kit,t.score FROM ("+inner+
                 ") t JOIN members m ON m.id=t.owner ORDER BY t.score DESC, m.handle LIMIT 20",*(() if key=='pick' else (key,)))
-        return dict(me=self.store.profile(db,u['id'],self.admin(u)) if u else None,market=market,boards=boards,
+        return dict(me=self.store.profile(db,u['id'],self.admin(u)) if u else None,market=market,boards=boards,issued=s.issued(db),
                     locks=s.locks(db,self.league),now=now(),synced=self.synced,stale=now()-self.synced>900)
 
     async def serve(self,r):

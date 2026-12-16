@@ -74,14 +74,19 @@ class Broadcast(unittest.TestCase):
 class SignatureTests(unittest.TestCase):
     def test_all_cards_eligible_activate_once_and_visible_to_both(self):
         foils={k:c for k,c in league.cards.items() if c.get('foil')}
-        self.assertEqual(set(foils),set(POWERS))
-        self.assertEqual(len({c['signature'] for c in foils.values()}),25)
+        self.assertEqual(len(foils),35)
+        self.assertEqual({k for k,c in foils.items() if c.get('signature')},set(POWERS))
+        self.assertEqual(len(set(c['signature'] for c in foils.values() if 'signature' in c)),24)
+        self.assertEqual({k for k,c in league.cards.items() if c['speed']==100},{'legend:chazz','legend:glitch'})
+        self.assertEqual({k for k in POWERS if k.startswith('event:')},{'event:'+k for k in ('jbx','quan','icczz','jipper','dongfrog')})
+        for k,c in foils.items():
+            if k not in POWERS:self.assertLess(c['ovr'],96)
         for key,p in POWERS.items():
             with self.subTest(key=key):
                 roster=next(s['fang'] for s in league.showcases.values() if key in s['fang'])
                 g=match(roster)
                 i=next(j for j,c in enumerate(g.cards[0]) if c['id']==key)
-                s=int(i>=4)
+                s=int(i>=4 or p.get('cage',False))
                 name=p['name']
                 g.earn(s,i,name,99)  # No progress on a kickoff.
                 self.assertEqual(g.progress_for(s,i,name),0)
@@ -94,7 +99,8 @@ class SignatureTests(unittest.TestCase):
                 self.assertFalse(g.used)
                 g.huddle()
                 g.snap()
-                if i<4:g.throw(i or 1)
+                if p.get('flash'):g.dash(s,i)
+                elif not s:g.throw(i or 1)
                 for viewer in (0,1):
                     frame=g.view(viewer)
                     self.assertIn([s,i,name],frame['fx'])
@@ -103,6 +109,39 @@ class SignatureTests(unittest.TestCase):
                 g.huddle()
                 self.assertFalse(g.activate(s,i,name))
                 self.assertEqual(g.marker(s,i),1)
+
+    def test_rift(self):
+        g=match(league.showcases['rift']['fang'])
+        g.huddle()
+        self.assertEqual(g.power(),95)
+        g.input(0,'form',5)
+        self.assertEqual(g.power(),100)
+        for i in range(1,7):g.input(0,'route',i,dict(points=[[8,i*6]]))
+        self.assertEqual(g.receivers(),list(range(1,7)))
+        g.snap()
+        self.assertFalse(g.blocks)
+        g.input(0,'throw',6)
+        self.assertEqual(g.ball[0],6)
+        g.huddle()
+        i=next(i for i,c in enumerate(g.cards[0]) if c['foil']=='spot')
+        g.earn(0,i,'Event Horizon',3)
+        g.snap()
+        g.throw(i,[70,8])
+        g.t=g.ball[4]*.6
+        g.live(0)
+        self.assertEqual(g.o[i],g.ball[3])
+        g=match(league.showcases['dev']['fang'])
+        g.huddle()
+        g.input(0,'form',5)
+        self.assertEqual(g.form,0)
+        j=next(i for i,c in enumerate(g.cards[0]) if c.get('foil')=='confidence')
+        g.earn(0,j,'Limit Break',2)
+        for delta in (14,14,0):
+            g.huddle()
+            g.snap()
+            self.assertEqual(g.cards[0][j]['skill'],93+delta)
+            self.assertEqual(league.cards['legend:confidence']['skill'],93)
+            self.assertEqual(g.cards[0][j]['ovr'],92)
 
     def test_new_edition_mechanics(self):
         g=match()

@@ -500,3 +500,24 @@ body.sv-open>header,body.sv-open>main,body.sv-open>footer{display:none}
  #sevens .sv-drive .sv-buttons button{padding:5px 7px;min-height:40px;min-width:54px;font-size:15px}
  .sv-playtime{font-size:14px;top:3px;right:3px}
 }
+
+/* Card viewer and edition seals. Keep the tilt local so swiping a gallery still scrolls. */
+.card-tier{position:absolute;z-index:3;right:4%;top:55%;border:1px solid #fff6;background:#080c24e0;color:var(--shine,#fff);padding:1cqw 3cqw;letter-spacing:.065em;text-transform:uppercase;font:900 5.5cqw/1 var(--title)}
+.card[data-rarity="1 of 1"] .card-tier{background:#ffdf76;color:#1b1242}
+.card.foil:is(.foil-creator,.foil-spot) .rating{font-size:16.3cqw;color:var(--shine)}
+.card.foil:is(.foil-glitch,.foil-sandal) .identity b{font-size:10.8cqw}
+.card.foil:is(.foil-world,.foil-chazz,.foil-confidence) .identity small{font-size:6.1cqw;line-height:1.48}
+.turntable{perspective:800px;min-width:0}
+.rotor{position:relative;transform-style:preserve-3d;transition:transform .43s cubic-bezier(.2,.66,.29,1);transform:rotateX(var(--pitch,0deg)) rotateY(calc(var(--face,0deg) + var(--tilt,0deg)));touch-action:none;user-select:none}
+.reversed .rotor{--face:180deg}
+.rotor.dragging{transition:none;cursor:grabbing}
+.rotor>button{backface-visibility:hidden;-webkit-backface-visibility:hidden;cursor:grab}
+.rotor .card{transform:translateZ(.2px)}
+.turntable>button{margin-top:10px}
+.ratings-back,.ratings-back:hover{position:absolute;inset:0;transform:rotateY(180deg);display:flex;flex-direction:column;justify-content:center;align-items:stretch;text-align:left;padding:6%;background:linear-gradient(135deg,#243d67,#111630 60%,#0e4355);border:2px solid #8bfff2;container-type:inline-size}
+.ratings-back strong{font:900 11cqw/1 var(--title);overflow-wrap:anywhere}
+.ratings-back small{font-size:6cqw;color:#6bffdd;margin:2% 0}
+.ratings-back>span>span{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #ffffff29;font:700 6.5cqw/1.4 var(--title)}
+.ratings-back b{color:#ffda6b}
+@media(max-width:560px){.inspect{grid-template-columns:1fr}.turntable{width:min(72vw,250px);margin:auto}}
+@media(prefers-reduced-motion:reduce){.rotor{transition:none}}

@@ -1,4 +1,5 @@
 """Transactional GFA Club accounts, collections, market and play-only picks."""
+from signatures import UNIQUE
 import hashlib
 import hmac
 import json
@@ -68,6 +69,10 @@ CREATE TABLE IF NOT EXISTS equipment(owner INTEGER NOT NULL REFERENCES members,
  asset INTEGER NOT NULL REFERENCES inventory, slot TEXT NOT NULL, style TEXT NOT NULL,
  PRIMARY KEY(owner,asset,slot));
 CREATE INDEX IF NOT EXISTS inventory_owner ON inventory(owner);
+CREATE INDEX IF NOT EXISTS inventory_edition ON inventory(card);
+CREATE TRIGGER IF NOT EXISTS one_of_one BEFORE INSERT ON inventory
+WHEN NEW.card IN ('legend:eclipse','legend:spot','legend:creator') AND EXISTS(SELECT 1 FROM inventory WHERE card=NEW.card)
+BEGIN SELECT RAISE(ABORT,'Edition already issued'); END;
 CREATE TABLE IF NOT EXISTS listings(id INTEGER PRIMARY KEY,seller INTEGER NOT NULL REFERENCES members,
  asset INTEGER NOT NULL REFERENCES inventory,bid INTEGER NOT NULL,buyer INTEGER REFERENCES members,
  buyout INTEGER NOT NULL,ends INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'live');
@@ -179,7 +184,10 @@ def inventory(db,user):
 def add_card(db,user,key,bound=0):
     return db.execute('INSERT INTO inventory(owner,card,bound) VALUES(?,?,?)',(user,key,bound)).lastrowid
 
-def draw_pack(league,pack):
+def issued(db):
+    return [key for key in UNIQUE if one(db,'SELECT 1 FROM inventory WHERE card=?',key)]
+
+def draw_pack(league,pack,claimed=()):
     roll=RNG.randrange(10000)
     for (lo,hi),weight in zip(PACK_BANDS,pack['weights']):
         if roll<weight:break
@@ -187,7 +195,8 @@ def draw_pack(league,pack):
     else:raise ValueError('Incomplete pack odds')
     a,b=pack['base']
     pool=[k for k,c in league.cards.items() if a<=c['ovr']<=b and 'edition' not in c]
-    feature=[k for k,c in league.cards.items() if lo<=c['ovr']<=hi]
+    if lo==100 and all(k in claimed for k in UNIQUE):lo=hi=99
+    feature=[k for k,c in league.cards.items() if lo<=c['ovr']<=hi and k not in claimed]
     require(len(pool)>=2 and feature,'This pack is unavailable while cards refresh.',409)
     return RNG.sample(pool,2)+[RNG.choice(feature)]
 
@@ -232,7 +241,7 @@ def lineup_action(db,u,data,league,op):
         require(isinstance(tier,str) and tier in PACKS,'Choose a pack tier.')
         pack=PACKS[tier]
         move(db,user,-pack['cost'],pack['name']+' pack')
-        drawn=draw_pack(league,pack)
+        drawn=draw_pack(league,pack,issued(db))
         for key in drawn:add_card(db,user,key)
         return {'cards':drawn,'tier':tier}
     if op=='gear':
