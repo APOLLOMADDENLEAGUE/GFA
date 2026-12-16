@@ -27,9 +27,15 @@ GEAR={
              'royal':('Gilded crown',330),'nova':('Supernova',420)},
     'visor':{'clear':('Clear',0),'black':('Smoke',75),'ice':('Blue mirror',140),'flare':('Solar flare',170)},
     'gloves':{'standard':('Team gloves',0),'lemon':('Volt',65),'candy':('Bubblegum',95),'gold':('24K',160)}}
-PACK_COST=250
-RARE_PERCENT=2
-EVENT_PERCENT=6
+# One weighted feature roll in basis points. Two lower base slots can
+# never smuggle an elite card into a pack outside the displayed odds.
+PACK_BANDS=((99,99),(96,98),(90,95),(85,89),(80,84),(75,79))
+PACKS={
+    'gameday':dict(name='Game Day',cost=250,base=[56,74],weights=[10,20,170,600,2200,7000]),
+    'pro':dict(name='Pro',cost=500,base=[64,79],weights=[25,55,520,2400,7000,0]),
+    'elite':dict(name='Elite',cost=900,base=[70,84],weights=[60,190,1750,8000,0,0]),
+    'dynasty':dict(name='Dynasty',cost=1500,base=[75,89],weights=[125,575,9300,0,0,0])}
+PACK_COST=PACKS['gameday']['cost']
 KIT_COST=160
 START=1000
 RNG=random.SystemRandom()
@@ -164,6 +170,18 @@ def inventory(db,user):
 def add_card(db,user,key,bound=0):
     return db.execute('INSERT INTO inventory(owner,card,bound) VALUES(?,?,?)',(user,key,bound)).lastrowid
 
+def draw_pack(league,pack):
+    roll=RNG.randrange(10000)
+    for (lo,hi),weight in zip(PACK_BANDS,pack['weights']):
+        if roll<weight:break
+        roll-=weight
+    else:raise ValueError('Incomplete pack odds')
+    a,b=pack['base']
+    pool=[k for k,c in league.cards.items() if a<=c['ovr']<=b and 'edition' not in c]
+    feature=[k for k,c in league.cards.items() if lo<=c['ovr']<=hi]
+    require(len(pool)>=2 and feature,'This pack is unavailable while cards refresh.',409)
+    return RNG.sample(pool,2)+[RNG.choice(feature)]
+
 def get_lineup(db,u,league,lineup=None):
     ids=json.loads(u['lineup']) if lineup is None else lineup
     require(isinstance(ids,list) and len(ids)==7 and all(type(i) is int for i in ids) and len(set(ids))==7,'Choose seven different cards.')
@@ -201,19 +219,20 @@ def lineup_action(db,u,data,league,op):
         db.execute('UPDATE members SET lineup=? WHERE id=?',(json.dumps(data['cards']),user))
     if op=='pack':
         require(u['favorite'],'Open your free starter first.')
-        move(db,user,-PACK_COST,'Three-card pack')
-        drawn=RNG.sample([k for k,c in league.cards.items() if 'edition' not in c],3)
-        roll=RNG.randrange(100)
-        if roll<RARE_PERCENT+EVENT_PERCENT:
-            series='legend:' if roll<RARE_PERCENT else 'event:'
-            drawn[RNG.randrange(3)]=RNG.choice([k for k in league.cards if k.startswith(series)])
+        tier=data.get('tier','gameday')
+        require(isinstance(tier,str) and tier in PACKS,'Choose a pack tier.')
+        pack=PACKS[tier]
+        move(db,user,-pack['cost'],pack['name']+' pack')
+        drawn=draw_pack(league,pack)
         for key in drawn:add_card(db,user,key)
-        return {'cards':drawn}
+        return {'cards':drawn,'tier':tier}
     if op=='gear':
         asset=integer(data.get('asset'))
         slot,style=data.get('slot'),data.get('style')
         require(isinstance(slot,str) and isinstance(style,str) and style in GEAR.get(slot,{}))
-        require(any(i['id']==asset and not i['listing'] for i in inventory(db,user)),'Choose a card in your locker.')
+        owned=next((i for i in inventory(db,user) if i['id']==asset and not i['listing']),None)
+        require(owned and owned['card'] in league.cards,'Choose a card in your locker.')
+        require(not league.cards[owned['card']].get('foil'),'Signature editions keep their own outfit.')
         title,cost=GEAR[slot][style]
         key='gear:'+slot+':'+style
         if cost and not one(db,'SELECT 1 FROM items WHERE owner=? AND item=?',user,key):

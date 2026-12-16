@@ -248,3 +248,77 @@ body.sv-open>header,body.sv-open>main,body.sv-open>footer{display:none}
  .sv-events>div:last-child{grid-column:1/-1;width:calc(50% - 6px);justify-self:center}
  .sv-buttons{gap:5px}
 }
+
+/* Edition art uses the exact team marks from the two winners' posters. */
+.card .team-art,.card .split-crest{overflow:hidden;filter:drop-shadow(0 2px 3px #090918a8)}
+.team-art img,.split-crest img{position:absolute;max-width:none;height:auto}
+.team-art.samhain-syndicate{width:31%;height:21%;right:2.5%;top:2%;border-radius:46%}
+.samhain-syndicate img{width:181%;left:-76%;top:-2%}
+.team-art.no-feast-no-peace{height:22.6%;border-radius:5%}
+.no-feast-no-peace img{width:281%;left:-153%;top:-8%}
+.split-crest{border-radius:50%;background:linear-gradient(90deg,#002e52 49%,#ffed99 49% 51%,#351575 51%);border:1px solid #ffea9e}
+.split-crest img{width:116%;top:-8%;left:-8%;clip-path:inset(0 51% 0 0)}
+.split-crest .runner{clip-path:inset(0 0 0 51%)}
+.card.foil-sparks{--shine:#b0faff;background:linear-gradient(104deg,#091836,#009aba 49%,#f7fdff 49.5% 50%,#7a26c6 50.5%,#ed1847)}
+.card.foil-shaq{--shine:#73fff6;background:radial-gradient(ellipse at 50% 45%,#0bd6ed,#164dae 50%,#051933)}
+.card.foil-gunslinger{--shine:#f9e3ac;background:radial-gradient(ellipse at center,#bda06e,#392940 48%,#130c1d)}
+.card.foil-mvp{--shine:#ffe173;background:radial-gradient(ellipse at center,#ffca36,#7d4105 49%,#2c160f)}
+.card.foil-jipper{--shine:#fff339;background:linear-gradient(145deg,#150f56 13%,#1165f6 14% 51%,#ef0b37 51.5% 65%,#ffca21 65% 69%,#181e63 69%)}
+.card.foil-halloween{--shine:#ffb353;background:radial-gradient(ellipse at 54% 38%,#fb691c,#511958 53%,#200e33)}
+.card.foil-turkey,.card.foil-icczz{--shine:#ffe39d;background:radial-gradient(ellipse at 54% 38%,#ffb01f,#902515 53%,#411225)}
+.card.foil .identity small{font-size:6cqw;letter-spacing:.035em}
+.card.foil .identity b{font-size:12.5cqw}
+.card.foil .face .sv-pixel{transform:translateY(-4%) scale(1.01);object-position:center}
+.card.foil .face{inset:9% 0 23%}
+.card.foil .rating{font-size:18cqw;text-shadow:0 2px 4px #0c132b}
+.sv-series{margin:26px 0 34px}
+.sv-series .sv-gallery{margin:12px 0}
+.sv-series .card{min-width:0}
+.sv-series .card small{margin-top:0}
+@media(max-width:540px){.sv-brand{display:none}.sv-tools{margin-left:auto}}
+
+/* GFA foil packs */
+.gameday{--foil:#6ae5fa;--wrap:#086d98}
+.pro{--foil:#a7ff9f;--wrap:#077253}
+.elite{--foil:#eea9ff;--wrap:#7424c1}
+.dynasty{--foil:#ffdc77;--wrap:#ab4c09}
+.pack-shop{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:14px;align-items:start;margin:20px 0}
+.pack-box{border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
+.pack-art{position:relative;display:grid;place-items:center;padding:30px 0;background:repeating-linear-gradient(125deg,#ffffff08 0 1px,transparent 2px 14px),radial-gradient(ellipse at 50% 65%,var(--wrap),#090d1f 75%)}
+.foil-wrap{flex:none;position:relative;width:136px;aspect-ratio:.69;transform:rotate(6deg);display:flex;flex-direction:column;justify-content:center;align-items:center;isolation:isolate;color:var(--foil);background:linear-gradient(110deg,#fff7,transparent 16% 37%,#fff3 43%,transparent 49% 92%,#0006),linear-gradient(135deg,#050922 25%,var(--wrap) 25% 55%,var(--foil) 55% 59%,#080e23 59%);box-shadow:0 12px 18px #020718ab,inset 0 0 0 2px var(--foil),inset 0 0 15px var(--wrap);font:italic 900 21px/.95 var(--title);text-transform:uppercase}
+.foil-wrap:before,.foil-wrap:after{content:"";position:absolute;width:100%;height:7%;top:0;background:repeating-linear-gradient(90deg,#ffffff54 0 1px,#0004 2px 4px),var(--wrap);border-block:1px solid var(--foil)}
+.foil-wrap:after{top:auto;bottom:0}
+.foil-wrap b{font:italic 900 91px/.89 var(--title);color:white;transform:skew(-8deg) translateX(-3px);text-shadow:3px 4px var(--wrap),6px 7px #060c21}
+.foil-wrap span{font-size:26px;margin-top:8px}
+.foil-wrap small{font:700 12px/1.7 var(--title);letter-spacing:.12em;color:white}
+.pack-copy{padding:18px}
+.pack-copy h3{font:italic 900 32px/1 var(--title);color:var(--foil);margin:0 0 10px;text-transform:uppercase}
+.pack-copy small{margin:4px 0 12px;display:block}
+.pack-chance{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding-block:3px;font-variant-numeric:tabular-nums}
+.pack-copy details{margin:10px 0 16px}
+.pack-copy summary{color:var(--muted);cursor:pointer;font-size:14px}
+.pack-box button.full{background:var(--foil);color:#070e1c;font-weight:800}
+.pack-box button.full .coins{color:inherit}
+.pack-confirm{display:flex;justify-content:center;align-items:center;gap:36px;padding:24px 0 18px}
+.unseal{position:relative;isolation:isolate;overflow:hidden;padding:22px 5px}
+.unseal .pack-pulls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;max-width:720px;margin:auto;perspective:900px}
+.pack-burst{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0;background:radial-gradient(ellipse,var(--wrap),transparent 68%)}
+@media(prefers-reduced-motion:no-preference){
+ .pack-burst{animation:openFoil .95s both}
+ .pack-burst .foil-wrap:before{animation:tearFoil .46s .39s both}
+ .pack-pulls .card{animation:dealCard .46s .68s both}
+ .pack-pulls .card:nth-child(2){animation-delay:.87s}
+ .pack-pulls .card:last-child{animation-delay:1.12s}
+ .pack-art .foil-wrap{transition:transform .22s}
+ .pack-box:hover .foil-wrap{transform:rotate(-2deg) translateY(-5px)}
+}
+@keyframes openFoil{0%{opacity:0;transform:scale(.7)}20%,43%{opacity:1;transform:rotate(-6deg)}53%{transform:rotate(-3deg) scale(1.08)}68%{opacity:1;filter:brightness(2)}100%{opacity:0;transform:scale(1.35);filter:brightness(4)}}
+@keyframes tearFoil{to{transform:translate(43px,-85px) rotate(47deg);opacity:0}}
+@keyframes dealCard{from{opacity:0;transform:translateY(28px) rotateY(-88deg) scale(.78);filter:brightness(3)}70%{opacity:1;transform:translateY(-3px) rotateY(5deg) scale(1.03)}to{opacity:1;transform:none;filter:none}}
+@media(max-width:580px){
+ .pack-box{display:grid;grid-template-columns:39% minmax(0,1fr)}
+ .pack-art{padding:0}.pack-art .foil-wrap,.pack-confirm .foil-wrap{zoom:.72}
+ .pack-copy{padding:14px}.pack-confirm{gap:19px}
+ .unseal .pack-pulls{gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pack-pulls .card:last-child{grid-column:1/-1;justify-self:center;width:51%}
+}
