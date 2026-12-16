@@ -203,6 +203,30 @@ class Football(unittest.TestCase):
         self.assertEqual(row['targets'],2)
         self.assertFalse(Seven([squad(),squad()],True).analytics[0]['targets'])
 
+    def test_practice_clock_stays_off_after_inbounds_gain(self):
+        g=Seven([squad(),squad()],True)
+        g.practice('duel')
+        g.snap()
+        self.assertFalse(g.view(0)['clockRunning'])
+        g.runner=1
+        g.end('Tackled',g.x+45)
+        g.tick(.5)
+        self.assertFalse(g.view(0)['clockRunning'])
+        self.assertFalse(g.can_timeout())
+        self.assertEqual(g.time,g.period)
+        g.tick(1)
+        g.snap()
+        g.runner=1
+        g.end('Touchdown',100)
+        self.assertEqual(g.scoring[-1]['rep'],2)
+        regular=self.g
+        regular.snap()
+        regular.end('Tackled',regular.x+4)
+        regular.tick(.5)
+        self.assertTrue(regular.view(0)['clockRunning'])
+        self.assertTrue(regular.can_timeout())
+        self.assertEqual(regular.time,regular.period-.5)
+
     def test_all_drills_loop_and_end(self):
         for key in DRILLS:
             g=Seven([squad(),squad()],True)
