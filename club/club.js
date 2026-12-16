@@ -149,7 +149,7 @@ async function discord(){
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
   location.assign(API+'discord?challenge='+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''));
 }
-const SEVENS_VERSION=8;
+const SEVENS_VERSION=9;
 function requireRefresh(){
   if(document.querySelector('dialog.sv-reload'))return;
   const notice=document.createElement('dialog');
@@ -175,9 +175,10 @@ function card(id,a='card',v=id,extra=''){
   const portrait=c.foil&&signature?Sevens.foilArt(c):'';
   const foil=portrait?' foil foil-'+esc(c.foil):'';
   return `<button type="button" data-a="${a}" data-v="${esc(v)}" data-rarity="${esc(c.rarity)}" class="card${foil} ${extra}" style="--team:${esc(t.color)};--accent:${esc(t.trim)};${foil?'--shine:'+esc(signature.color):''}" aria-label="${esc(c.name)} · ${c.ovr} · ${esc(c.edition)||(c.season==='I'?'Season I • Live':'Archive '+c.season)}${hasAbility(c)?' · Ability eligible':''}">
+  ${foil?'<span class="sv-hall" aria-hidden="true"><b>GFA</b></span>':''}
   <span class="face">${portrait||(c.photo?`<img loading="lazy" src="${esc(c.photo)}" alt="">`:logo(c.team,'emblem'))}</span>
   <span class="rating"><span>${c.ovr}</span><small>${esc(c.pos)}</small>${hasAbility(c)?'<i class="sv-x" aria-hidden="true"></i>':''}</span>${cardBadge(c)}
-  <span class="card-tier">${esc(c.rarity)}</span><span class="identity"><small>${esc(c.edition)||(c.season==='I'?'Season I • Live':'Archive '+c.season)}</small><b>${esc(c.name)}</b></span>
+  <span class="card-tier">${esc(c.rarity)}</span><span class="identity"><small>${c.foil==='doom'?'Dr Doom • ':''}${esc(c.edition)||(c.season==='I'?'Season I • Live':'Archive '+c.season)}</small><b>${esc(c.name)}</b></span>
   <span class="traits">${(c.power?['power','speed','def']:['skill','speed','def']).map(k=>`<span><b>${c[k]}</b> ${k==='power'?'THP':k.toUpperCase()}</span>`).join('')}</span></button>`;
 }
 const asset=id=>me.inventory.find(x=>x.id===id);
@@ -185,6 +186,7 @@ function powerInfo(c,slot){
   const p=L.playbook.signatures?.[c.signature];
   if(!p)return '';
   const role=slot==null?p.role:slot===0?'QB':slot<4?'WR':'OL';
+  if(p.chains||p.bench&&slot!==0||['cat','cut'].includes(p.fx)&&role===p.role)return `<div class="sv-power-info" style="--glow:${p.color}"><b>${esc(p.name)}</b>${esc(p.description)} Once per game.</div>`;
   if(p.cage)return '<div class="sv-power-info" style="--glow:#ffa822"><b>Lockout • Defense only</b>Two tackles or interceptions → '+esc(p.description)+'</div>';
   const alt=role!==p.role;
   const count=alt?(role==='QB'?3:role==='WR'?2:1):p.goal;

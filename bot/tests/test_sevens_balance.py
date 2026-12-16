@@ -174,6 +174,8 @@ class Game(unittest.TestCase):
             self.assertFalse(g.view(0)['onside'])
             g.input(1,'meter')
             g.input(1,'onside',0)
+            g.tick(.85)
+            g.input(1,'power')
             g.tick(math.pi/5.3)
             g.input(1,'kick')
             self.assertEqual(g.boot,'onside')

@@ -74,9 +74,9 @@ class Broadcast(unittest.TestCase):
 class SignatureTests(unittest.TestCase):
     def test_all_cards_eligible_activate_once_and_visible_to_both(self):
         foils={k:c for k,c in league.cards.items() if c.get('foil')}
-        self.assertEqual(len(foils),35)
+        self.assertEqual(len(foils),39)
         self.assertEqual({k for k,c in foils.items() if c.get('signature')},set(POWERS))
-        self.assertEqual(len(set(c['signature'] for c in foils.values() if 'signature' in c)),24)
+        self.assertEqual(len(set(c['signature'] for c in foils.values() if 'signature' in c)),28)
         self.assertEqual({k for k,c in league.cards.items() if c['speed']==100},{'legend:chazz','legend:glitch'})
         self.assertEqual({k for k in POWERS if k.startswith('event:')},{'event:'+k for k in ('jbx','quan','icczz','jipper','dongfrog')})
         for k,c in foils.items():
@@ -99,6 +99,10 @@ class SignatureTests(unittest.TestCase):
                 self.assertFalse(g.used)
                 g.huddle()
                 g.snap()
+                if p.get('bench') or p.get('chains'):
+                    # These use a new possession or an explicit selection (test_sideline).
+                    self.assertNotIn((s,i,name),g.used)
+                    continue
                 if p.get('flash'):g.dash(s,i)
                 elif not s:g.throw(i or 1)
                 for viewer in (0,1):
