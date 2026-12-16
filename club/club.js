@@ -98,14 +98,15 @@ function card(id,a='card',v=id,extra=''){
   <span class="face">${c.photo?`<img loading="lazy" src="${esc(c.photo)}" alt="">`:portrait||logo(c.team,'emblem')}</span>
   <span class="rating">${c.ovr}<small>${esc(c.pos)}</small></span>${logo(c.team,'stamp')}
   <span class="identity"><small>${c.edition||(c.season==='I'?'Season I • Live':'Archive '+c.season)}</small><b>${esc(c.name)}</b></span>
-  <span class="traits">${['skill','speed','def'].map(k=>`<span><b>${c[k]}</b> ${k.toUpperCase()}</span>`).join('')}</span></button>`;
+  <span class="traits">${(c.power?['power','speed','def']:['skill','speed','def']).map(k=>`<span><b>${c[k]}</b> ${k==='power'?'THP':k.toUpperCase()}</span>`).join('')}</span></button>`;
 }
 const asset=id=>me.inventory.find(x=>x.id===id);
 function inspect(id,instance){
   const c=L.cards[id],a=instance?asset(instance):null;
   dialog(c.name,`<div class="inspect">${card(id)}<div><b>${esc(team(c.team).name)}</b>
-  <p>${esc(c.source)} · ${c.gp} games</p><div class="stats">${Object.entries(c.stats).filter(([k,v])=>v).map(([k,v])=>`<span>${esc(k)} <b>${fmt(v)}</b></span>`).join('')||'Base ratings'}</div></div></div>
-  <p>${c.edition?'Limited 99 edition • Stats show the historical basis.':'Season I ratings update with the official results. Role production counts for 72%, defense for 16% and speed for 12%. The same archive benchmarks apply across seasons. Samples under six games carry less weight.'}</p>
+  <p>${esc(c.source)}${c.gp?' · '+c.gp+' games':''}</p><div class="stats">${Object.entries(c.stats).filter(([k,v])=>v).map(([k,v])=>`<span>${esc(k)} <b>${fmt(v)}</b></span>`).join('')||(c.edition?'Fixed event ratings':'Base ratings')}</div></div></div>
+  ${c.power?`<p>Throw power <b>${c.power}</b> · ${Math.round(30+(c.power-55)*.68)} yd range · QB skill <b>${c.skill}</b></p>`:''}
+  <p>${c.edition?(c.ovr===99?'Limited 99 edition • Stats show the historical basis.':'Event edition • Fixed ratings. This card is separate from the live season.'):'Season I ratings update with the official results. Role production counts for 72%, defense for 16% and speed for 12%. The same archive benchmarks apply across seasons. Samples under six games carry less weight.'}</p>
   ${a?(me.lineup.includes(a.id)?btn('swap','Swap this player',a.id,'primary full'):a.listing?'On the auction block':a.bound?'Starter · Stays in your collection':btn('list','List for auction',a.id,'primary full')):''}`);
 }
 function jersey(id,away){
@@ -171,7 +172,7 @@ function season(){
     ${c?c.teams.map((k,i)=>`<div class="rank"><b>${i<15?i+1:['QF','SF','Bowl'][i-15]}</b>${logo(k)}<span>${esc(team(k).name)}</span><strong>${c.results[i]?.join(' – ')||(i===c.results.length&&!c.final?'Next':'')}</strong></div>`).join(''):''}</section>`;
 }
 function library(){
-  return `<div class="row"><input id="search" value="${esc(filter)}" placeholder="Find player or team" aria-label="Search editions"><select id="edition" aria-label="Season">${['','special','I','1','2','3','4'].map(k=>opt(k,k==='special'?'99 Editions':!k?'All seasons':k==='I'?'Season I':'Archive '+k,edition===k)).join('')}</select></div><div id="catalog">${results()}</div>`;
+  return `<div class="row"><input id="search" value="${esc(filter)}" placeholder="Find player or team" aria-label="Search editions"><select id="edition" aria-label="Season">${['','special','I','1','2','3','4'].map(k=>opt(k,k==='special'?'Special editions':!k?'All seasons':k==='I'?'Season I':'Archive '+k,edition===k)).join('')}</select></div><div id="catalog">${results()}</div>`;
 }
 function results(){
   const cards=Object.values(L.cards).filter(c=>(!edition||c.season===edition)&&
@@ -179,7 +180,7 @@ function results(){
   return `<p>${cards.length} player editions · Ranked by overall</p><div class="cards">${cards.slice(0,limit).map(c=>card(c.id)).join('')}</div>${limit<cards.length?btn('more','Show more','','full'):''}`;
 }
 function packOdds(){
-  return L.rare?L.rare+'% chance of one limited 99 per pack (0.5% each). Other slots draw evenly from base editions.':'Base editions have equal chances.';
+  return L.rare?L.rare+'% chance of one limited 99 per pack (0.5% each). '+(L.eventRare?L.eventRare+'% for one event card (2% each). ':'')+'Other slots draw evenly from base editions.':'Base editions have equal chances.';
 }
 function shop(){
   return `<h1>Shop</h1>${tabs('shop',{Background:'Backgrounds',Nameplate:'Nameplates',kits:'Uniforms',packs:'Packs'},shopTab)}

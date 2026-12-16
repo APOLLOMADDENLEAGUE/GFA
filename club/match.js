@@ -2,7 +2,7 @@
 function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,toggleVolume,animate},request){
   const pick=q=>root.querySelector(q),book=L.playbook;
   const forms=Object.keys(book.forms),plays=Object.keys(book.plays);
-  let socket,g,sides,pitch,aim,draft,signature,drawSlot=0,aimPointer,kickTime=0;
+  let socket,g,sides,pitch,aim,draft,signature,drawSlot=0,aimPointer,received=0;
   let end=false,across=0,down=0,lastMove=0,joystick=null,paused=false;
   const held=new Set(),activeKey='gfa-active',savedKey='sevens-play-v1';
   const attack=()=>g.side===g.attack;
@@ -11,7 +11,10 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
   const press=(op,n=0,data={})=>{
     if(socket?.readyState===1)socket.send(JSON.stringify({op,n,...data}));
   };
-  const meter=()=>Math.round(99*Math.sin((performance.now()-kickTime)/298));
+  const kicking=()=>g.stage==='kickoff'?!attack():attack()&&(g.stage==='try'||g.stage==='huddle'&&g.meter!=null);
+  // Animate between authoritative meter samples, including after a reconnect.
+  const meter=()=>100*Math.cos((g.t-g.meter+(paused&&g.solo?0:Math.min(.1,(performance.now()-received)/1000)))*2.65);
+  const quarter=q=>q===5?'OT':'Q'+q;
   function keyboard(e){
     if(!g||modal.open||e.target.matches('input,select,textarea')||end)return;
     const k=e.key.toLowerCase(),first=e.type==='keydown';
@@ -27,9 +30,13 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
     if(!first||e.repeat)return;
     if(k===' '){
       e.preventDefault();
-      if(g.stage==='huddle')press(kickTime?'kick':attack()?'snap':'ready',kickTime?meter():0);
+      if(kicking())press(g.meter==null?'meter':'kick');
+      else if(g.stage==='huddle')press(attack()?'snap':'ready');
       else if(g.stage==='live')press(attack()?running()?'cut':'run':'dive');
     }
+    if(k==='t'&&g.canTimeout)press('timeout');
+    if(k==='z'&&!attack())press('swim');
+    if(k==='x'&&!attack())press('spin');
     if(k==='q'&&!attack())press('switch');
     if(/^[123]$/.test(k)&&canPass())press('throw',+k);
   }
@@ -62,15 +69,23 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
     if(g.solo)press('pause',1);
     pick('.sv-pause').innerHTML=`<div class="sv-box"><h2>${g.solo?'Game paused':'Online • Clock running'}</h2>
       <div class="sv-row">${B('resume','Resume','','sv-main')+B('assist','Tap throws • '+(assist()?'ON':'OFF'))+B('sound','Sound • '+(volume()?'ON':'OFF'))}</div>
-      ${summary(g.stats,g.side)}${help()}${B('quit',request.kind==='demo'?'End exhibition':'Forfeit match','','sv-danger')}</div>`;
+      ${boosts()}${summary(g.stats,g.side)}${help()}${B('quit',request.kind==='demo'?'End exhibition':'Forfeit match','','sv-danger')}</div>`;
     pick('.sv-pause').hidden=false;
   }
   function resume(){
     if(g.solo)press('pause',0);
     paused=false;pick('.sv-pause').hidden=true;signature=null;
   }
+  function boosts(){
+    const rows=(g.abilities||[]).map(([i,name,count,spent])=>{
+      const player=L.cards[sides[g.side].cards[i]]?.name||'Player',goal=book.goals[name];
+      const status=spent?'Used':count===goal?'Ready':count+' / '+goal;
+      return `<div><b>${esc(player)}</b>${name}<b class="${status==='Ready'?'sv-gold':''}">${status}</b></div>`;
+    });
+    return '<h3>Game abilities</h3><div class="sv-summary">'+rows.join('')+'</div>';
+  }
   function summary(stats,i){
-    const rows=[['Plays','plays'],['Passing yards','passYds'],['Rushing yards','rushYds'],['First downs','firsts'],['Touchdowns','td'],['Sacks','sacks'],['Interceptions','picks']];
+    const rows=[['Plays','plays'],['Passing yards','passYds'],['Rushing yards','rushYds'],['First downs','firsts'],['Touchdowns','td'],['Sacks','sacks'],['Interceptions','picks'],['Field goals','fg'],['Extra points','pat'],['Two-point makes','two'],['Kick returns','returns'],['Return yards','returnYds']];
     return `<div class="sv-summary"><div><b>You</b><small>TEAM STATS</small><b>Rival</b></div>
       <div><b>${stats[i].completions}/${stats[i].attempts}</b>Passing<b>${stats[1-i].completions}/${stats[1-i].attempts}</b></div>
       ${rows.map(([name,k])=>`<div><b>${stats[i][k]}</b>${name}<b>${stats[1-i][k]}</b></div>`).join('')}</div>`;
@@ -78,7 +93,7 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
   function scoring(rows,i){
     if(!rows?.length)return '';
     return '<details class="sv-log"><summary>Scoring plays</summary>'+rows.map(r=>
-      '<div><b>Q'+r.q+' • '+r.score[i]+' – '+r.score[1-i]+'</b> '+(i===r.side?'You':'Rival')+' • '+esc(r.line)+'</div>').join('')+'</details>';
+      '<div><b>'+quarter(r.q)+' • '+r.score[i]+' – '+r.score[1-i]+'</b> '+(i===r.side?'You':'Rival')+' • '+esc(r.line)+'</div>').join('')+'</details>';
   }
   function finish(m){
     stop();const i=g?.side||0;
@@ -86,7 +101,6 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
     sound(m.title==='Victory'?'score':'end');
     root.innerHTML=`<section class="sv-center"><div class="sv-box sv-result"><small>GFA SEVENS &nbsp; / &nbsp; FINAL</small>
       <h1>${esc(m.title)}</h1>${tally}<p>${esc(m.detail)} ${m.earned?' • +'+coins(m.earned):''}</p>
-      ${m.score&&m.score[0]===m.score[1]&&['Victory','Defeat'].includes(m.title)?'<p>Total yards decided the tie.</p>':''}
       ${m.stats?summary(m.stats,i)+scoring(m.scoring,i):''}
       <div class="sv-row">${B('back','Main menu')+B('mode',request.kind==='season'?'Season':'Play again',request.kind==='season'?'season':['quick','join','private'].includes(request.kind)?'online':'kickoff','sv-main')}</div></div></section>`;
     if(request.kind!=='demo')refresh().then(render).catch(e=>toast(e.message));
@@ -103,11 +117,11 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
   function fieldInput(canvas){
     let start;
     canvas.onpointerdown=e=>{
-      if(aimPointer!=null||e.button!==0||paused||g.stage==='whistle')return;
+      if(aimPointer!=null||e.button!==0||paused||!['live','huddle'].includes(g.stage)||g.meter!=null)return;
       const p=pitch.point(e);
       if(!attack())return press('select',nearest(g.d,p));
       if(g.stage==='huddle'){
-        if(g.play>=6||g.ready)return;
+        if(g.play>=6||g.ready||g.meter!=null)return;
         const slot=drawSlot||1+nearest(g.o.slice(1,4),p);
         const [x,y]=g.o[slot];
         if(!drawSlot&&Math.hypot(p[0]-x,p[1]-y+2)>5)return;
@@ -153,10 +167,10 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
   }
   function startGame(){
     root.innerHTML=`<div class="sv-field">
-      <div class="sv-scores">${sides.map((s,i)=>`<div class="sv-score" data-side="${i}">${logo(s.team)}<span>${i===g.side?'YOU':esc(s.name)}</span><b>0</b></div>`).join('')}
+      <div class="sv-scores">${sides.map((s,i)=>`<div class="sv-score" data-side="${i}">${logo(s.team)}<span>${i===g.side?'YOU':esc(s.name)}</span><b>0</b><i class="sv-tos"></i></div>`).join('')}
         <div class="sv-time"></div><div class="sv-down"></div>${B('pause','Ⅱ<span class="sv-sr">Pause</span>','','sv-break')}</div>
       <div class="sv-grass"><canvas aria-label="Football field. Draw receiver routes before the snap. Aim a pass by holding and releasing on the field."></canvas>
-        <div class="sv-flash" hidden></div></div>
+        <div class="sv-buffs" hidden></div><div class="sv-clock-btn" hidden>${B('timeout','Timeout')}</div><div class="sv-flash" hidden></div></div>
       <div class="sv-controls"><div class="sv-hint"></div><div class="sv-desk"></div>
         <div class="sv-drive" hidden><div class="sv-stick" aria-label="Drag to steer"><div class="sv-knob"></div></div><div class="sv-buttons"></div></div>
         <div class="sv-actions"></div></div><div class="sv-pause" hidden></div></div>`;
@@ -164,7 +178,7 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
     pitch=Stadium.field(canvas,sides);fieldInput(canvas);padInput();listen();
     animate(t=>{
       pitch.paint(t,draft,aim);
-      if(kickTime&&pick('.sv-meter i'))pick('.sv-meter i').style.left=(50+meter()/2)+'%';
+      if(g?.meter!=null&&pick('.sv-meter i'))pick('.sv-meter i').style.left=(50+meter()/2)+'%';
     });
     if(g.paused)pause();
   }
@@ -174,42 +188,71 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
   }
   function ui(){
     const atk=attack(),pre=g.stage==='huddle',live=g.stage==='live',spot=g.x<=50?'OWN '+g.x:'OPP '+(100-g.x);
+    const kickoff=g.stage==='kickoff',conversion=g.stage==='try',flying=g.stage==='flight',breakTime=g.stage==='whistle';
+    const returnPlay=g.returning&&(kickoff||live||flying),timing=kicking()&&g.meter!=null;
     for(let i=0;i<2;i++){
-      const q='[data-side="'+i+'"]';pick(q).classList.toggle('has-ball',g.attack===i);setText(q+' b',String(g.score[i]));
+      const q='[data-side="'+i+'"]';
+      pick(q).classList.toggle('has-ball',(kickoff||flying&&g.returning?1-g.attack:g.attack)===i);
+      setText(q+' b',String(g.score[i]));
+      setText(q+' i','▰'.repeat(g.timeouts[i])+'▱'.repeat((g.q===5?2:3)-g.timeouts[i]));
     }
-    setText('.sv-time','Q'+g.q+'  0:'+String(g.time).padStart(2,'0'));
-    setText('.sv-down',['','1ST','2ND','3RD','4TH'][g.down]+' & '+(g.line===100?'GOAL':g.line-g.x)+'  •  '+spot);
-    const sig=[g.stage,atk,g.play,g.form,g.call,g.runner,g.scramble,g.cut,!!g.ball,g.selected,g.ready,drawSlot,kickTime,assist()].join(':');
-    const hint=pre?(atk?g.ready?'Waiting for defense':kickTime?'Stop in the gold zone':g.play>=6?'Designed run • Steer after snap':drawSlot?'Draw route '+drawSlot+' on the field':'Drag from a receiver to draw a route':'Tap a defender to control them')+'  ·  '+g.remaining+'s':
-      live?atk?g.ball?'Ball in flight':running()?'Drive right • Juke once per play':'Hold on the field, aim and release'+(assist()?' • Tap for lead':''):'Steer to take control • Switch or dive':g.note;
-    setText('.sv-hint',hint);
+    setText('.sv-time',g.q===5?'OT • '+(['1ST DRIVE','2ND DRIVE'][g.ot]||'NEXT SCORE'):'Q'+g.q+'  0:'+String(g.time).padStart(2,'0'));
+    setText('.sv-down',returnPlay?(live?'KICK RETURN':'KICKOFF'):g.trying?(g.x===98?'GO FOR TWO':'PAT • 33 YD'):
+      flying?g.note.toUpperCase():['','1ST','2ND','3RD','4TH'][g.down]+' & '+(g.line===100?'GOAL':g.line-g.x)+'  •  '+spot);
+    const rush=live&&!atk&&g.engaged&&!g.spent;
+    const effort=g.moves?.[g.selected];
+    const clock=pick('.sv-clock-btn');clock.hidden=!g.canTimeout;
+    if(g.canTimeout)setText('.sv-clock-btn button','T/O × '+g.timeouts[g.side]);
+    const charged=(g.abilities||[]).filter(([i,name,n,spent])=>!spent&&n>=book.goals[name]&&(atk?i<4:i>=4));
+    const effect=live?g.effects.join(' + '):'';
+    const charge=pre&&!g.trying?charged.map(([i,name])=>name+' • '+L.cards[sides[g.side].cards[i]]?.name).join('   /   '):'';
+    const tag=effect||charge;
+    pick('.sv-buffs').hidden=!tag;
+    if(tag)setText('.sv-buffs','⚡ '+tag+(effect?'':' ready'));
+    let hint=g.note;
+    if(timing)hint=kickoff?'Stop on gold for a deep kick':'Stop the marker inside the gold zone';
+    else if(kickoff)hint=atk?'Receive • Steer right after the catch':'Choose a lane, then start the meter';
+    else if(conversion)hint=atk?'Kick from 33 yards or play from the 2':'Waiting for the conversion choice';
+    else if(pre)hint=atk?g.ready?'Waiting for defense':g.play>=6?'Designed run • Steer after snap':drawSlot?'Draw route '+drawSlot+' on the field':'Drag from a receiver to draw a route':'Tap a defender to control them';
+    else if(live)hint=atk?g.ball?'Ball in flight':running()?'Drive right • Juke once per play':'Aim & release • '+g.reach+' yd range'+(assist()?' • Tap to lead':''):
+      effort?(effort[0].toUpperCase()+(effort[2]?' • Won the block':' • Stuffed')):rush?'Block engaged • Swim early or spin late':g.engaged?'Fighting through the block':'Steer to take control • Switch or dive';
+    else if(breakTime)hint=g.runoff?'Call timeout to save '+g.runoff+'s':g.q===5?'Overtime':g.time===0?'Clock expired':'Play over';
+    if(g.timeoutBy>=0&&!timing)hint=(g.timeoutBy===g.side?'Your timeout':'Opponent timeout')+' • '+(pre?'Choose a play':'Clock stopped');
+    setText('.sv-hint',hint+((pre||kickoff||conversion)?'  ·  '+g.remaining+'s':''));
+    const sig=[g.stage,atk,g.play,g.form,g.call,g.runner,g.scramble,g.cut,!!g.ball,g.selected,g.ready,drawSlot,timing,assist(),g.lane,g.engaged,g.spent,g.timeoutBy,g.trying].join(':');
     if(signature===sig)return;
     signature=sig;
     const desk=pick('.sv-desk'),actions=pick('.sv-actions'),drive=pick('.sv-drive'),buttons=pick('.sv-buttons'),flash=pick('.sv-flash');
-    desk.innerHTML='';actions.innerHTML='';drive.hidden=!live;desk.hidden=live;flash.hidden=pre||live;
-    if(!live&&!pre){
+    desk.innerHTML='';actions.innerHTML='';drive.hidden=!live;desk.hidden=live;flash.hidden=!breakTime;
+    if(breakTime){
       flash.textContent=g.note;
-      desk.innerHTML=`<span class="sv-note">Q${g.q} &nbsp; / &nbsp; ${g.time===0?['','End of first','Half time','End of third','Final whistle'][g.q]:'Next play coming up'}</span>`;
+      desk.innerHTML=`<span class="sv-note">${quarter(g.q)} &nbsp; / &nbsp; ${g.note.startsWith('Touchdown')?'Touchdown':g.time===0&&g.q<5?'End of period':'Next play coming up'}</span>`;
+    }else if(timing){
+      desk.innerHTML=`<div class="sv-meter"><b style="width:${kickoff?24:g.window}%"></b><i></i></div>`;
+      actions.innerHTML=(kickoff?'':B('cancel','Cancel'))+B('kick',kickoff?'Kick off':conversion?'Kick PAT • +1':'Kick • '+(117-g.x)+' yd','','sv-main');
+    }else if(kickoff||conversion||flying){
+      desk.innerHTML=`<strong class="sv-phase">${esc(conversion?'Touchdown • +6':g.note)}</strong>`;
+      if(kickoff&&!atk){
+        desk.innerHTML+=choice('lane',['Top','Middle','Bottom'],g.lane);
+        actions.innerHTML=B('meter','Start kick meter','','sv-main');
+      }
+      if(conversion&&atk)actions.innerHTML=B('meter','Kick PAT • +1','','sv-main')+B('two','Go for two');
     }else if(pre){
       if(atk){
-        if(kickTime){
-          const size=Math.max(11,44-(100-g.x)*.72);
-          desk.innerHTML=`<div class="sv-meter"><b style="width:${size}%"></b><i></i></div>`;
-          actions.innerHTML=B('cancelKick','Cancel')+B('kick','Kick • '+(117-g.x)+' yd','','sv-main');
-        }else{
-          desk.innerHTML=choice('form',forms,g.form)+choice('play',plays,g.play);
-          actions.innerHTML=(g.play<6?[1,2,3].map(i=>B('draw','✎ '+i,i,'sv-route r'+i+(drawSlot===i?' is-chosen':''))).join('')+
-            B('save','Save')+(localStorage.getItem(savedKey)?B('load','Load'):''):'')+
-            (g.down===4?B('punt','Punt'):'')+(g.x>=57?B('meter','FG'):'')+B('snap',g.ready?'Ready':'Snap →','','sv-main');
-        }
+        desk.innerHTML=choice('form',forms,g.form)+choice('play',plays,g.play);
+        actions.innerHTML=(g.play<6?[1,2,3].map(i=>B('draw','✎ '+i,i,'sv-route r'+i+(drawSlot===i?' is-chosen':''))).join('')+
+          B('save','Save')+(localStorage.getItem(savedKey)?B('load','Load'):''):'')+
+          (!g.trying&&g.down===4?B('punt','Punt'):'')+(!g.trying&&g.x>=57?B('meter','FG'):'')+
+          B('snap',g.ready?'Ready':'Snap →','','sv-main');
       }else{
         desk.innerHTML=choice('defend',book.cover,g.call)+`<span class="sv-note">${esc(L.cards[sides[g.side].cards[g.selected]]?.name)} &nbsp; / &nbsp; ${['Match a receiver','Guard a zone','Bring the safety','Close coverage'][g.call]}</span>`;
         actions.innerHTML=B('cycle','Change player')+B('ready',g.ready?'Set':'Set defense','','sv-main');
       }
-    }else{
+    }else if(live){
       buttons.innerHTML=atk?g.ball?'':running()?B('cut',g.cut?'Used':'Juke','','sv-main'):
         (assist()?[1,2,3].map(i=>B('throw','Pass '+i,i,'sv-route r'+i)).join(''):'')+B('run','Run →','','sv-main'):
-        B('switch','Switch')+B('dive','Dive','','sv-main');
+        (rush?B('swim','Swim','','r2')+B('spin','Spin','','r1'):'')+
+        B('switch','Switch')+(g.engaged?'':B('dive','Dive','','sv-main'));
     }
   }
   function click(a,v,b){
@@ -236,8 +279,7 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
       saved.routes.forEach((points,i)=>press('route',i+1,{points}));drawSlot=0;return;
     }
     if(a==='cycle')return press('select',(g.selected+1)%7);
-    if(a==='meter'||a==='cancelKick'){kickTime=a==='meter'?performance.now():0;ui();return}
-    if(a==='kick')return press('kick',meter());
+    if(['meter','cancel','kick','two','timeout','lane','swim','spin'].includes(a))return press(a,+v);
     if(['play','form','defend','throw','run','cut','dive','switch','snap','ready','punt'].includes(a)){
       drawSlot=0;press(a,+v);
     }
@@ -254,21 +296,21 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
       return;
     }
     if(m.sides)sides=m.sides;
-    const old=g;g=m;
+    const old=g;g=m;received=performance.now();
 
     if(!pitch)startGame();
     if(old?.stage!==m.stage){
-      release();drawSlot=0;kickTime=0;
+      release();drawSlot=0;
       sound(m.stage==='live'?'snap':m.stage==='whistle'?m.note.includes('Touchdown')?'score':'end':'menu');
     }
-    if(old?.ball&&!m.ball&&m.runner)sound('catch');
+    if(old?.ball&&!m.ball&&m.runner&&m.stage==='live')sound('catch');
     if(aim&&!canPass())release();
     pitch.update(m);pitch.stamp(performance.now());ui();
   }
   function connect(d){
     root.innerHTML=`<section class="sv-center"><div class="sv-box sv-result"><small>GFA SEVENS</small><h2>Taking the field…</h2><p>Connecting to the stadium</p>${B('exitmatch','Back')}</div></section>`;
     const ws=socket=new WebSocket(API.replace(/^http/,'ws')+'live');
-    ws.onopen=()=>{if(socket===ws)ws.send(JSON.stringify({...d,token:d.kind==='demo'?'':token()}))};
+    ws.onopen=()=>{if(socket===ws)ws.send(JSON.stringify({...d,sevens:4,token:d.kind==='demo'?'':token()}))};
     ws.onmessage=e=>{if(socket===ws)message(JSON.parse(e.data))};
     ws.onclose=()=>{
       if(socket!==ws||end)return;

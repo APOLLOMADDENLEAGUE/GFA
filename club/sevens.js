@@ -17,7 +17,7 @@ const Sevens=(()=>{
   };
   const icon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="${iconPaths[k]}"/></svg>`;
   const B=(a,t,v='',cls='')=>`<button type="button" data-s="${a}" data-v="${esc(v)}" class="${cls}">${t}</button>`;
-  const legends=()=>Object.values(L.cards).filter(c=>c.edition);
+  const editions=prefix=>Object.values(L.cards).filter(c=>c.id.startsWith(prefix+':'));
   const owned=()=>me?.favorite;
   const squadCards=()=>me.lineup.map(id=>L.cards[asset(id)?.card]);
   const optionList=id=>Object.keys(L.alltime).sort((a,b)=>Number(team(b).current)-Number(team(a).current)||team(a).name.localeCompare(team(b).name))
@@ -47,8 +47,16 @@ const Sevens=(()=>{
   function foilArt(c){
     if(!foilCache[c.id]){
       const canvas=document.createElement('canvas');canvas.width=canvas.height=120;
-      const gear={shell:({shaq:'royal',mai:'nova',dootmean:'glacier'})[c.foil],visor:c.foil==='shaq'?'flare':'ice',gloves:'gold'};
-      Stadium.portrait(canvas,Stadium.uniform(c.team,false,gear,99,c.ovr),c.role==='QB'?'pass':c.foil==='mai'?'catch':'run');
+      const theme={
+        jbx:['#411875','#ff6b13','#21182d','carbon','flare'],
+        quan:['#1b54be','#ffda1a','#1459ad',null,'ice'],
+        kenny:['#871e24','#ffbc4c','#e7ba84','glacier','black']
+      }[c.foil];
+      const gear={shell:theme?theme[3]:({shaq:'royal',mai:'nova',dootmean:'glacier'})[c.foil],
+        visor:theme?theme[4]:c.foil==='shaq'?'flare':'ice',gloves:'gold'};
+      const kit=Stadium.uniform(c.team,false,gear,c.num||c.ovr,c.ovr);
+      if(theme)[kit.kit,kit.band,kit.pants,kit.accent]=[...theme.slice(0,3),theme[1]];
+      Stadium.portrait(canvas,kit,c.role==='QB'?'pass':['mai','kenny'].includes(c.foil)?'catch':'run');
       foilCache[c.id]=canvas.toDataURL();
     }
     return `<img class="sv-pixel" alt="" src="${foilCache[c.id]}">`;
@@ -67,10 +75,15 @@ const Sevens=(()=>{
       <h3>Throw or run</h3><p>Hold and drag toward the spot where you want the ball to land. Release to throw. Lead your receiver into open grass. A red target is out of range. Solo aiming briefly slows play. Enable tap throws to lead the nearest receiver automatically.</p>
       <p>Steer with the thumbstick or WASD. Cross the blue line to scramble. Sweep hands off to receiver 2 and Draw runs the QB. Use Juke once per snap.</p>
       <h3>Play defense</h3><p>Choose coverage, tap a defender and set. Steer to take over. Release the stick for pursuit help. Switch to the closest teammate or dive to tackle. A missed dive costs a second.</p>
-      <h3>Game rules</h3><p>Four 45-second quarters, a short runoff after each play and four downs to reach the gold line. Touchdowns include the extra point. Punt on fourth down or try a field goal inside the opposing 43. Tap Kick when the bar reaches gold. Total yards break ties.</p>
-      <h3>Keyboard</h3><p>Space snaps, sets defense, kicks, runs, jukes or dives. Use 1–3 for a lead pass, Q to switch, arrows to steer and Esc for the game menu. Online games keep running.</p></div>`;
+      <p>Tap a lineman before the snap. Swim early (Z) or spin just after contact (X). Each rusher gets one move per play. A missed move costs time. Release the stick for pursuit when you break free.</p>
+      <h3>Kicks and scoring</h3><p>Pick a kickoff lane, start the meter, then kick near the center for distance. Steer right to return a short kick. A touchback starts at the 25. Punt on fourth down or attempt a field goal from the opposing 43 or closer. Stop the meter in gold for three.</p>
+      <p>A touchdown scores six. Take a 33-yard PAT for one, or call a single play from the two. Conversion plays are untimed.</p>
+      <h3>Clock and overtime</h3><p>Four 45-second quarters. Each team gets three timeouts per half. Use T/O after an in-bounds play to stop the two-second runoff or in the huddle to reset readiness and add 12 seconds. In OT both teams receive a kickoff and get a possession. If still tied, next score wins. Two timeouts each in OT.</p>
+      <h3>Earned abilities</h3><p>Each player can earn each of their boosts once per game. They trigger automatically on the next eligible play. Pause to see progress.</p>
+      <p><b>Cannon</b> • Three completions give the next pass 12 more yards of range and faster flight.<br><b>Phantom</b> • Rush for 20 yards at QB to burst through the next scramble with an afterimage.<br><b>High Point</b> • Two catches give that receiver more reach and a better shot in traffic on their next target.<br><b>Surge</b> • Get a sack with a lineman to shed faster next snap.</p>
+      <h3>Keyboard</h3><p>Space snaps, sets defense, starts or stops a kick, runs, jukes or dives. Use 1–3 for a lead pass, Q to switch, arrows to steer, T for timeout and Esc for the menu. Online games keep running.</p></div>`;
   }
-  const titles={kickoff:'Kick off',season:'Season',online:'Head to head',locker:'My team',gear:'Gear shop',legends:'99 club',controls:'Controls'};
+  const titles={kickoff:'Kick off',season:'Season',online:'Head to head',locker:'My team',gear:'Gear shop',legends:'Special editions',controls:'Controls'};
   function top(){
     return `<div class="sv-bar">${B(screen==='home'?'exit':'back',screen==='home'?'← Club':'← Menu','','sv-plain')}
       <span class="sv-brand"><img src="/assets/logo.png" alt="">GFA &nbsp;/&nbsp; SEVENS</span>
@@ -79,7 +92,7 @@ const Sevens=(()=>{
       ${B('mode',icon('controls')+'<span class="sv-sr">Controls</span>','controls','sv-plain')}</div></div>`;
   }
   function menu(){
-    const tiles=[['kickoff','Play now',owned()?'Your seven vs CPU':'Free exhibition'],['season','Season',me?.campaign&&!me.campaign.final?me.campaign.wins+' wins • Continue':'Road to the title'],['online','Online','Private or quick'],['locker','My team',owned()?me.inventory.length+' cards':'Free starter pack'],['gear','Gear shop','Helmets & more'],['legends','99 club','Four rare editions']];
+    const tiles=[['kickoff','Play now',owned()?'Your seven vs CPU':'Free exhibition'],['season','Season',me?.campaign&&!me.campaign.final?me.campaign.wins+' wins • Continue':'Road to the title'],['online','Online','Private or quick'],['locker','My team',owned()?me.inventory.length+' cards':'Free starter pack'],['gear','Gear shop','Helmets & more'],['legends','Special cards','Events & 99 club']];
     return `<section class="sv-home"><div class="sv-hero"><canvas aria-hidden="true"></canvas>
       <div class="sv-title"><div><i></i> GFA FOOTBALL</div><h1>SEVENS</h1><small>7 ON 7 &nbsp; / &nbsp; SEASON I</small></div></div>
       <div class="sv-strip"><span>${owned()?logo(me.kit)+esc(team(me.kit).name):'<em>★</em> Exhibition open'}</span>
@@ -88,22 +101,17 @@ const Sevens=(()=>{
   }
   function versus(){
     const user=owned()&&homeId==='mine';
-    const roster=(id,mine)=>mine?squadCards():L.alltime[id].map(k=>L.cards[k]);
     const panel=(id,mine,label)=>{
-      const t=mine?me.kit:id,cards=roster(id,mine);
-      if(label==='YOU'&&!mine&&qb){
-        const passer=cards.filter(c=>c.role==='QB').sort((a,b)=>b.skill-a.skill)[0]||cards.slice().sort((a,b)=>b.skill-a.skill)[0];
-        cards.splice(cards.indexOf(passer),1);
-        cards.sort((a,b)=>(a.role==='OL')-(b.role==='OL')||b.speed-a.speed);
-        cards.splice(0,2,...[qb,'mai','dootmean'].map(k=>L.cards['legend:'+k]));
-      }
+      const t=mine?me.kit:id;
+      const pool=label==='YOU'&&qb?L.showcases[qb]:L.alltime;
+      const cards=mine?squadCards():pool[id].map(k=>L.cards[k]);
       return `<div class="sv-side" style="--team:${team(t).color}"><small>${label}</small>${logo(t)}
         <label>${label==='YOU'?'Your lineup':'All-time opponent'}<select id="${label==='YOU'?'sv-home':'sv-away'}">
         ${label==='YOU'&&owned()?opt('mine','My seven',mine):''}${optionList(id)}</select></label>
         <div class="sv-names">${cards.map(c=>`<span>${esc(c.name)} <b>${c.ovr}</b></span>`).join('')}</div></div>`;
     };
     return `<div class="sv-pair">${panel(homeId,user,'YOU')}${panel(rival,false,'CPU')}</div>
-      ${user?coinSwitch():`<label>Exhibition stars<select id="sv-stars">${opt('','Use all-time roster',!qb)+opt('shaq','99 Shaq + Mai & Dootmean',qb==='shaq')+opt('mvp','99 MvP + Mai & Dootmean',qb==='mvp')}</select></label>
+      ${user?coinSwitch():`<label>Exhibition stars<select id="sv-stars">${opt('','Use all-time roster',!qb)+opt('jbx','96 JBX + 94 Kenny',qb==='jbx')+opt('quan','94 Quan QB + 94 Kenny',qb==='quan')+opt('shaq','99 Shaq + Mai & Dootmean',qb==='shaq')+opt('mvp','99 MvP + Mai & Dootmean',qb==='mvp')}</select></label>
       <p>Free exhibition • Try the stars without spending or earning coins. Short all-time squads use reserves.</p>`}
       <div class="sv-row">${B('mode','How to play','controls')+B('join',user?'Kick off →':'Start exhibition →',user?'solo':'demo','sv-main')}</div>`;
   }
@@ -130,9 +138,13 @@ const Sevens=(()=>{
       <h2>Bench</h2><div class="cards">${me.inventory.filter(a=>!me.lineup.includes(a.id)).map(a=>card(a.card,'asset',a.id)).join('')||'<p>No bench cards yet.</p>'}</div>`;
   }
   function gallery(){
-    return `<div class="sv-gold">LEGENDS &nbsp; / &nbsp; SERIES 01</div><div class="sv-gallery">${legends().map(c=>`<div>${card(c.id)}<small>${esc(c.source)}</small></div>`).join('')}</div>
-      <p>${packOdds()} These special editions stay at 99 and wear exclusive gold cleats. You can trade them in auctions or try them free in an exhibition.</p>
-      <div class="sv-row">${B('try','Try the 99s','','sv-main')+B('pack','Open pack • '+coins(L.pack))+B('club','Auctions','market')}</div>`;
+    const row=series=>`<div class="sv-gallery ${series==='event'?'sv-events':''}">${editions(series).map(c=>
+      `<div>${card(c.id)}<small>${esc(c.source)}</small></div>`).join('')}</div>`;
+    return `<div class="sv-gold">Event series &nbsp; / &nbsp; 01</div>${row('event')}
+      <div class="sv-row">${B('try','Try JBX + Kenny','jbx','sv-main')+B('try','Try Quan + Kenny','quan')}</div>
+      <div class="sv-gold">99 club &nbsp; / &nbsp; Legends</div>${row('legend')}
+      <p>${packOdds()} Only 99s wear gold cleats. Try special editions free in exhibition or trade them at auction.</p>
+      <div class="sv-row">${B('try','Try the 99s','shaq')+B('pack','Open pack • '+coins(L.pack),'','sv-main')+B('club','Auctions','market')}</div>`;
   }
   function gearPage(){
     if(owned()&&(!athleteId||!asset(athleteId)||asset(athleteId).listing))athleteId=me.lineup[0];
@@ -195,7 +207,7 @@ const Sevens=(()=>{
       case 'pack':return click('pack');
       case 'sound':toggleVolume();sound('boot');return show(screen);
       case 'assist':setAssist(!assist());return show(screen);
-      case 'try':homeId='pink-kangaroos';qb='shaq';paid=false;return show('kickoff');
+      case 'try':homeId=v==='shaq'?'pink-kangaroos':'rat-pack';qb=v;paid=false;return show('kickoff');
       case 'slot':slot=v;preview=null;return show('gear');
       case 'preview':preview=v;return show('gear');
       case 'wear':{
@@ -232,7 +244,7 @@ const Sevens=(()=>{
     });
   }
   function open(dest='home'){
-    if(!L.playbook||!L.gear)return toast('Sevens is updating. Reload in a moment.');
+    if(L.playbook?.version!==4||!L.gear)return toast('Sevens is updating. Reload in a moment.');
     if(!root)install();
     if(!root.hidden)return;
     modal.close();root.hidden=false;document.body.classList.add('sv-open');

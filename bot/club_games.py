@@ -9,7 +9,7 @@ from datetime import datetime
 from aiohttp import web, WSMsgType
 
 from club_league import arrange, EAST
-from sevens import Seven
+from sevens import BOOK,Seven
 from club_arcade import Series, phrase
 from club_store import member, move, now, one, require, get_lineup, Problem, mint
 
@@ -127,8 +127,7 @@ class Match:
             game.tick(dt)
             if game.final:
                 self.scores=game.score[:]
-                outcome=[(v,game.yards[i]) for i,v in enumerate(game.score)]
-                self.winner=None if outcome[0]==outcome[1] else int(outcome[1]>outcome[0])
+                self.winner=None if game.score[0]==game.score[1] else int(game.score[1]>game.score[0])
                 self.done=True
         if self.mode=='dash' and self.clock>=93:
             if self.solo:self.winner=1
@@ -226,6 +225,8 @@ class Arena:
     def enter(self,token,d):
         league=self.club.league
         mode,kind=d.get('mode'),d.get('kind')
+        if mode=='seven':
+            require(d.get('sevens')==BOOK['version'],'Refresh GFA Club for the new Sevens controls.')
         if mode in ('kick','read') and kind!='resume':
             require(d.get('arcade')==2,'Refresh GFA Club for the new arcade controls.')
         if mode in ('dash','kick','read') and kind=='demo':
@@ -244,9 +245,9 @@ class Arena:
             require(tid in league.alltime and opponent in league.alltime and not d.get('paid'))
             uid='practice-'+mint()
             def exhibition(team,owner):
-                players=arrange([league.cards[k] for k in league.alltime[team]])
-                if owner and d.get('showcase') in ('shaq','mvp'):
-                    players[:3]=[league.cards['legend:'+k] for k in (d['showcase'],'mai','dootmean')]
+                show=str(d.get('showcase','')) if owner else ''
+                roster=league.showcases.get(show,league.alltime)[team]
+                players=arrange([league.cards[k] for k in roster])
                 return dict(uid=owner,name=league.teams[team]['name'],team=team,away=not owner,players=players)
             match=Match(mode,kind,0,exhibition(tid,uid))
             match.sides.append(exhibition(opponent,None))
@@ -382,7 +383,7 @@ class Arena:
                             game=match.seven
                             # A stationary huddle only needs new data on input or clock change.
                             key=(game.stage,game.revision,int(game.t),game.paused)
-                            if not initial and (game.paused or game.stage=='huddle') and match.sent.get(uid)==key:continue
+                            if not initial and (game.paused or (game.stage=='huddle' and game.meter is None)) and match.sent.get(uid)==key:continue
                             match.sent[uid]=key
                         if initial or match.playing:send.append(self.send(self.sockets[uid],match.view(i,initial)))
                         self.initial.discard(uid)
