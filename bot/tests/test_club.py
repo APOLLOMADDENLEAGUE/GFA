@@ -338,17 +338,163 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(g.attack,0)
 
 
+    @staticmethod
+    def play_round(match, i, good=True):
+        game=match.series
+        if match.mode=='kick':
+            game.input(i,dict(turn=game.turn,op='charge'),game.open+.25)
+            game.input(i,dict(turn=game.turn,op='kick',n=-120*game.wind if good else 1000),
+                       game.open+.25+game.period*game.ideal)
+        else:
+            game.input(i,dict(turn=game.turn,op='throw',n=game.free if good else (game.free+1)%3),
+                       game.open+game.signal+.25)
+        match.moves[i]+=1
+
     async def test_challenges(self):
         for mode in ('kick','read'):
-            uid=self.club.arena.enter(self.tokens[0],dict(mode=mode,kind='solo',paid=True))
+            uid=self.club.arena.enter(self.tokens[0],dict(mode=mode,kind='solo',paid=True,arcade=2))
             match=self.club.arena.games[uid]
             for _ in range(5):
-                match.clock=match.open_at+match.signal+.25
-                match.target=match.meter()+match.wind
-                match.input(0,dict(op='tap',n=match.free))
+                self.play_round(match,0)
                 match.started-=10
                 match.tick(.1)
             self.assertTrue(match.done)
             self.assertEqual(match.winner,0)
             self.club.arena.close(match)
         self.assertEqual((await self.call(path='state'))['me']['balance'],1050)
+
+    async def test_two_station_duels(self):
+        for mode in ('kick','read'):
+            async def join(i,**kw):
+                return await self.join(i,mode=mode,paid=True,arcade=2,**kw)
+            a,wait=await join(0,kind='private')
+            b,first=await join(1,kind='join',code=wait['code'])
+            m=self.club.arena.games[1]
+            self.assertEqual(first['side'],1)
+            self.assertFalse(first['solo'])
+            # Neither a guest nor the other game can enter a paid room.
+            self.assertRaises(s.Problem,self.club.arena.enter,'',dict(mode=mode,kind='demo',paid=True,arcade=2))
+            self.assertRaises(s.Problem,self.club.arena.enter,self.tokens[2],dict(mode='dash',kind='join',code=wait['code'],paid=True))
+            for turn in range(5):
+                self.assertEqual(m.view(0)['turn'],turn+1)
+                self.play_round(m,1)
+                self.assertFalse(m.series.tick(m.series.open+2))
+                self.play_round(m,0,False)
+                m.started-=10
+                m.tick(.1)
+            self.assertTrue(m.done)
+            self.assertEqual(m.winner,1)
+            self.club.arena.close(m)
+            for client,wins in ((a,False),(b,True)):
+                while True:
+                    out=await client.receive_json(timeout=2)
+                    if out['type']=='end':break
+                self.assertEqual(out['earned'],50 if wins else 0)
+                self.assertEqual(len(out['rounds']),5)
+                self.assertEqual(out['detail'],f"{out['scores'][int(wins)]} pts")
+        self.assertEqual((await self.call(path='state'))['me']['balance'],950)
+        self.assertEqual((await self.call(user=1,path='state'))['me']['balance'],1050)
+
+    async def test_practice_and_ties(self):
+        for mode in ('kick','read','dash'):
+            ws,state=await self.join(0,mode=mode,kind='demo',arcade=2)
+            self.assertTrue(state['demo'])
+            self.assertTrue(state['solo'])
+            await ws.close()
+        a,wait=await self.join(0,mode='kick',kind='quick',paid=True,arcade=2)
+        b,frame=await self.join(1,mode='kick',kind='quick',paid=True,arcade=2)
+        m=self.club.arena.games[1]
+        for turn in range(5):
+            self.play_round(m,0)
+            self.play_round(m,1)
+            m.started-=8
+            m.tick(.1)
+        self.assertIsNone(m.winner)
+        self.assertTrue(m.done)
+        self.club.arena.close(m)
+        for user in (0,1):
+            profile=(await self.call(user=user,path='state'))['me']
+            self.assertEqual(profile['balance'],1000)
+            self.assertEqual(profile['best'],{'kick':15})
+
+    async def test_arcade_controls_over_socket(self):
+        async def until(ws,ready):
+            for _ in range(30):
+                msg=await ws.receive_json(timeout=2)
+                if ready(msg):return msg
+            self.fail('No matching frame')
+
+        kick,state=await self.join(0,mode='kick',kind='solo',arcade=2)
+        m=self.club.arena.games[1]
+        m.started-=m.series.open+.1
+        await kick.send_json(dict(op='charge',turn=1))
+        charge=await until(kick,lambda f:f.get('held') is not None)
+        m.started-=state['ideal']*state['period']-charge['held']
+        await kick.send_json(dict(op='kick',turn=1,n=-120*state['wind']))
+        made=await until(kick,lambda f:f.get('result'))
+        self.assertEqual(made['scores'],[3,0])
+        self.assertEqual(made['result']['label'],'Good!')
+        await kick.send_json(dict(op='leave'))
+        await kick.receive(timeout=1)
+
+        read,state=await self.join(1,mode='read',kind='solo',arcade=2)
+        m=self.club.arena.games[2]
+        self.assertEqual(state['free'],-1)
+        m.started-=m.series.open+m.series.signal+.15
+        frame=await until(read,lambda f:f['free']>=0)
+        await read.send_json(dict(op='throw',turn=1,n=frame['free']))
+        done=await until(read,lambda f:f.get('result'))
+        self.assertEqual(done['result']['label'],'Complete')
+        self.assertGreater(done['scores'][0],0)
+        self.assertEqual(done['rounds'],[done['scores'][0]])
+
+    async def test_dash_bursts_and_stats(self):
+        uid=self.club.arena.enter(self.tokens[0],dict(mode='dash',kind='solo'))
+        m=self.club.arena.games[uid]
+        m.started-=4
+        for i,ch in enumerate(m.text):m.input(0,dict(op='type',key=ch,at=i))
+        self.assertTrue(3<=m.progress[0]<=5)
+        self.assertEqual(m.view(0)['typed'],40)
+        n=m.progress[0]
+        m.input(0,dict(op='type',key='?',at=n))
+        self.assertEqual((m.typos[0],m.clean[0]),(1,0))
+        m.started-=15
+        for i in range(n,40):
+            m.started-=.12
+            m.input(0,dict(op='type',key=m.text[i],at=i))
+        self.assertTrue(m.done)
+        self.assertEqual(m.progress,[40,0])
+        self.assertEqual(len(m.splits[0]),4)
+        self.assertEqual(m.clean[0],40-n)
+        self.assertEqual(m.finish(self.club.store,self.club.league)[0]['title'],'Finished')
+        self.club.arena.games.pop(uid)
+
+    async def test_round_boundaries(self):
+        from club_arcade import Series,phrase
+        for _ in range(100):
+            text=phrase()
+            self.assertEqual((len(text),len(text.split()),text.strip()),(40,8,text))
+            self.assertEqual(text[19],' ')
+        r=Series('read',2,[0,0])
+        self.assertEqual(r.view(0,r.open+.5)['free'],-1)
+        self.assertIsNone(r.view(0,r.open+.5)['gap'])
+        self.assertEqual(r.view(1,r.open+r.signal+.02)['free'],r.free)
+        self.assertFalse(r.input(0,dict(op='throw',n=4,turn=1),r.open+.01))
+        self.assertTrue(r.input(0,dict(op='throw',n=r.free,turn=1),r.open+.01))
+        self.assertFalse(r.input(0,dict(op='throw',n=r.free,turn=1),r.open+r.signal+.1))
+        self.assertFalse(r.input(1,dict(op='throw',n=r.free,turn=1),r.open+r.limit+.1))
+        r.tick(r.open+4)
+        self.assertEqual([x['label'] for x in r.replies],['Too early','Sacked'])
+        r.tick(r.complete_at+.01)
+        self.assertFalse(r.input(0,dict(op='throw',n=r.free,turn=1),r.open+1))
+        k=Series('kick',1,[0,0])
+        self.assertFalse(k.input(0,dict(op='kick',n=0,turn=1),k.open+1))
+        self.assertTrue(k.input(0,dict(op='charge',turn=1),k.open+1))
+        self.assertFalse(k.input(0,dict(op='charge',turn=1),k.open+1))
+        self.assertFalse(k.input(0,dict(op='kick',n=1500,turn=1),k.open+1))
+        self.assertTrue(k.input(0,dict(op='kick',n=0,turn=1),k.open+1.01))
+        self.assertEqual(k.replies[0]['label'],'Short')
+        k.tick(k.complete_at+.01)
+        k.input(0,dict(op='charge',turn=2),k.open+1)
+        k.input(0,dict(op='kick',n=0,turn=2),k.open+1+k.period)
+        self.assertEqual(k.replies[0]['label'],'Overhit')

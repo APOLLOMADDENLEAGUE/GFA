@@ -63,7 +63,7 @@ class Club:
             db.execute('DELETE FROM actions WHERE ts<?',(now()-86400*14,))
         self.league=league
         self.synced=ts
-        self.catalog=dict(teams=league.teams,cards=league.cards,alltime=league.alltime,current=league.current,
+        self.catalog=dict(arcade=2,teams=league.teams,cards=league.cards,alltime=league.alltime,current=league.current,
             board=[{k:v for k,v in g.items() if k!='props'} for g in league.board],
             futures=league.futures,synced=ts,playbook=BOOK,gear=s.GEAR,rare=s.RARE_PERCENT,cosmetics=s.COSMETICS,pack=s.PACK_COST,kit=s.KIT_COST,start=s.START)
         self.events={g['id']:g for g in league.board}

@@ -9,7 +9,7 @@ const dateTime=n=>new Date(n*1000).toLocaleString('en-US',{month:'short',day:'nu
 const btn=(a,t,v='',cls='',disabled=false)=>`<button type="button" data-a="${esc(a)}" data-v="${esc(v)}" class="${cls}" ${disabled?'disabled':''}>${t}</button>`;
 const tabs=(a,items,selected)=>`<div class="tabs">${Object.entries(items).map(([k,name])=>btn(a,name,k,k===String(selected)?'active':'')).join('')}</div>`;
 const opt=(v,t,selected=false)=>`<option value="${esc(v)}" ${selected?'selected':''}>${esc(t)}</option>`;
-const modes={seven:'GFA Sevens',dash:'40-yard dash',kick:'Uprights',read:'Pocket read'};
+const modes={seven:'GFA Sevens',dash:'40-Yard Dash',kick:'Uprights',read:'Pocket Read'};
 const pages={play:'Play',squad:'My team',picks:'Picks',market:'Auctions',shop:'Shop',profile:'Profile'};
 let L,S,me,route='play',tab='team',leader='dash',shopTab='Background',filter='',edition='',limit=30;
 let starterTeam='',chosen=[],swapping=null,busy=false,noticeTimer,oauth,skew=0;
@@ -145,14 +145,9 @@ function lobby(){
   <div class="actions">${btn('game','Play Sevens →','seven','primary')+(have?btn('go','Browse cards','collection','glass'):btn('start','Free starter pack','','glass'))}</div></div>
   <div class="fan">${hero.map(id=>card(id)).join('')}</div></section>
   <div class="row"><h2>Arcade</h2>${me?.daily?btn('daily','Claim daily '+coins(100),'','quiet'):''}</div>
-  <div class="minis">${Object.entries(modes).slice(1).map(([k,t],i)=>btn('game',`<span class="eyebrow">${i===0?'Solo + online':'Solo challenge'}</span><strong>${t}</strong><span>${['Type to sprint','Beat the wind','Find the open man'][i]} &nbsp; →</span><span class="art">${art(k)}</span>`,k,'mini '+k)).join('')}</div>
+  <div class="minis">${Arcade.tiles()}</div>
   <div class="split"><section class="panel">${ranks()}</section><section class="panel">${previewPicks()}</section></div>`;
 }
-function art(mode){
-  const path={kick:'M58 120V68 Q58 60 51 60H22V6 M52 60H94V6',dash:'M54 29L86 31 93 48 M80 32L60 63 81 76 65 104 M61 59L37 76 11 72 M8 35H32 M1 51H20',read:'M16 95V50Q16 36 35 36H66 M54 23L69 36 54 49 M49 101L72 78 97 100 M71 98L96 77'}[mode];
-  return `<svg viewBox="0 0 114 115" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/>${mode==='dash'?'<circle cx="93" cy="12" r="10" fill="currentColor"/>':mode==='read'?'<circle cx="93" cy="35" r="10"/>':'<ellipse cx="53" cy="27" rx="8" ry="15" transform="rotate(31 53 27)"/>'}</svg>`;
-}
-
 function squad(){
   return `<div class="row"><h1>My team</h1>${btn('game','Play Sevens','seven','primary')}</div>
   ${tabs('tab',{team:'Lineup',collection:'Card library',season:'Season'},tab)}
@@ -232,7 +227,7 @@ async function showPublic(name){
     Object.entries(m.best).map(([k,n])=>`<div class="row ruled"><b>${modes[k]}</b>${k==='dash'?((90000-n)/1000).toFixed(3)+' s':n}</div>`).join(''),'wide');
 }
 function go(dest){
-  if(!Sevens.close())return;
+  if(!Arcade.close()||!Sevens.close())return;
   modal.close();
   if(dest==='shopPacks'){shopTab='packs';dest='shop'}else if(dest==='kits'){shopTab='kits';dest='shop'}
   else if(dest==='collection'){tab='collection';dest='squad'}
@@ -247,11 +242,12 @@ function render(){
   $('#user').innerHTML=me?btn('go',coins(me.balance)+'<b class="initial">'+esc(me.handle[0].toUpperCase())+'</b>','profile','balance'):
       btn('signin','Sign in','login','text')+btn('signin','Join free','signup','primary');
   main.innerHTML=({play:lobby,squad,picks,market,shop,profile})[route]();
+  if(route==='play')Arcade.posters();
   document.title=pages[route]+' • GFA Club';
 }
 function rules(){
   dialog('How the club works',`<h3>One profile per person</h3><p>Anyone can join, including GFA players. You may pick your own games. Coins are earned here and have no cash value. No deposits, withdrawals, outside sales, automation or alternate-account farming.</p>
-  <h3>Arcade</h3><p>Free games earn up to 300 coins each day. A 25-coin challenge pays 50 total for a win. You can enter up to 12 solo challenges per day. A Sevens draw returns both entries. Leaving a started match forfeits it. Reconnect within 15 seconds if disconnected. Server restarts return open entries.</p>
+  <h3>Arcade</h3><p>Free games earn up to 300 coins each day. A 25-coin challenge pays 50 total for a win. You can enter up to 12 solo challenges per day. Tied online games return both entries. Leaving a started match forfeits it. Reconnect within 15 seconds if disconnected. Server restarts return open entries.</p>
   <h3>League picks</h3><p>1–1,000 coins per ticket. Up to six legs and 300× total return. Missing appearances, unavailable stats, pushes and void games remove that leg. A fully void ticket returns its stake. Posted final scores settle automatically. The commissioner confirms futures.</p>
   <h3>Privacy</h3><p>GFA stores your login, game activity, picks and transaction history. Your username, lineup, equipped style and high scores are public. Sign out on shared devices. Email sign-in uses a recovery code and does not verify mailbox ownership.</p>`);
 }
@@ -304,9 +300,9 @@ async function click(a,v,b){
     case 'buyout':return confirmBuy('buyout','Buy now for '+S.market.find(x=>x.id===+v).buyout+' coins?',{id:+v});
     case 'cancel':return action('cancel',{id:+v});
     case 'public':return showPublic(v);
-    case 'game':return v==='seven'?Sevens.open():gameOptions(v);
+    case 'game':return v==='seven'?Sevens.open():Arcade.open(v);
     case 'season':return Sevens.open('season');
-    default:if(!arcadeClick(a,v,b))return picksClick(a,v,b);
+    default:return picksClick(a,v,b);
   }
 }
 document.addEventListener('click',e=>{
@@ -332,8 +328,10 @@ document.addEventListener('input',e=>{
   if(e.target.id==='search'){filter=e.target.value;limit=30;$('#catalog').innerHTML=results()}
 });
 window.addEventListener('popstate',()=>{if(L&&S){
+  if(!Arcade.close())return history.pushState(null,'','#'+Arcade.current());
   if(location.hash==='#sevens')return Sevens.open();
   if(!Sevens.close())return history.pushState(null,'','#sevens');
+  if(Arcade.valid(location.hash.slice(1)))return Arcade.open(location.hash.slice(1));
   modal.close();route=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'play';render()}});
 async function boot(){
   try{
@@ -348,6 +346,7 @@ async function boot(){
     if(oauth)await auth({op:'discord'}).catch(e=>toast(e.message));
     else if(me&&sessionStorage.getItem('gfa-active'))resumeGame();
     else if(hash==='sevens')Sevens.open();
+    else if(Arcade.valid(hash))Arcade.open(hash);
   }catch(e){main.innerHTML=`<section class="load"><h2>Club connection paused</h2><p>${esc(e.message)}</p>${btn('retry','Try again','','primary')}</section>`}
 }
 window.addEventListener('DOMContentLoaded',boot);
