@@ -407,6 +407,28 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         for side,team in enumerate(frame['sides']):
             self.assertEqual(p['markers'][side],[int('signature' in league.cards[key] or league.cards[key]['ovr']>=96) for key in team['cards']])
 
+    async def test_drills_use_free_socket_and_no_persistent_stats(self):
+        await self.start()
+        d=dict(mode='seven',sevens=8,kind='demo',home='mine',team='fang',drill='rush')
+        with self.assertRaises(s.Problem):self.club.arena.enter('',d)
+        with self.assertRaises(s.Problem):self.club.arena.enter(self.tokens[0],dict(d,kind='season'))
+        with self.assertRaises(s.Problem):self.club.arena.enter('',dict(d,home='fang',drill='invalid'))
+        before=(await self.call(path='state'))['me']
+        sock,frame=await self.join(0,**d)
+        self.assertEqual((frame['rep'],frame['selected'],frame['fee']),(1,5,0))
+        self.assertIn('I:csn',frame['sides'][0]['cards'])
+        await sock.send_json(dict(op='finish'))
+        out=await sock.receive_json(timeout=3)
+        self.assertEqual(out['title'],'Practice complete')
+        self.assertEqual(out['earned'],0)
+        self.assertIn('analytics',out)
+        after=(await self.call(path='state'))['me']
+        for key in ('balance','campaign','inventory','gear','lineup'):
+            self.assertEqual(before.get(key),after.get(key))
+        with self.store.transaction() as db:
+            for t in ('records','pending'):
+                self.assertFalse(s.one(db,'SELECT 1 FROM '+t))
+
     async def test_guest_exhibition_is_isolated(self):
         d=dict(mode='seven',sevens=8,kind='demo',home='pink-kangaroos',team='fang',showcase='mvp')
         ws=await self.client.ws_connect('/club/live',headers={'Origin':SITE})
