@@ -1,0 +1,248 @@
+"""GFA Club API. Keeps its own database, separate from official league data."""
+import asyncio
+from collections import defaultdict, deque
+from contextlib import suppress
+import hashlib
+import json
+import re
+import secrets
+import time
+from pathlib import Path
+
+import aiohttp
+from aiohttp import web
+
+import club_store as s
+from club_store import Problem, require, now, rows, one
+from club_league import League
+from club_games import Arena
+
+SITE='https://officialgfa.com'
+SOURCES=[SITE,'https://raw.githubusercontent.com/APOLLOMADDENLEAGUE/GFA/main']
+FILES=('current-season.json','data.json','champions.json')
+
+
+def load_local(folder):
+    return League(*(json.loads((folder/f).read_text(encoding='utf-8')) for f in FILES))
+
+
+class Club:
+    def __init__(self,server):
+        self.server=server
+        self.store=s.Store(server.db_path.with_name('club.sqlite3'))
+        self.path=self.store.path.with_name('club-cache.json')
+        self.league=None
+        self.synced=0
+        self.challenges={}
+        self.rates=defaultdict(deque)
+        self.work=asyncio.Semaphore(2)
+        self.arena=Arena(self)
+
+    def mount(self,app):
+        app.router.add_route('*','/club/{path}',self.serve)
+        app.cleanup_ctx.append(self.life)
+
+    async def life(self,app):
+        tasks=[asyncio.create_task(self.arena.run())]
+        if self.server.secure:tasks.append(asyncio.create_task(self.refresh()))
+        try:yield
+        finally:
+            for task in tasks:task.cancel()
+            for task in tasks:
+                with suppress(asyncio.CancelledError):await task
+
+    def install(self,league,ts):
+        require(len(league.current)==16 and len(league.cards)>500 and len(league.games)==120,'Incomplete league feed')
+        if self.league:
+            require(all(g['id'] in league.games for g in self.league.games.values()),'Season change requires review.')
+        with self.store.transaction() as db:
+            s.grade(db,league)
+            s.settle_market(db)
+            db.execute('DELETE FROM sessions WHERE expires<=?',(now(),))
+            db.execute('DELETE FROM actions WHERE ts<?',(now()-86400*14,))
+        self.league=league
+        self.synced=ts
+        self.catalog=dict(teams=league.teams,cards=league.cards,alltime=league.alltime,current=league.current,
+            board=[{k:v for k,v in g.items() if k!='props'} for g in league.board],
+            futures=league.futures,cosmetics=s.COSMETICS,pack=s.PACK_COST,kit=s.KIT_COST,start=s.START)
+        self.events={g['id']:g for g in league.board}
+
+    async def refresh(self):
+        if self.path.exists():
+            try:
+                old=json.loads(self.path.read_text())
+                self.install(await asyncio.to_thread(League,*old['data']),old['ts'])
+            except Exception as e:print('GFA Club cache',type(e).__name__,flush=True)
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=22)) as client:
+            async def fetch(base,f):
+                async with client.get(base+'/'+f+'?v='+str(now()//90)) as r:
+                    r.raise_for_status()
+                    return await r.json(content_type=None)
+            while True:
+                for base in SOURCES:
+                    try:
+                        data=await asyncio.gather(*(fetch(base,f) for f in FILES))
+                        league=await asyncio.to_thread(League,*data)
+                        self.install(league,now())
+                        temp=self.path.with_suffix('.tmp')
+                        temp.write_text(json.dumps({'data':data,'ts':self.synced}))
+                        temp.replace(self.path)
+                        break
+                    except Exception as e:print('GFA Club feed',type(e).__name__,flush=True)
+                await asyncio.sleep(180 if self.league else 20)
+
+    def limit(self,key,count=90,window=60):
+        if len(self.rates)>8000:
+            self.rates=defaultdict(deque,{k:q for k,q in self.rates.items() if q and q[-1]>now()-600})
+            require(key in self.rates or len(self.rates)<8000,'Try again shortly.',429)
+        q=self.rates[key]
+        while q and q[0]<=now()-window:q.popleft()
+        require(len(q)<count,'Too many requests. Try again shortly.',429)
+        q.append(now())
+
+    def discord_return(self,session):
+        self.challenges={k:v for k,v in self.challenges.items() if v[0]>now()}
+        code=s.mint()
+        self.challenges[s.hashed(code)]=(now()+300,session['draft']['challenge'],session.pop('user'))
+        session['expires']=0
+        return web.Response(status=302,headers={'Location':SITE+'/club/#discord='+code})
+
+    def admin(self,u):
+        return u['via']=='discord' and u['discord'] in self.server.admin_ids
+
+    async def auth(self,d,token,ip):
+        op=d.get('op')
+        self.limit(('auth',ip),24,300)
+        handle=d.get('handle','')
+        recovery=None
+        require(isinstance(handle,str))
+        if op=='discord':
+            code,verifier=str(d.get('code','')),str(d.get('verifier',''))
+            proof=self.challenges.get(s.hashed(code))
+            require(proof and proof[0]>now() and secrets.compare_digest(proof[1],s.hashed(verifier)),
+                    'Restart Discord sign-in in this tab.',403)
+            discord=proof[2]['id']
+            with self.store.transaction() as db:
+                account=one(db,'SELECT id FROM members WHERE discord=?',discord)
+                if d.get('link') is True:
+                    u=s.member(db,token)
+                    require(not account and not u['discord'],'This Discord or profile is already linked.')
+                    uid=u['id']
+                    db.execute('UPDATE members SET discord=? WHERE id=?',(discord,uid))
+                    db.execute('DELETE FROM sessions WHERE token=?',(s.hashed(token),))
+                elif account:uid=account['id']
+                elif not handle:return {'choose':True,'suggestion':proof[2]['username']}
+                else:uid,_=s.create(db,handle,discord=discord)
+                result=s.session(db,uid,'discord')
+            self.challenges.pop(s.hashed(code),None)
+            return {'token':result}
+        if op=='logout':
+            with self.store.transaction() as db:db.execute('DELETE FROM sessions WHERE token=?',(s.hashed(token),))
+            return {}
+        require(op in ('signup','login','recover'))
+        email=str(d.get('email','')).strip().lower()
+        password=d.get('password')
+        require(4<len(email)<=254 and re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',email),'Enter your email address.')
+        require(isinstance(password,str) and 10<=len(password)<=128,'Use a password of 10–128 characters.')
+        self.limit(('account',s.hashed(email),ip),10,300)
+        if op=='signup':self.limit(('create',ip),8,600)
+        async with self.work:
+            if op=='login':
+                with self.store.transaction() as db:
+                    before=one(db,'SELECT password FROM members WHERE email=?',email)
+                require(await asyncio.to_thread(s.verify,password,before and before['password']),'Email or password did not match.',403)
+            else:stored=await asyncio.to_thread(s.password_hash,password)
+        with self.store.transaction() as db:
+            if op=='signup':uid,recovery=s.create(db,handle,email,stored)
+            else:
+                m=one(db,'SELECT * FROM members WHERE email=?',email)
+                if op=='recover':
+                    require(m and m['recovery'] and secrets.compare_digest(m['recovery'],s.hashed(str(d.get('key','')).strip())),
+                        'Email or recovery code did not match.',403)
+                    recovery=secrets.token_hex(12)
+                    db.execute('UPDATE members SET password=?, recovery=? WHERE id=?',(stored,s.hashed(recovery),m['id']))
+                    db.execute('DELETE FROM sessions WHERE owner=?',(m['id'],))
+                else:require(m and before['password']==m['password'],'Sign in again.',403)
+                uid=m['id']
+            return {'token':s.session(db,uid,'email'),'recovery':recovery}
+
+    def state(self,db,token):
+        s.settle_market(db)
+        u=s.member(db,token) if token else None
+        market=rows(db,"""SELECT l.id,l.seller,l.buyer,l.bid,l.buyout,l.ends,i.card,m.handle FROM listings l
+                JOIN inventory i ON i.id=l.asset JOIN members m ON m.id=l.seller
+                WHERE l.status='live' ORDER BY l.ends""")
+        boards={}
+        for key in ('dash','seven','kick','read','pick'):
+            inner=("SELECT owner,COUNT(*) score FROM picks WHERE result='won' GROUP BY owner" if key=='pick' else
+                   "SELECT owner,max(score) score FROM records WHERE mode=? GROUP BY owner")
+            boards[key]=rows(db,"SELECT m.handle,m.plate,m.banner,m.kit,t.score FROM ("+inner+
+                ") t JOIN members m ON m.id=t.owner ORDER BY t.score DESC, m.handle LIMIT 20",*(() if key=='pick' else (key,)))
+        return dict(me=self.store.profile(db,u['id'],self.admin(u)) if u else None,market=market,boards=boards,
+                    locks=s.locks(db,self.league),now=now(),synced=self.synced,stale=now()-self.synced>900)
+
+    async def serve(self,r):
+        origin=r.headers.get('Origin','')
+        allowed=origin in (SITE,SITE.replace('://','://www.')) or (
+            not self.server.secure and re.fullmatch(r'http://(localhost|127\.0\.0\.1):[0-9]+',origin))
+        if origin and not allowed:return web.json_response({'error':'Invalid origin'},status=403)
+        headers={'Vary':'Origin','Cache-Control':'no-store'}
+        if allowed:headers.update({'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Authorization, Content-Type',
+                      'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Max-Age':'3600'})
+        if r.method=='OPTIONS':return web.Response(status=204,headers=headers)
+        path=r.match_info['path']
+        ip=r.headers.get('X-Forwarded-For',r.remote or 'local').split(',')[-1].strip()
+        token=r.headers.get('Authorization','').removeprefix('Bearer ')
+        try:
+            self.limit(('api',ip),360)
+            if path=='discord' and r.method=='GET':
+                challenge=r.query.get('challenge','')
+                require(re.fullmatch('[a-f0-9]{64}',challenge))
+                return self.server.new_session(r,{'challenge':challenge},'club')
+            if path=='live' and r.method=='GET':
+                require(allowed and self.league,'Game connection unavailable.',403)
+                return await self.arena.socket(r)
+            if r.method=='POST':
+                require(r.content_type=='application/json','Send JSON.')
+                d=await r.json()
+                require(isinstance(d,dict))
+                if path=='auth':out=await self.auth(d,token,ip)
+                elif path=='action':
+                    require(self.league,'Loading league data.',503)
+                    with self.store.transaction() as db:
+                        u=s.member(db,token)
+                        self.limit(('action',u['id']),60)
+                        nonce=d.get('nonce','')
+                        require(isinstance(nonce,str) and re.fullmatch('[a-f0-9-]{20,70}',nonce))
+                        if d.get('op') in ('ticket','pick','control'):
+                            require(now()-self.synced<=900,'Picks paused until the league feed refreshes.',503)
+                        require(db.execute('INSERT OR IGNORE INTO actions VALUES(?,?,?)',(u['id'],nonce,now())).rowcount,
+                                'Already submitted. Refresh to see the result.',409)
+                        s.settle_market(db)
+                        result=self.store.action(db,u,d,self.league,self.admin(u))
+                        out=dict(result=result,**self.state(db,token))
+                else:raise Problem('No action.',404)
+            else:
+                require(self.league,'GFA is updating the league feed. Try again in a moment.',503)
+                if path=='catalog':out=self.catalog
+                elif path=='event':
+                    event=self.events.get(r.query.get('id'))
+                    require(event,'That game is no longer listed.',404)
+                    out=event
+                elif path=='state':
+                    with self.store.transaction() as db:out=self.state(db,token)
+                elif path=='profile':
+                    with self.store.transaction() as db:
+                        m=one(db,'SELECT handle,plate,banner,kit,created,lineup,id FROM members WHERE handle=?',r.query.get('name',''))
+                        require(m,'No profile by that name.',404)
+                        owned={a['id']:a['card'] for a in s.inventory(db,m['id'])}
+                        out={k:m[k] for k in ('handle','plate','banner','kit','created')}
+                        out['cards']=[owned.get(i) for i in json.loads(m['lineup'])]
+                        out['best']={v[0]:v[1] for v in db.execute('SELECT mode,max(score) FROM records WHERE owner=? GROUP BY mode',(m['id'],))}
+                else:raise Problem('Not found.',404)
+            response=web.json_response(out,headers=headers)
+            if path in ('catalog','state','event'):response.enable_compression()
+            return response
+        except Problem as e:return web.json_response({'error':str(e)},status=e.status,headers=headers)
+        except (TypeError,ValueError,KeyError,IndexError,RecursionError):
+            return web.json_response({'error':'Invalid request. Refresh and try again.'},status=400,headers=headers)

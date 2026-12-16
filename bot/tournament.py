@@ -173,7 +173,9 @@ class TournamentServer:
             print(f"Tournament setup: {issue}", flush=True)
 
     def session(self, request, *, verified=False, admin=False):
-        raw = request.cookies.get(self.cookie_name, "")
+        club_callback = (request.path == "/auth/discord/callback" and
+                         request.query.get("state", "").startswith("club."))
+        raw = request.cookies.get("gfa_club_oauth" if club_callback else self.cookie_name, "")
         key = hashlib.sha256(raw.encode()).hexdigest()
         session = self.sessions.get(key)
         if not session or session["expires"] < time.time():
@@ -193,18 +195,21 @@ class TournamentServer:
         self.prune_sessions()
         if len(self.sessions) >= 1000:
             raise FlowError("Signups are busy. Please try again shortly.", 503)
-        old = request.cookies.get(self.cookie_name, "")
+        cookie = "gfa_club_oauth" if mode == "club" else self.cookie_name
+        old = request.cookies.get(cookie, "")
         self.sessions.pop(hashlib.sha256(old.encode()).hexdigest(), None)
         raw = secrets.token_urlsafe(32)
         session = {"draft": draft, "mode": mode, "event_key": EVENT, "state": secrets.token_urlsafe(32),
                    "csrf": secrets.token_urlsafe(32), "expires": time.time() + SESSION_TTL}
+        if mode == "club":
+            session["state"] = "club." + session["state"]
         self.sessions[hashlib.sha256(raw.encode()).hexdigest()] = session
         params = {"response_type": "code", "client_id": self.client_id,
                   "redirect_uri": self.public_origin + "/auth/discord/callback",
-                  "scope": "identify" if mode in {"organizer", "auction"} else "identify guilds.join",
+                  "scope": "identify" if mode in {"organizer", "auction", "club"} else "identify guilds.join",
                   "state": session["state"], "prompt": "consent"}
         response = web.Response(status=302, headers={"Location": "https://discord.com/oauth2/authorize?" + urlencode(params)})
-        response.set_cookie(self.cookie_name, raw, max_age=AUCTION_SESSION_TTL if mode == "auction" else SESSION_TTL, secure=self.secure, httponly=True, samesite="Lax", path="/")
+        response.set_cookie(cookie, raw, max_age=AUCTION_SESSION_TTL if mode == "auction" else SESSION_TTL, secure=self.secure, httponly=True, samesite="Lax", path="/")
         return response
 
     def prune_sessions(self):
@@ -282,7 +287,7 @@ class TournamentServer:
             access_token = token.get("access_token")
             session["access_token"] = access_token
             scopes = set(token.get("scope", "").split())
-            required = {"identify"} if session["mode"] in {"organizer", "auction"} else {"identify", "guilds.join"}
+            required = {"identify"} if session["mode"] in {"organizer", "auction", "club"} else {"identify", "guilds.join"}
             if not access_token or not required.issubset(scopes):
                 raise FlowError("Discord did not grant the permissions needed for signup. Try verification again.", 403)
             async with self.client.get(API + "/users/@me", headers={"Authorization": "Bearer " + access_token}) as response:
@@ -293,6 +298,9 @@ class TournamentServer:
                 raise FlowError("Discord returned an invalid account. Start signup again.", 502)
             session["user"] = {key: str(user.get(key) or "") for key in ("id", "username", "global_name")}
             session["expires"] = time.time() + min(SESSION_TTL, int(token.get("expires_in", SESSION_TTL)))
+            if session["mode"] == "club":
+                await self.revoke(session.pop("access_token", None))
+                return self.club.discord_return(session)
             if session["mode"] == "auction":
                 await self.revoke(session.pop("access_token", None))
                 session["expires"] = time.time() + AUCTION_SESSION_TTL
@@ -480,6 +488,9 @@ class TournamentServer:
         from auction import AuctionServer
         self.auction = AuctionServer(self)
         self.auction.mount(app)
+        from club import Club
+        self.club = Club(self)
+        self.club.mount(app)
         return app
 
     async def start(self):
