@@ -704,7 +704,7 @@ dialog.sv-inspect{max-width:min(94vw,746px)}
  .sv-tiles b{font-size:min(3.3vh,2.4vw)}
  .sv-tiles small{margin:1px 0 0;font-size:min(1.55vh,1.14vw)}
  .sv-home .sv-strip{height:7%;min-height:37px;background:#090f29ed;border-width:2px 0 0;padding:0 5%;font-size:17px}
- #sevens .sv-headliner{left:auto;bottom:auto;top:5%;right:4%}
+ #sevens .sv-headliner{left:auto;bottom:auto;top:5%;right:29%}
 }
 @media (max-width:680px) and (orientation:portrait){
  .sv-hero .sv-title{top:25%}
@@ -714,7 +714,7 @@ dialog.sv-inspect{max-width:min(94vw,746px)}
  .sv-headliner strong{font-size:13px}
 }
 @media (max-height:540px) and (orientation:landscape){
- #sevens .sv-headliner{left:auto;right:2%;top:3%;bottom:auto;padding:3px 6px}
+ #sevens .sv-headliner{left:auto;right:29%;top:3%;bottom:auto;padding:3px 6px}
  .sv-headliner strong{font-size:11px}
  .sv-headliner span{display:none}
  .sv-loading h1{font-size:11vh}
@@ -728,3 +728,11 @@ dialog.sv-inspect{max-width:min(94vw,746px)}
  @keyframes sv-mark{from{opacity:.15;letter-spacing:.08em;filter:brightness(2.2)}}
  @keyframes sv-arrive{from{opacity:.1;transform:translateX(-36px)}}
 }
+
+/* Player illustrations stay beneath the existing badge, rating and foil. */
+.card.sv-painted:not(.foil) .face{inset:0 0 auto;height:74%;overflow:hidden}
+.card.sv-painted:not(.foil) .stamp{top:37%;right:4%;width:21%;height:15.3%;filter:drop-shadow(0 .8cqw .6cqw #070922)}
+.card.sv-painted .face .sv-cover{inset:0;object-fit:cover;object-position:center;image-rendering:auto}
+.sv-illustrated .sv-figure canvas{image-rendering:auto}
+#sevens .sv-names button{flex:1;min-width:0;text-align:left;padding:3px 0;min-height:26px;font:inherit;color:inherit;text-decoration:underline;text-decoration-color:#a2c0f57a;text-underline-offset:3px;background:none;border:0;box-shadow:none;overflow-wrap:anywhere}
+#sevens .sv-names button:is(:focus-visible,:hover){color:#8effea;text-decoration-color:currentColor}

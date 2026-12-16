@@ -191,15 +191,21 @@ if(typeof customElements!=='undefined'){
     }
   });
 }
+// Keep the original photo or procedural portrait underneath while art loads.
+document.addEventListener('error',e=>{
+  if(e.target?.classList?.contains('sv-cover'))e.target.remove();
+},true);
 function card(id,a='card',v=id,extra=''){
   const c=L.cards[id];if(!c)return '';
   const t=team(c.team);
   const signature=L.playbook?.signatures?.[c.signature]||c.print;
   const portrait=c.foil&&signature?Sevens.foilArt(c):'';
   const foil=portrait?' foil foil-'+esc(c.foil):'';
-  return `<button type="button" data-a="${a}" data-v="${esc(v)}" data-rarity="${esc(c.rarity)}" class="card${foil} ${extra}" style="--team:${esc(t.color)};--accent:${esc(t.trim)};${foil?'--shine:'+esc(signature.color):''}" aria-label="${esc(c.name)} · ${c.ovr} · ${esc(c.edition)||(c.season==='I'?'Season I • Live':'Archive '+c.season)}${hasAbility(c)?' · Ability eligible':''}">
+  const art=id==='I:csn'?'csn':id==='legend:eclipse'?'eclipse':'';
+  const cover=art?`<img class="sv-cover" loading="lazy" decoding="async" src="art/${art}-cover.webp?v=1" alt="">`:'';
+  return `<button type="button" data-a="${a}" data-v="${esc(v)}" data-rarity="${esc(c.rarity)}" class="card${foil}${cover?' sv-painted':''} ${extra}" style="--team:${esc(t.color)};--accent:${esc(t.trim)};${foil?'--shine:'+esc(signature.color):''}" aria-label="${esc(c.name)} · ${c.ovr} · ${esc(c.edition)||(c.season==='I'?'Season I • Live':'Archive '+c.season)}${hasAbility(c)?' · Ability eligible':''}">
   ${foil?'<span class="sv-hall" aria-hidden="true"><b>GFA</b></span>':''}
-  <span class="face">${portrait||(c.photo?`<img loading="lazy" src="${esc(c.photo)}" alt="">`:`<sv-athlete data-player="${esc(c.id)}" aria-hidden="true"></sv-athlete>`)}</span>
+  <span class="face">${portrait||(c.photo?`<img loading="lazy" src="${esc(c.photo)}" alt="">`:`<sv-athlete data-player="${esc(c.id)}" aria-hidden="true"></sv-athlete>`)}${cover}</span>
   <span class="rating"><span>${c.ovr}</span><small>${esc(c.pos)}</small>${hasAbility(c)?'<i class="sv-x" aria-hidden="true"></i>':''}</span>${cardBadge(c)}
   <span class="card-tier">${esc(c.rarity)}</span><span class="identity"><small>${c.foil==='doom'?'Dr Doom • ':''}${esc(c.edition)||(c.season==='I'?'Season I • Live':'Archive '+c.season)}</small><b>${esc(c.name)}</b></span>
   <span class="traits">${(c.power?['power','speed','def']:['skill','speed','def']).map(k=>`<span><b>${c[k]}</b> ${k==='power'?'THP':k.toUpperCase()}</span>`).join('')}</span></button>`;
@@ -243,6 +249,16 @@ function wireCard(c,instance){
   const number=c.num||(c.foil?c.ovr:undefined);
   const kit=Stadium.uniform(instance?me.kit:c.team,instance&&me.away,me?.gear?.[instance],number,c.ovr,c.foil,c);
   kit.blank=!c.num&&!c.foil;
+  const illustrated=typeof SevensPlayers!=='undefined'&&SevensPlayers.key(kit);
+  if(illustrated){
+    canvas.width=468;canvas.height=474;
+    view.classList.add('sv-illustrated');
+    view.querySelector('.sv-poses').insertAdjacentHTML('afterend',`<div class="sv-poses" role="group" aria-label="More actions">
+      <button type="button" data-pose="cut" aria-pressed="false">Cut</button>
+      <button type="button" data-pose="dive" aria-pressed="false">Dive</button>
+      <button type="button" data-pose="celebrate" aria-pressed="false">TD</button>
+    </div>`);
+  }
   let down,pose='idle',paused=matchMedia('(prefers-reduced-motion: reduce)').matches,power=null;
   let frame,started=0,elapsed=570,last=-Infinity;
   function renderModel(now){
@@ -260,6 +276,7 @@ function wireCard(c,instance){
     last=-Infinity;
     renderModel(performance.now());
   }
+  if(illustrated)SevensPlayers.ready(kit,()=>{if(paused&&!view.hidden&&modal.open&&view.isConnected)repaint()});
   change.onclick=()=>{
     const show=view.hidden;
     view.hidden=!show;rotor.hidden=show;flip.hidden=show;
@@ -278,7 +295,8 @@ function wireCard(c,instance){
   for(const el of poses)el.onclick=()=>{
     pose=el.dataset.pose;
     for(const b of poses)b.setAttribute('aria-pressed',String(b===el));
-    if(paused)elapsed=pose==='run'?295:570;
+    elapsed=paused?(pose==='run'?295:570):0;
+    started=performance.now();
     repaint();
   };
   if(effects)effects.onclick=()=>{
