@@ -182,7 +182,11 @@ window.GFAFeatures=(()=>{
     return `<section class="athlete-card performance-card" aria-labelledby="performance-title"><div class="athlete-card-heading"><h2 id="performance-title">Season ${html(model.season.id)} performance</h2><label for="performance-metric">Statistic <select id="performance-metric">${metrics.map(metric=>`<option value="${html(metric)}">${html(title(metric))}</option>`).join('')}</select></label></div><div id="player-performance-chart">${chart(id,key)}</div><p class="athlete-data-note athlete-rate-note">Games follow schedule order. Missing values stay blank; voided statistics are excluded.</p></section>`;
   }
   function bindProfile(id){const select=document.querySelector('#performance-metric');if(select)select.onchange=()=>{document.querySelector('#player-performance-chart').innerHTML=chart(id,select.value);};}
-  const confirmedMoves=[{playerId:'spxrks',from:'hexxed',to:'pink-kangaroos'},{playerId:'cbz',from:'ghost',to:'tapirs'}];
+  const confirmedMoves=[
+    {playerId:'spxrks',from:'hexxed',to:'pink-kangaroos'},
+    {playerId:'cbz',from:'ghost',to:'tapirs'},
+    {playerId:'devil',from:'pink-flamingos',to:'mambas'}
+  ];
   function teamHistory(id){
     if(!model)return '';
     const games=model.teamGames(id),recent=games.slice(-5).reverse(),moves=confirmedMoves.filter(move=>[move.from,move.to].includes(id));

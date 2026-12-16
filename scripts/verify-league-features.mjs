@@ -97,6 +97,8 @@ assert(features.performance('jett').includes('Yards after catch'));
 assert(features.badges('Bonillax').includes('Career record'),'Historical record holder has no badge');
 assert(features.teamHistory('tapirs').includes('CBZ'));
 assert(features.teamHistory('pink-kangaroos').includes('Spxrks'));
+assert(features.teamHistory('pink-flamingos').includes('DEVIL'));
+assert(features.teamHistory('mambas').includes('DEVIL'));
 assert(features.teamHistory('nobles').includes('Awarded decision'));
 assert(features.route('compare',['compare','I','csn','coleworld','career','Receiving']));
 assert(nodes.get('main').innerHTML.includes('Career totals include'));

@@ -362,6 +362,42 @@ for pid in ['bonquiqui','big-joey']:
 for pid,tid in [('spxrks','pink-kangaroos'),('marrero','pink-kangaroos'),('dootmean','ghost'),('jbl','ghost'),('cbz','tapirs')]:
     assert players[pid]['teamId']==tid
 assert 'Sparks' in players['spxrks']['aliases'] and 'sjw' in players['jbl']['aliases']
+# December 15 submissions include two late Week 2 games and three Week 3 games.
+for gid, (week,home,away,home_yards,away_yards) in {
+    'i-r06-g01':(2,46,7,497,371), 'i-r04-g03':(2,35,39,446,469),
+    'i-r07-g08':(3,34,27,484,531), 'i-r09-g01':(3,57,35,606,580),
+    'i-r09-g05':(3,63,33,801,518),
+}.items():
+    game=games[gid]
+    assert (game['week'],game['homeScore'],game['awayScore'])==(week,home,away),gid
+    assert [game['teamStats'][t]['Total Yards'] for t in (game['homeTeamId'],game['awayTeamId'])]==[home_yards,away_yards]
+    assert len(set(game['statSources']))==2
+    assert sum(g.get('sourceMatchId')==game['sourceMatchId'] for g in games.values())==1
+for gid, pid, expected in [
+    ('i-r06-g01','gunslinger',[472,6,25,0,3]), ('i-r06-g01','djkay',[357,1,14,0,6]),
+    ('i-r04-g03','gunslinger',[434,6,35,0,4]), ('i-r04-g03','matteh',[374,5,72,0,4]),
+    ('i-r07-g08','lunar',[385,4,99,1,6]), ('i-r07-g08','miskie',[408,4,123,0,4]),
+    ('i-r09-g01','djkay',[439,6,167,2,2]), ('i-r09-g01','darksubject',[484,3,96,2,3]),
+    ('i-r09-g05','jipper',[739,8,62,1,1]), ('i-r09-g05','blurry',[310,3,208,1,5]),
+]:
+    assert [line(gid,pid)[key] for key in ['Pass Yards','Pass TDs','Rush Yards','Rush TDs','Pass INTs']]==expected,(gid,pid)
+for gid, pid, expected in [
+    ('i-r06-g01','ralstoc',[9,201,4,26,2]), ('i-r06-g01','jbl',[9,150,0,105,2]),
+    ('i-r04-g03','dootmean',[9,208,5,22,0]), ('i-r04-g03','divinerloco',[12,165,3,91,0]),
+    ('i-r07-g08','csn',[8,124,1,10,3]), ('i-r07-g08','jett',[5,110,1,14,3]),
+    ('i-r09-g01','creamy',[11,280,3,86,0]), ('i-r09-g01','gaminbruh',[7,278,2,81,1]),
+    ('i-r09-g05','ak41',[15,332,4,40,2]), ('i-r09-g05','sebb',[18,332,3,17,0]),
+    ('i-r09-g05','devil',[3,75,1,4,1]), ('i-r09-g05','gardner',[6,41,2,19,0]),
+]:
+    assert [line(gid,pid)[key] for key in ['Receptions','Rec Yards','Rec TDs','YAC','INTs']]==expected,(gid,pid)
+assert line('i-r06-g01','halo')['YAC']==-1 and line('i-r09-g05','jibbs')['YAC']==-4
+assert line('i-r09-g01','djkay')['Blocks']==0 and line('i-r09-g01','djkay')['Pancakes'] is None
+assert line('i-r09-g01','jarebear')['Pancakes']==2 and line('i-r04-g03','death')['Pancakes']==2
+assert line('i-r09-g01','davante')['Tackles']==13 and line('i-r09-g01','black-fish')['Sacks']==5
+assert line('i-r04-g03','avrell-reese')['Blocks']==49 and line('i-r04-g03','ralstoc')['INTs']==3
+assert players['devil']['teamId']=='mambas' and players['devil']['position']=='WR'
+assert games['i-r09-g05']['statIdentityNotes']['devil']['status']=='confirmed'
+assert line('i-r09-g05','devil')['Pancakes']==1 and line('i-r09-g05','devil')['Sacks']==1
 # Independent checks against the four supplied Scoreboard screenshots.
 # These values must survive imports, alias resolution, and season aggregation.
 scoreboard_tds={
