@@ -91,12 +91,12 @@ async function discord(){
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
   location.assign(API+'discord?challenge='+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''));
 }
-const SEVENS_VERSION=5;
+const SEVENS_VERSION=6;
 function requireRefresh(){
   if(document.querySelector('dialog.sv-reload'))return;
   const notice=document.createElement('dialog');
   notice.className='sv-reload';
-  notice.innerHTML='<h2>Game update ready</h2><p>Refresh GFA Club for the latest cards, powers and game controls.</p><button class="primary full">Refresh now</button>';
+  notice.innerHTML='<h2>Game update ready</h2><p>Refresh GFA Club to see the new uniforms, gear and cards.</p><button class="primary full">Refresh now</button>';
   notice.oncancel=e=>e.preventDefault();
   notice.querySelector('button').onclick=()=>{
     const url=new URL(location.href);url.searchParams.set('v',Date.now());location.replace(url.href);
@@ -113,11 +113,13 @@ function cardBadge(c){
 function card(id,a='card',v=id,extra=''){
   const c=L.cards[id];if(!c)return '';
   const t=team(c.team);
-  const portrait=c.foil&&!c.photo?Sevens.foilArt(c):'';
-  return `<button type="button" data-a="${a}" data-v="${esc(v)}" class="card ${c.foil?"foil foil-"+c.foil:""} ${extra}" style="--team:${esc(t.color)};--accent:${esc(t.trim)}" aria-label="${esc(c.name)} · ${c.ovr} · ${c.edition||(c.season==='I'?'Season I • Live':'Archive '+c.season)}${hasAbility(c)?' · Ability eligible':''}">
-  <span class="face">${c.photo?`<img loading="lazy" src="${esc(c.photo)}" alt="">`:portrait||logo(c.team,'emblem')}</span>
-  <span class="rating">${c.ovr}<small>${esc(c.pos)}</small>${hasAbility(c)?'<i class="sv-x" aria-hidden="true"></i>':''}</span>${cardBadge(c)}
-  <span class="identity"><small>${c.edition||(c.season==='I'?'Season I • Live':'Archive '+c.season)}</small><b>${esc(c.name)}</b></span>
+  const signature=L.playbook?.signatures?.[c.signature];
+  const portrait=c.foil&&signature?Sevens.foilArt(c):'';
+  const foil=portrait?' foil foil-'+esc(c.foil):'';
+  return `<button type="button" data-a="${a}" data-v="${esc(v)}" class="card${foil} ${extra}" style="--team:${esc(t.color)};--accent:${esc(t.trim)};${foil?'--shine:'+esc(signature.color):''}" aria-label="${esc(c.name)} · ${c.ovr} · ${esc(c.edition)||(c.season==='I'?'Season I • Live':'Archive '+c.season)}${hasAbility(c)?' · Ability eligible':''}">
+  <span class="face">${portrait||(c.photo?`<img loading="lazy" src="${esc(c.photo)}" alt="">`:logo(c.team,'emblem'))}</span>
+  <span class="rating"><span>${c.ovr}</span><small>${esc(c.pos)}</small>${hasAbility(c)?'<i class="sv-x" aria-hidden="true"></i>':''}</span>${cardBadge(c)}
+  <span class="identity"><small>${esc(c.edition)||(c.season==='I'?'Season I • Live':'Archive '+c.season)}</small><b>${esc(c.name)}</b></span>
   <span class="traits">${(c.power?['power','speed','def']:['skill','speed','def']).map(k=>`<span><b>${c[k]}</b> ${k==='power'?'THP':k.toUpperCase()}</span>`).join('')}</span></button>`;
 }
 const asset=id=>me.inventory.find(x=>x.id===id);

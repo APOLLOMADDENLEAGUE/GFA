@@ -48,9 +48,9 @@ const Sevens=(()=>{
   }
   function foilArt(c){
     if(!foilCache[c.id]){
-      const canvas=document.createElement('canvas');canvas.width=canvas.height=120;
+      const canvas=document.createElement('canvas');
       const kit=Stadium.uniform(c.team,false,{},c.num||c.ovr,c.ovr,c.foil);
-      Stadium.portrait(canvas,kit,c.role==='QB'?'pass':c.role==='OL'?'block':c.foil==='mai'?'catch':'run');
+      Stadium.edition(canvas,kit,L.playbook.signatures[c.signature]);
       foilCache[c.id]=canvas.toDataURL();
     }
     return `<img class="sv-pixel" alt="" src="${foilCache[c.id]}">`;
@@ -61,7 +61,7 @@ const Sevens=(()=>{
       const index=cards.reduce((best,c,i,a)=>c.role==='QB'&&(a[best].role!=='QB'||c.skill>a[best].skill)?i:best,0);
       return Stadium.uniform(me.kit,me.away,me.gear?.[me.lineup[index]],cards[index].num||7,cards[index].ovr,cards[index].foil);
     }
-    return Stadium.uniform(homeId,false,{visor:'ice',gloves:'lemon'},11);
+    return Stadium.uniform(homeId,false,{shell:'falcon',visor:'prism',gloves:'glacier',sleeves:'arctic',cleats:'ice'},11);
   }
   function help(){
     return `<div class="sv-help">
@@ -87,12 +87,12 @@ const Sevens=(()=>{
       ${B('mode',icon('controls')+'<span class="sv-sr">Controls</span>','controls','sv-plain')}</div></div>`;
   }
   function menu(){
-    const tiles=[['kickoff','Play now',owned()?'Your seven vs CPU':'Free exhibition'],['season','Season',me?.campaign&&!me.campaign.final?me.campaign.wins+' wins • Continue':'Road to the title'],['online','Online','Private or quick'],['locker','My team',owned()?me.inventory.length+' cards':'Free starter pack'],['gear','Gear shop','Helmets & more'],['legends','Special cards','Events & 100 OVR']];
+    const tiles=[['kickoff','Play now',owned()?'Your seven vs CPU':'Free exhibition'],['season','Season',me?.campaign&&!me.campaign.final?me.campaign.wins+' wins • Continue':'Road to the title'],['online','Online','Private or quick'],['locker','My team',owned()?me.inventory.length+' cards':'Free starter pack'],['gear','Gear shop','Try on gear'],['legends','Special cards','25 editions']];
     return `<section class="sv-home"><div class="sv-hero"><canvas aria-hidden="true"></canvas>
       <div class="sv-title"><div><i></i> GFA FOOTBALL</div><h1>SEVENS</h1><small>7 ON 7 &nbsp; / &nbsp; SEASON I</small></div></div>
       <div class="sv-strip"><span>${owned()?logo(me.kit)+esc(team(me.kit).name):'<em>★</em> Exhibition open'}</span>
       <span>${owned()?esc(me.handle)+' • '+Math.round(squadCards().reduce((sum,c)=>sum+c.ovr,0)/7)+' OVR':'Play as a guest'}</span></div>
-      <div class="sv-tiles">${tiles.map(([key,name,sub])=>B('mode',icon(key)+`<span><b>${name}</b><small>${sub}</small></span>`,key,'tile-'+key)).join('')}</div></section>`;
+      <div class="sv-tiles">${tiles.map(([key,name,sub])=>B('mode','<canvas width="36" height="32" aria-hidden="true"></canvas>'+`<span><b>${name}</b><small>${sub}</small></span>`,key,'tile-'+key)).join('')}</div></section>`;
   }
   function versus(){
     const user=owned()&&homeId==='mine';
@@ -136,7 +136,7 @@ const Sevens=(()=>{
     const all=Object.values(L.cards).filter(c=>c.foil);
     function group(title,cards,tries){
       if(!cards.length)return '';
-      return `<section class="sv-series"><h2>${title}</h2>
+      return `<section class="sv-series"><h2>${title} <span>${cards.length} cards</span></h2>
         <div class="sv-gallery">${cards.map(c=>card(c.id)).join('')}</div>
         <div class="sv-row">${tries.filter(k=>L.showcases[k]).map(k=>B('try','Try '+previews[k],k)).join('')}</div></section>`;
     }
@@ -148,20 +148,64 @@ const Sevens=(()=>{
       ${group('Turkey Bowl • No Feast No Peace',all.filter(c=>c.team==='no-feast-no-peace'),['turkey'])}
       ${group('Halloween • Samhain Syndicate',all.filter(c=>c.team==='samhain-syndicate'),['halloween','jbx'])}`;
   }
+  const slots={shell:'Helmets',visor:'Visors',gloves:'Gloves',sleeves:'Sleeves',cleats:'Cleats'};
+  let road,runPreview=false;
+  const lockerCard=()=>owned()?L.cards[asset(athleteId).card]:L.cards['I:csn'];
+  const gearOwned=(key,price)=>!price||me?.items.includes('gear:'+slot+':'+key);
   function gearPage(){
-    if(owned()&&(!athleteId||!asset(athleteId)||asset(athleteId).listing))athleteId=me.lineup[0];
-    const c=owned()?L.cards[asset(athleteId).card]:L.cards['I:csn'];
-    const items=L.gear[slot],gear=me?.gear?.[athleteId]||{},equipped=gear[slot]||Object.keys(items)[0];
+    const available=owned()?me.inventory.filter(a=>!a.listing):[];
+    if(owned()&&!available.some(a=>a.id===athleteId)){
+      athleteId=(available.find(a=>me.lineup.includes(a.id)&&!L.cards[a.card].foil)||available[0]).id;
+      preview=null;
+    }
+    const c=lockerCard(),items=L.gear[slot],gear=me?.gear?.[athleteId]||{},equipped=gear[slot]||Object.keys(items)[0];
     if(!preview||!items[preview])preview=equipped;
-    const [name,cost]=items[preview],unlocked=!cost||me?.items.includes('gear:'+slot+':'+preview);
-    return `<div class="sv-shop"><div class="sv-mirror"><canvas width="260" height="260"></canvas>
-      <strong>${esc(c.name)}</strong><small>${c.ovr} OVR &nbsp; / &nbsp; ${esc(c.pos)}</small></div><div class="sv-box">
-      ${owned()?`<label>Player<select id="sv-player">${me.inventory.filter(a=>!a.listing).map(a=>opt(a.id,L.cards[a.card].name+' • '+(L.cards[a.card].edition||'S'+L.cards[a.card].season)+' • #'+a.id,a.id===athleteId)).join('')}</select></label>`:''}
-      ${c.foil?'<h3>Signature outfit</h3><p>This edition keeps its custom look with any jersey. Choose a standard card to customize gear.</p>':`
-      <div class="sv-row">${Object.keys(L.gear).map(k=>B('slot',k==='shell'?'Helmets':k,k,k===slot?'is-chosen':'')).join('')}</div>
-      <div class="sv-styles">${Object.entries(items).map(([key,[title,price]])=>B('preview',esc(title)+'<span>'+(equipped===key?'On':!price||me?.items.includes('gear:'+slot+':'+key)?'Owned':coins(price))+'</span>',key,key===preview?'is-chosen':'')).join('')}</div>
-      ${!owned()?B('start','Build a team','','sv-main full'):preview===equipped?'<strong>Equipped</strong>':B('wear',unlocked?'Equip '+esc(name):'Buy & equip • '+coins(cost),preview,'sv-main full')}
-      <p>Gear is cosmetic. Unlock once, equip on any of your players. Gear stays in your locker when you sell a card.</p>`}</div></div>`;
+    const [name,cost]=items[preview],unlocked=gearOwned(preview,cost);
+    const equip=!owned()?B('start','Build a team','','sv-main full'):
+      preview===equipped?'<span class="sv-worn">✓ Equipped</span>':
+      !unlocked&&me.balance<cost?`<span class="sv-worn short">Need ${coins(cost-me.balance)} more</span>`:
+      B('wear',unlocked?'Equip '+esc(name):'Buy & equip &nbsp;'+coins(cost),preview,'sv-main full');
+    return `<div class="sv-shop">
+      <div class="sv-mirror">
+        <div class="sv-stage"><canvas width="320" height="320" aria-label="${esc(c.name)} in ${c.foil?esc(c.edition):esc(name)}"></canvas></div>
+        <div class="sv-fitting">
+          <small>${c.ovr} OVR &nbsp; / &nbsp; ${esc(c.pos)} &nbsp; / &nbsp; ${road?'Away':'Home'}</small>
+          <strong>${esc(c.name)}</strong>
+          <div class="sv-pose">${B('road',road?'View home':'View away')}${B('pose',runPreview?'Stand':'Run')}</div>
+          <div class="sv-fit-info" aria-live="polite"><b>${esc(c.foil?c.edition:name)}</b>${c.foil?'Signature outfit':equip}</div>
+        </div>
+      </div>
+      <div class="sv-rack">
+        ${owned()?`<label>Player<select id="sv-player">${available.map(a=>opt(a.id,L.cards[a.card].name+' • '+(L.cards[a.card].edition||'S'+L.cards[a.card].season)+' • #'+a.id,a.id===athleteId)).join('')}</select></label>`:''}
+        ${c.foil?'<h3>Signature outfit</h3><p>This edition keeps its custom look with any jersey. Choose a standard card to customize gear.</p>':`
+        <div class="sv-slots">${Object.keys(L.gear).map(k=>B('slot',slots[k],k,k===slot?'is-chosen':'')).join('')}</div>
+        <div class="sv-styles">${Object.entries(items).map(([key,[title,price]])=>B('preview',
+          `<canvas width="112" height="72" aria-hidden="true"></canvas><strong>${esc(title)}</strong><span>${equipped===key?'✓ On':gearOwned(key,price)?'Owned':coins(price)}</span>`,
+          key,key===preview?'is-chosen':'')).join('')}</div>
+        <p>${owned()?'':'Preview on CSN. '}Unlock once with play coins. Equip on any standard card. Gear stays in your locker after a sale.</p>`}
+      </div>
+    </div>`;
+  }
+  function paintGear(){
+    const c=lockerCard(),index=me?.lineup?.indexOf(athleteId)??-1;
+    const kit=key=>Stadium.uniform(owned()?me.kit:c.team,road,{...me?.gear?.[athleteId],[slot]:key},
+      c.num||[7,11,88,81,72,55,74][index]||7,c.ovr,c.foil);
+    root.querySelectorAll('[data-s="preview"],[data-s="slot"]').forEach(el=>{
+      el.setAttribute('aria-pressed',String(el.classList.contains('is-chosen')));
+      const icon=el.querySelector('canvas');
+      if(icon)Stadium.swatch(icon,kit(el.dataset.v),slot);
+    });
+    const canvas=$s('.sv-stage canvas'),ctx=canvas.getContext('2d'),look=kit(preview);
+    let frame=-1;
+    const draw=t=>{
+      const n=runPreview?Math.floor(t/105)%8:0;
+      if(frame===n)return;
+      frame=n;
+      ctx.clearRect(0,0,320,320);
+      Stadium.drawPlayer(ctx,look,160,281,c.foil?210:231,n,runPreview?'run':'idle');
+    };
+    draw(210);
+    if(runPreview&&!matchMedia('(prefers-reduced-motion: reduce)').matches)animate(draw);
   }
   function settings(){
     return `<div class="sv-box"><div class="sv-row">${B('assist','Tap throws • '+(assist()?'ON':'OFF'))+B('sound','Sound • '+(volume()?'ON':'OFF'))}</div>${help()}</div>`;
@@ -170,6 +214,9 @@ const Sevens=(()=>{
   function show(page='home'){
     if(!root||root.hidden)return;
     const keepY=page===screen?root.scrollTop:0;
+    const rackY=page==='gear'&&preview?$s('.sv-styles')?.scrollTop:0;
+    const focus=page==='gear'&&screen==='gear'?document.activeElement:null;
+    if(page==='gear'&&screen!=='gear'){road=!!me?.away;preview=null}
     match=null;screen=page;animate(null);
     if(page==='kickoff'&&homeId==='mine'&&!owned())homeId='pink-kangaroos';
     const body=page==='home'?menu():`<section class="sv-page">
@@ -178,11 +225,19 @@ const Sevens=(()=>{
         ({kickoff:versus,season:seasonPage,online,locker,gear:gearPage,legends:gallery,controls:settings})[page]()}</section>`;
     root.innerHTML=top()+body;
     root.scrollTop=keepY;document.title='GFA Sevens • '+(titles[page]||'Main menu');
-    if(page==='home')animate(Stadium.banner($s('.sv-hero canvas'),star()));
+    if(page==='home'){
+      const kit=star(),banner=Stadium.banner($s('.sv-hero canvas'),kit);
+      root.querySelectorAll('.sv-tiles canvas').forEach(el=>Stadium.badge(el,el.parentElement.dataset.v,kit));
+      if(matchMedia('(prefers-reduced-motion: reduce)').matches)banner(188);
+      else animate(banner);
+    }
     if(page==='gear'){
-      const c=owned()?L.cards[asset(athleteId).card]:L.cards['I:csn'];
-      const look=Stadium.uniform(owned()?me.kit:c.team,!!me?.away,{...me?.gear?.[athleteId],[slot]:preview},c.num||(c.foil?c.ovr:7),c.ovr,c.foil);
-      Stadium.portrait($s('.sv-mirror canvas'),look,'idle',0);
+      paintGear();
+      const rack=$s('.sv-styles');
+      if(rack)rack.scrollTop=rackY||0;
+      if(focus?.id==='sv-player')$s('#sv-player')?.focus({preventScroll:true});
+      const key=focus?.dataset;
+      if(key?.s)Array.from(root.querySelectorAll('[data-s]')).find(b=>b.dataset.s===key.s&&b.dataset.v===key.v)?.focus({preventScroll:true});
     }
   }
   function join(kind){
@@ -211,9 +266,12 @@ const Sevens=(()=>{
       case 'sound':toggleVolume();sound('boot');return show(screen);
       case 'assist':setAssist(!assist());return show(screen);
       case 'try':homeId=v==='shaq'?'pink-kangaroos':'rat-pack';qb=v;paid=false;return show('kickoff');
+      case 'road':road=!road;return show('gear');
+      case 'pose':runPreview=!runPreview;return show('gear');
       case 'slot':slot=v;preview=null;return show('gear');
       case 'preview':preview=v;return show('gear');
       case 'wear':{
+        if(busy)return;
         const [name,cost]=L.gear[slot][v],buy=cost>0&&!me.items.includes('gear:'+slot+':'+v);
         if(buy&&!confirm('Unlock '+name+' for '+cost+' play coins and equip it?'))return;
         await action('gear',{slot,style:v,asset:athleteId,buy});sound('catch');show('gear');return toast('Equipped • '+name);

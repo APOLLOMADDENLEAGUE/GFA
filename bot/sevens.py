@@ -73,7 +73,7 @@ GOALS={'Cannon':3,'Phantom':20,'High Point':2,'Surge':1}
 ABILITY_OVR=96
 GOALS.update({name:p['goal'] for name,p in BY_NAME.items()})
 INTERMISSIONS=('midfield','call','flip','choose','decision','halftime')
-BOOK=dict(version=5,playClock=PLAY_CLOCK,onsideZone=ONSIDE_ZONE,signatures=BY_NAME,forms=FORMATIONS,plays=PLAYS,cover=COVER,goals=GOALS,abilityOvr=ABILITY_OVR)
+BOOK=dict(version=6,playClock=PLAY_CLOCK,onsideZone=ONSIDE_ZONE,signatures=BY_NAME,forms=FORMATIONS,plays=PLAYS,cover=COVER,goals=GOALS,abilityOvr=ABILITY_OVR)
 
 def abilities_for(card,slot):
     # The actual assignment matters for reserves and out-of-position starters.
