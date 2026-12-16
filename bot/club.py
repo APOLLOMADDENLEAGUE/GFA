@@ -196,6 +196,8 @@ class Club:
         token=r.headers.get('Authorization','').removeprefix('Bearer ')
         try:
             self.limit(('api',ip),360)
+            if path=='version' and r.method=='GET':
+                return web.json_response({'sevens':BOOK['version']},headers=headers)
             if path=='discord' and r.method=='GET':
                 challenge=r.query.get('challenge','')
                 require(re.fullmatch('[a-f0-9]{64}',challenge))
@@ -215,6 +217,8 @@ class Club:
                         self.limit(('action',u['id']),60)
                         nonce=d.get('nonce','')
                         require(isinstance(nonce,str) and re.fullmatch('[a-f0-9-]{20,70}',nonce))
+                        if d.get('op')=='pack':
+                            require(d.get('sevens')==BOOK['version'],'Refresh this page to open packs with the new card odds.',409)
                         if d.get('op') in ('ticket','pick','control'):
                             require(now()-self.synced<=900,'Picks paused until the league feed refreshes.',503)
                         require(db.execute('INSERT OR IGNORE INTO actions VALUES(?,?,?)',(u['id'],nonce,now())).rowcount,

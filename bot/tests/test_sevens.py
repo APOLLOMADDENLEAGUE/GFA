@@ -48,12 +48,13 @@ class GameRules(unittest.TestCase):
         g.tick(2)
         self.assertEqual((g.stage,g.time),('live',QUARTER))
         self.assertTrue(g.returning)
-        g.input(0,'cut')
+        g.input(0,'dash')
         g.tick(.1)
-        self.assertGreater(g.evade,0)
+        self.assertTrue(g.bursting(0,g.runner))
+        self.assertEqual(g.evade,0)
         g.end('Tackled',35)
         g.tick(2)
-        self.assertEqual((g.x,g.down,g.line),(35,1,45))
+        self.assertEqual((g.x,g.down,g.line),(35,1,55))
         self.assertEqual(g.yards,[0,0])
         self.assertEqual((g.stats[0]['returnYds'],g.stats[0]['rushYds']),(17,0))
 
@@ -185,7 +186,7 @@ class GameRules(unittest.TestCase):
         self.assertTrue(g.final)
         self.assertEqual(g.score,[0,2])
 
-    def test_timeout_stops_runoff_and_cancels_readiness(self):
+    def test_timeout_stops_clock_and_cancels_readiness(self):
         g=self.g
         self.kickoff()
         g.input(0,'snap')
@@ -204,6 +205,8 @@ class GameRules(unittest.TestCase):
         self.assertEqual((g.q,g.time,g.down,g.timeouts),(2,1,2,[2,2]))
         g.end('Tackled',32)
         g.tick(3)
+        self.assertEqual(g.stage,'halftime')
+        g.tick(14)
         self.assertEqual((g.q,g.stage,g.timeouts),(3,'kickoff',[3,3]))
         self.assertEqual(g.attack,1)
 

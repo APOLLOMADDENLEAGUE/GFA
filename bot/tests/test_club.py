@@ -50,6 +50,7 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         return result
 
     async def act(self,op,user=0,status=200,**d):
+        if op=='pack':d.setdefault('sevens',5)
         d.setdefault('nonce',s.secrets.token_hex(16))
         return await self.call(dict(op=op,**d),user,status=status)
 
@@ -170,8 +171,8 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_live_match(self):
         await self.start(0);await self.start(1)
-        a,wait=await self.join(0,mode='seven',sevens=4,kind='quick')
-        b,frame=await self.join(1,mode='seven',sevens=4,kind='quick')
+        a,wait=await self.join(0,mode='seven',sevens=5,kind='quick')
+        b,frame=await self.join(1,mode='seven',sevens=5,kind='quick')
         self.assertEqual(len(frame['o']),7)
         self.assertEqual(len(frame['d']),7)
         match=self.club.arena.games[1]
@@ -192,7 +193,7 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_campaign(self):
         await self.start(0)
-        uid=self.club.arena.enter(self.tokens[0],dict(mode='seven',sevens=4,kind='season'))
+        uid=self.club.arena.enter(self.tokens[0],dict(mode='seven',sevens=5,kind='season'))
         match=self.club.arena.games[uid]
         self.assertEqual(len(set(match.season['teams'])),15)
         match.winner=0
@@ -210,7 +211,8 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         stars={k:c['edition'] for k,c in league.cards.items() if c['ovr']==99}
         self.assertEqual(stars,{'legend:shaq':'MVP','legend:mvp':'Champion',
                                'legend:mai':'Triple Crown','legend:dootmean':'All-Time',
-                               'legend:gunslinger':'Champion','legend:sparks':'2× Champion'})
+                               'legend:gunslinger':'Champion','legend:sparks':'2× Champion',
+                               'legend:reaper':'Rookie of the Year','legend:bullfrog':'PubSmasher'})
         self.assertFalse(any(k in stars for team in league.alltime.values() for k in team))
         me=await self.start()
         first=me['lineup'][0]
@@ -223,6 +225,22 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         self.assertLess(updated_card['ovr'],league.cards['I:csn']['ovr'])
         self.assertTrue(all(updated.cards[k]==v for k,v in league.cards.items() if v['season']!='I'))
 
+    async def test_version_gate_and_mythic(self):
+        self.assertEqual((await self.call(path='version'))['sevens'],5)
+        await self.start()
+        await self.act('pack',tier='pro',sevens=4,status=409)
+        with self.assertRaises(s.Problem):
+            self.club.arena.enter(self.tokens[0],dict(mode='seven',kind='quick',sevens=4))
+        self.assertEqual((await self.call(path='state'))['me']['balance'],1000)
+        for tier,odds in zip(s.PACKS.values(),[1,2,5,10]):
+            self.assertEqual(tier['weights'][0],odds)
+            with patch.object(s.RNG,'randrange',return_value=odds-1):
+                self.assertEqual(s.draw_pack(league,tier)[-1],'legend:eclipse')
+        self.assertEqual(league.cards['legend:mvp']['ovr'],99)
+        self.assertEqual(league.cards['legend:eclipse']['ovr'],100)
+        self.assertEqual(league.cards['legend:reaper']['team'],'apollo')
+        self.assertTrue(all(not league.cards[k].get('foil') for keys in league.alltime.values() for k in keys))
+
     async def test_pack_tiers(self):
         await self.start()
         await self.act('pack',tier='fake',status=400)
@@ -233,8 +251,8 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         balance=4000
         last=0
         for tier,pack in s.PACKS.items():
-            self.assertGreater(sum(pack['weights'][:2]),last)
-            last=sum(pack['weights'][:2])
+            self.assertGreater(sum(pack['weights'][:3]),last)
+            last=sum(pack['weights'][:3])
             start=0
             for (lo,hi),weight in zip(s.PACK_BANDS,pack['weights']):
                 if not weight:continue
@@ -272,7 +290,7 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         await self.act('gear',slot='visor',style='ice',asset=b,buy=True)
         await self.act('gear',slot='visor',style='nova',asset=b,buy=True,status=400)
         await self.act('gear',slot='shell',style='nova',asset=b,buy=True,status=400)
-        ws,frame=await self.join(0,mode='seven',sevens=4,kind='solo',team='fang')
+        ws,frame=await self.join(0,mode='seven',sevens=5,kind='solo',team='fang')
         home=frame['sides'][0]
         self.assertEqual(home['gear'][home['cards'].index('I:lunar')],{'shell':'royal','visor':'ice'})
         await ws.send_json({'op':'leave'})
@@ -297,7 +315,7 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
             for roster in squads.values():
                 self.assertEqual(len({league.cards[k]['name'].casefold() for k in roster}),7)
         await self.start()
-        with patch.object(s.RNG,'randrange',return_value=10), patch.object(s.RNG,'choice',return_value='event:icczz'):
+        with patch.object(s.RNG,'randrange',return_value=11), patch.object(s.RNG,'choice',return_value='event:icczz'):
             pack=await self.act('pack')
         self.assertEqual(pack['result']['cards'][-1],'event:icczz')
         for tag,team in [('turkey','no-feast-no-peace'),('halloween','samhain-syndicate')]:
@@ -308,7 +326,7 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(league.cards[tag]['ovr'],ovr)
             self.assertTrue(any(tag in v['rat-pack'] for v in league.showcases.values()))
         for qb in ('jbx','quan'):
-            d=dict(mode='seven',sevens=4,kind='demo',home='rat-pack',team='fang',showcase=qb)
+            d=dict(mode='seven',sevens=5,kind='demo',home='rat-pack',team='fang',showcase=qb)
             uid=self.club.arena.enter('',d)
             match=self.club.arena.games[uid]
             frame=match.view(0,True)
@@ -316,19 +334,27 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(frame['sides'][0]['cards'][0],'event:'+qb)
             self.assertIn('event:kenny',frame['sides'][0]['cards'][1:4])
             self.assertEqual([a[1] for a in frame['abilities'] if a[0]==0],
-                             ['Cannon','Phantom'] if qb=='jbx' else [])
+                             ['Jackfire','Phantom'] if qb=='jbx' else ['Overclock'])
             for side,team in enumerate(frame['sides']):
                 for i,key in enumerate(team['cards']):
-                    self.assertEqual(frame['markers'][side][i],int(league.cards[key]['ovr']>=96))
+                    self.assertEqual(frame['markers'][side][i],int('signature' in league.cards[key] or league.cards[key]['ovr']>=96))
 
     async def test_online_special_teams(self):
         await self.start(0)
         await self.start(1)
         with self.assertRaises(s.Problem):
             self.club.arena.enter(self.tokens[0],dict(mode='seven',kind='private',paid=True))
-        a,lobby=await self.join(0,mode='seven',sevens=4,kind='private')
-        b,frame=await self.join(1,mode='seven',sevens=4,kind='join',code=lobby['code'])
-        self.assertEqual((frame['stage'],frame['timeouts']),('kickoff',[3,3]))
+        a,lobby=await self.join(0,mode='seven',sevens=5,kind='private')
+        b,frame=await self.join(1,mode='seven',sevens=5,kind='join',code=lobby['code'])
+        self.assertEqual((frame['stage'],frame['timeouts']),('midfield',[3,3]))
+        match=self.club.arena.games[1]
+        match.tick(4)
+        match.input(1,{'op':'heads','n':0})
+        match.tick(2)
+        match.input(match.seven.winner,{'op':'receive','n':0})
+        match.tick(2)
+        frame=match.view(1,True)
+        self.assertEqual(frame['stage'],'kickoff')
         kicker=(a,b)[1-frame['attack']]
         await kicker.send_json(dict(op='lane',n=2))
         await kicker.send_json(dict(op='meter'))
@@ -345,10 +371,10 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(p['attack'],q['attack'])
         self.assertEqual(p['markers'],q['markers'])
         for side,team in enumerate(frame['sides']):
-            self.assertEqual(p['markers'][side],[int(league.cards[key]['ovr']>=96) for key in team['cards']])
+            self.assertEqual(p['markers'][side],[int('signature' in league.cards[key] or league.cards[key]['ovr']>=96) for key in team['cards']])
 
     async def test_guest_exhibition_is_isolated(self):
-        d=dict(mode='seven',sevens=4,kind='demo',home='pink-kangaroos',team='fang',showcase='mvp')
+        d=dict(mode='seven',sevens=5,kind='demo',home='pink-kangaroos',team='fang',showcase='mvp')
         ws=await self.client.ws_connect('/club/live',headers={'Origin':SITE})
         self.addAsyncCleanup(ws.close)
         await ws.send_json(d)
@@ -416,15 +442,17 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         for _ in range(32):g.tick(.05)
         self.assertEqual(g.runner,1)
         self.assertFalse(g.scramble)
-        g.end('Tackle',40);g.tick(3)
-        self.assertEqual((g.down,g.line,g.x),(1,50,40))
-        self.assertEqual(g.stats[0]['passYds'],15)
+        g.end('Tackle',45);g.tick(3)
+        self.assertEqual((g.down,g.line,g.x),(1,65,45))
+        self.assertEqual(g.stats[0]['passYds'],20)
         self.assertEqual(g.stats[0]['rushYds'],0)
         g.q=2;g.time=1
         g.snap();g.time=0;g.end('Score',100);g.tick(2)
         self.assertEqual((g.score,g.stage),([6,0],'try'))
         g.kick('pat',0);g.tick(2);g.tick(2)
         self.assertEqual(g.score,[7,0])
+        self.assertEqual(g.stage,'halftime')
+        g.input(0,'continue')
         self.assertEqual((g.q,g.attack,g.down,g.x),(3,1,1,25))
         self.assertEqual(g.stage,'kickoff')
         g.kick('kickoff',0);g.tick(2);g.tick(2)
@@ -438,7 +466,7 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         g.down=4
         g.end('Incomplete')
         g.tick(2)
-        self.assertEqual((g.x,g.attack,g.down,g.line),(75,1,1,85))
+        self.assertEqual((g.x,g.attack,g.down,g.line),(75,1,1,95))
         g.end('Sack',0);g.tick(2)
         self.assertEqual(g.score,[2,0])
         self.assertEqual(g.attack,0)

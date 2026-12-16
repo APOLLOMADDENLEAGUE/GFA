@@ -1,5 +1,6 @@
 """Authoritative short-field football, live races and timing games."""
 import asyncio
+import math
 import json
 import random
 import secrets
@@ -382,8 +383,8 @@ class Arena:
                         if match.playing and match.mode=='seven':
                             game=match.seven
                             # A stationary huddle only needs new data on input or clock change.
-                            key=(game.stage,game.revision,int(game.t),game.paused)
-                            if not initial and (game.paused or (game.stage=='huddle' and game.meter is None)) and match.sent.get(uid)==key:continue
+                            key=(game.stage,game.revision,int(game.t),math.ceil(game.time),game.paused)
+                            if not initial and (game.paused or game.stage in ('halftime','call','choose') or (game.stage=='huddle' and game.meter is None)) and match.sent.get(uid)==key:continue
                             match.sent[uid]=key
                         if initial or match.playing:send.append(self.send(self.sockets[uid],match.view(i,initial)))
                         self.initial.discard(uid)

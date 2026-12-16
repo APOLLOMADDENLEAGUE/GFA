@@ -29,12 +29,12 @@ GEAR={
     'gloves':{'standard':('Team gloves',0),'lemon':('Volt',65),'candy':('Bubblegum',95),'gold':('24K',160)}}
 # One weighted feature roll in basis points. Two lower base slots can
 # never smuggle an elite card into a pack outside the displayed odds.
-PACK_BANDS=((99,99),(96,98),(90,95),(85,89),(80,84),(75,79))
+PACK_BANDS=((100,100),(99,99),(96,98),(90,95),(85,89),(80,84),(75,79))
 PACKS={
-    'gameday':dict(name='Game Day',cost=250,base=[56,74],weights=[10,20,170,600,2200,7000]),
-    'pro':dict(name='Pro',cost=500,base=[64,79],weights=[25,55,520,2400,7000,0]),
-    'elite':dict(name='Elite',cost=900,base=[70,84],weights=[60,190,1750,8000,0,0]),
-    'dynasty':dict(name='Dynasty',cost=1500,base=[75,89],weights=[125,575,9300,0,0,0])}
+    'gameday':dict(name='Game Day',cost=250,base=[56,74],weights=[1,10,19,170,600,2200,7000]),
+    'pro':dict(name='Pro',cost=500,base=[64,79],weights=[2,25,53,520,2400,7000,0]),
+    'elite':dict(name='Elite',cost=900,base=[70,84],weights=[5,60,185,1750,8000,0,0]),
+    'dynasty':dict(name='Dynasty',cost=1500,base=[75,89],weights=[10,125,565,9300,0,0,0])}
 PACK_COST=PACKS['gameday']['cost']
 KIT_COST=160
 START=1000
