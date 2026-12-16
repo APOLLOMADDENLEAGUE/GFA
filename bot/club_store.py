@@ -24,9 +24,18 @@ COSMETICS = {
 DEFAULTS=['bg:night','plate:base']
 GEAR={
     'shell':{'team':('Team shell',0),'glacier':('Glacier white',90),'carbon':('Carbon stripe',150),
-             'royal':('Gilded crown',330),'nova':('Supernova',420)},
-    'visor':{'clear':('Clear',0),'black':('Smoke',75),'ice':('Blue mirror',140),'flare':('Solar flare',170)},
-    'gloves':{'standard':('Team gloves',0),'lemon':('Volt',65),'candy':('Bubblegum',95),'gold':('24K',160)}}
+             'royal':('Gilded crown',330),'nova':('Supernova',420),
+             'falcon':('Silver wings',375),'comet':('Comet tail',325),'ronin':('Crimson crest',450),
+             'orca':('Riptide fin',340),'circuit':('Night circuit',285),
+             'ram':('Iron horns',395),'cherry':('Cherry blossom',245)},
+    'visor':{'clear':('Clear',0),'black':('Smoke',75),'ice':('Blue mirror',140),'flare':('Solar flare',170),
+             'prism':('Prism',220),'toxic':('Acid green',150),'rose':('Rose tint',125),'violet':('Ultraviolet',175)},
+    'gloves':{'standard':('Team gloves',0),'lemon':('Volt',65),'candy':('Bubblegum',95),'gold':('24K',160),
+              'plasma':('Plasma',125),'glacier':('Frostbite',90),'ember':('Hot hands',110),'midnight':('Midnight',80)},
+    'sleeves':{'team':('Standard',0),'black':('Blackout',90),'arctic':('Polar stripe',145),
+               'wrap':('Wrist tape',60),'blaze':('Embers',175),'pulse':('Electric',165)},
+    'cleats':{'team':('Classic',0),'neon':('Lime flash',115),'ice':('Ice blue',125),
+              'rose':('Bubblegum',120),'eclipse':('Deep space',190),'flame':('Afterburn',155)}}
 # One weighted feature roll in basis points. Two lower base slots can
 # never smuggle an elite card into a pack outside the displayed odds.
 PACK_BANDS=((100,100),(99,99),(96,98),(90,95),(85,89),(80,84),(75,79))
