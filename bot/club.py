@@ -218,6 +218,16 @@ class Club:
         ip=r.headers.get('X-Forwarded-For',r.remote or 'local').split(',')[-1].strip()
         token=r.headers.get('Authorization','').removeprefix('Bearer ')
         try:
+            # Only established HTTPS game seats can poll at game frequency.
+            if path in ('link','frame','input'):
+                require(allowed and self.league,'Game connection unavailable.',403)
+                require(r.method=='POST' and r.content_type=='application/json')
+                d=await r.json()
+                require(isinstance(d,dict))
+                if path=='link' or not isinstance(d.get('link'),str) or d['link'] not in self.arena.links:
+                    self.limit(('api',ip),360)
+                out=await self.arena.relay(path,d)
+                return web.json_response(out,headers=headers)
             self.limit(('api',ip),360)
             if path=='version' and r.method=='GET':
                 return web.json_response({'sevens':BOOK['version']},headers=headers)

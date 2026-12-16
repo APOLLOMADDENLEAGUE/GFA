@@ -2,6 +2,12 @@
 
 The league header links to /club/. GitHub Pages serves the HTML, CSS, player art and scripts. The existing bot service hosts the /club API and the /club/live game socket. The site origin and API base are pinned in club.py and club/club.js. The bot needs its existing storage volume, Discord client credentials and approved callback. Use a single instance for SQLite, OAuth handshakes and active rooms.
 
+## Game connections
+
+The four games try the live socket first. If the first game or lobby frame has not arrived after four seconds, the client switches to HTTPS. Open `/club/?connection=https#sevens` to test that route directly. A retry uses the same entry identifier. Accepted account games resume without a second stake. The existing arena still owns the clock, lineup, controls and results.
+
+HTTPS clients post to `/club/link` for a temporary seat, then `/club/frame` for the newest snapshot and `/club/input` for ordered controls. Seat keys stay in memory and out of URLs. Idle seats expire after six seconds, followed by the usual reconnect grace period. Run `node scripts/verify-game-link.cjs` for deterministic tests of stalled upgrades and fallback behavior.
+
 ## Accounts and storage
 
 The database is club.sqlite3 beside tournament.sqlite3 on the volume. Back it up with SQLite's online backup API. The Club uses separate session hashes, account IDs, card instances and a signed-amount ledger. Do not put the database or runtime files in the repository. This is play currency only. There is no deposit or redemption endpoint.

@@ -195,6 +195,119 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         await ws.send_json(dict(token=self.tokens[user],**d))
         return ws,await ws.receive_json(timeout=3)
 
+    async def relay(self,path,data,status=200):
+        r=await self.client.post('/club/'+path,json=data,headers={'Origin':SITE})
+        self.assertEqual(r.headers.get('Access-Control-Allow-Origin'),SITE)
+        self.assertEqual(r.headers.get('Cache-Control'),'no-store')
+        out=await r.json()
+        self.assertEqual(status,r.status,out.get('error'))
+        return out
+
+    async def test_https_takeover_once_and_late_ws_no_double_entry(self):
+        await self.start()
+        data=dict(kind='solo',team='fang',mode='seven',sevens=9,attempt=s.mint(),paid=True)
+        ws,first=await self.join(0,**data)
+        match=self.club.arena.games[1]
+        request=dict(data,token=self.tokens[0])
+        reply=await self.relay('link',request)
+        self.assertEqual(reply['frame']['sides'],first['sides'])
+        self.assertIs(match,self.club.arena.games[1])
+        self.assertEqual((await self.call(path='state'))['me']['balance'],975)
+        link=reply['link']
+        # A late socket for the same attempt may not take over the HTTP seat.
+        late=await self.client.ws_connect('/club/live',headers={'Origin':SITE})
+        self.addAsyncCleanup(late.close)
+        await late.send_json(request)
+        self.assertEqual((await late.receive(timeout=2)).data,4001)
+        self.assertIs(self.club.arena.sockets[1],self.club.arena.links[link])
+        await self.relay('input',dict(link=link,inputs=[dict(op='leave')]))
+        await self.relay('link',request,409)
+        self.assertEqual((await self.call(path='state'))['me']['balance'],975)
+        self.assertNotIn(1,self.club.arena.games)
+        await ws.close()
+
+    async def test_https_resume_own_season_and_reject_stale_commands(self):
+        await self.start()
+        ws,first=await self.join(0,kind='season',mode='seven',sevens=9,attempt=s.mint())
+        match=self.club.arena.games[1]
+        await ws.close()
+        request=dict(mode='seven',sevens=9,kind='resume',attempt=s.mint(),token=self.tokens[0])
+        reply=await self.relay('link',request)
+        self.assertEqual(reply['frame']['sides'],first['sides'])
+        self.assertIs(self.club.arena.games[1],match)
+        other=await self.relay('link',dict(request,attempt=s.mint()))
+        await self.relay('input',dict(link=reply['link'],inputs=[dict(op='leave')]),410)
+        self.assertIs(self.club.arena.games[1],match)
+        self.assertNotEqual(other['link'],reply['link'])
+        self.assertFalse(match.season['results'])
+
+    async def test_https_demo_snap_and_ordered_input(self):
+        await self.start()
+        request=dict(kind='demo',home='mine',team='fang',mode='seven',sevens=9,drill='lab',
+                     attempt=s.mint(),token=self.tokens[0])
+        ws,first=await self.join(0,**{k:v for k,v in request.items() if k!='token'})
+        await ws.close()
+        reply=await self.relay('link',request)
+        self.assertEqual(len(self.club.arena.games),1)
+        self.assertEqual(reply['frame']['sides'],first['sides'])
+        link=reply['link']
+        self.assertEqual(reply['frame']['stage'],'huddle')
+        game=next(iter(self.club.arena.games.values()))
+        command=dict(link=link,seq=1,inputs=[dict(op='play',n=1),dict(op='snap')])
+        await self.relay('input',dict(command,seq=3),400)
+        await self.relay('input',command)
+        await self.relay('input',command)
+        self.assertEqual(game.moves[0],2)
+        for _ in range(4):
+            reply=await self.relay('frame',dict(link=link,ack=reply['ack']))
+            if (reply['frame'] or {}).get('stage')=='live':break
+        self.assertEqual(reply['frame']['stage'],'live')
+        await self.relay('input',dict(link=link,seq=2,inputs=[dict(op='finish')]))
+        for _ in range(4):
+            reply=await self.relay('frame',dict(link=link,ack=reply['ack']))
+            if (reply['frame'] or {}).get('type')=='end':break
+        self.assertEqual(reply['frame']['title'],'Practice complete')
+        self.assertFalse(self.club.arena.games)
+        self.assertEqual((await self.call(path='state'))['me']['balance'],1000)
+
+    async def test_https_mixed_private_room_and_expiry(self):
+        await self.start()
+        await self.start(1)
+        request=dict(kind='private',mode='seven',sevens=9,token=self.tokens[0],attempt=s.mint())
+        reply=await self.relay('link',request)
+        self.assertEqual(reply['frame']['type'],'wait')
+        ws,first=await self.join(1,kind='join',mode='seven',sevens=9,code=reply['frame']['code'])
+        # A missed first update must not drop the other player's roster.
+        await asyncio.sleep(.16)
+        link=reply['link']
+        snap=await self.relay('frame',dict(link=link,ack=reply['ack']))
+        self.assertEqual(snap['frame']['sides'],first['sides'])
+        self.assertEqual((snap['frame']['side'],first['side']),(0,1))
+        arena=self.club.arena
+        arena.links[link].last-=10
+        await asyncio.sleep(.12)
+        self.assertIn(1,arena.left)
+        self.assertNotIn(link,arena.links)
+        self.assertIn(2,arena.sockets)
+        await self.relay('frame',dict(link=link,ack=0),410)
+        await ws.close()
+
+    async def test_https_arcade_and_restrictions(self):
+        for mode in ('dash','kick','read'):
+            request=dict(kind='demo',mode=mode,arcade=2,attempt=s.mint())
+            reply=await self.relay('link',request)
+            self.assertEqual(reply['frame']['mode'],mode)
+            self.assertTrue(reply['frame']['demo'])
+            self.assertIn('sides',reply['frame'])
+            await self.relay('input',dict(link=reply['link'],inputs=[dict(op='leave')]))
+        self.assertFalse(self.club.arena.games)
+        await self.relay('link',dict(request,paid=True,attempt=s.mint()),400)
+        await self.relay('link',dict(request,kind='solo',attempt=s.mint()),401)
+        await self.relay('frame',dict(link=s.mint(),ack=0),410)
+        for headers in ({},{'Origin':'https://other.invalid'}):
+            self.assertEqual((await self.client.post('/club/link',headers=headers,json=request)).status,403)
+        self.assertFalse(self.club.arena.games)
+
     async def test_room_race(self):
         a,wait=await self.join(0,mode='dash',kind='private',paid=True)
         self.assertEqual(wait['type'],'wait')

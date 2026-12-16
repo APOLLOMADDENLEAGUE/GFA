@@ -23,7 +23,7 @@ const Arcade=(()=>{
     bolt:'<path d="M14 2 4 14h7l-1 8 10-12h-7Z" fill="currentColor"/>'
   };
   const icon=id=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2">${icons[id]}</svg>`;
-  let root,k,screen,sock,match,paintId,timeout,timer,settings,paid=false,side,sides,prior,runId=0;
+  let root,k,screen,sock,match,paintId,timer,settings,paid=false,side,sides,prior,runId=0;
   let muted=localStorage.getItem('gfa-ac-audio')==='off',audio;
   function unlock(){
     if(muted)return;
@@ -143,7 +143,6 @@ const Arcade=(()=>{
     else go('play');
   }
   function stopSocket(){
-    clearTimeout(timeout);
     const old=sock;sock=null;old?.close();
     if(sessionStorage.getItem(key)===k)sessionStorage.removeItem(key);
   }
@@ -165,7 +164,7 @@ const Arcade=(()=>{
     modal.close();send('leave');reset();paid=false;menu();update();
   }
   function send(op,n=0,extra={}){
-    if(sock?.readyState===WebSocket.OPEN)sock.send(JSON.stringify({op,n,...extra}));
+    if(sock?.readyState===1)sock.send(JSON.stringify({op,n,...extra}));
   }
   function notice(title,html){
     screenBody('notice',`<div class="ac-message"><img src="/assets/logo.png" alt=""><span class="ac-slash">${details[k].title}</span>
@@ -183,17 +182,12 @@ const Arcade=(()=>{
     modal.close();reset();unlock();side=0;sides=null;prior=me?.best[k];
     settings={kind,paid:kind!=='demo'&&paid,demo:kind==='demo'};
     notice('Entering the stadium','<div class="ac-loader"></div>'+ui('leave','Cancel','ac-clear'));
-    const socket=sock=new WebSocket(API.replace(/^http/,'ws')+'live');
-    timeout=setTimeout(()=>{if(sock===socket)socket.close()},10000);
-    socket.onopen=()=>socket.send(JSON.stringify({kind,code,mode:k,arcade:2,paid:settings.paid,
-      team:localSide(k).team,token:settings.demo?'':token()}));
-    socket.onmessage=e=>{
+    const entry={kind,code,mode:k,arcade:2,paid:settings.paid,team:localSide(k).team,token:settings.demo?'':token()};
+    const socket=sock=gameLink(entry,m=>{
       if(sock!==socket)return;
-      clearTimeout(timeout);
-      const m=JSON.parse(e.data);
       if(m.type==='error')return failure(m.message);
       if(m.type==='end')return finish(m);
-      if(!settings.demo)sessionStorage.setItem(key,k);
+      if(!settings.demo){try{sessionStorage.setItem(key,k)}catch{}}
       settings.paid=!!m.fee;
       if(m.type==='wait'){
         notice(m.code?'Private room':'Finding a rival',`<p>${settings.paid?'25 coins each':'Free play'} · ${m.code?'Share this code with your opponent.':'Quick match'}</p>
@@ -207,15 +201,17 @@ const Arcade=(()=>{
         match=ArcadeGame(root.querySelector('.ac-game'),k,sides,side,m.fee?null:prior,send,sound,details[k].title);
       }
       match.update(m);
-    };
-    socket.onclose=()=>{
+    },()=>{
       if(sock!==socket)return;
-      const again=sessionStorage.getItem(key)===k;
+      const again=!settings.demo&&(match||sessionStorage.getItem(key)===k);
       reset();
       if(!again)return failure('Check your connection and try again.');
-      sessionStorage.setItem(key,k);
+      try{sessionStorage.setItem(key,k)}catch{}
       notice('Connection lost',`<p>Reconnect within 15 seconds to stay in the game.</p>${ui('start','Reconnect','ac-primary','resume')}${ui('menu','Back to menu')}`);
-    };
+    },status=>{
+      const heading=root.querySelector('.ac-message h2');
+      if(sock===socket&&heading&&!match)heading.textContent=status;
+    });
   }
   function finish(m){
     const turn=runId;
