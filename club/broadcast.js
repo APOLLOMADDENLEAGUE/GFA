@@ -4,7 +4,7 @@ function sevensBroadcast(panel,sides,B){
   const name=i=>esc(sides[i].name),face=v=>v==='heads'?'Heads':'Tails';
   const outfits=sides.map((s,i)=>s.cards.map((k,j)=>{
     const p=L.cards[k];
-    return Stadium.uniform(s.team,i?!sides[0].away:!!s.away,s.gear[j],p.num||[7,11,88,81,72,55,74][j],p.ovr,p.foil);
+    return Stadium.uniform(s.team,i?!sides[0].away:!!s.away,s.gear[j],p.num||[7,11,88,81,72,55,74][j],p.ovr,p.foil,p);
   }));
   let stage='',state='',canvas,halftime,started,midfieldAt,reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const label=(side,g)=>side===g.side?'You':name(side);

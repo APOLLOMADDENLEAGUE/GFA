@@ -50,7 +50,7 @@ const Sevens=(()=>{
   function foilArt(c){
     if(!foilCache[c.id]){
       const canvas=document.createElement('canvas');
-      const kit=Stadium.uniform(c.team,false,{},c.num||c.ovr,c.ovr,c.foil);
+      const kit=Stadium.uniform(c.team,false,{},c.num||c.ovr,c.ovr,c.foil,c);
       Stadium.edition(canvas,kit,L.playbook.signatures[c.signature]||c.print);
       foilCache[c.id]=canvas.toDataURL();
     }
@@ -60,14 +60,14 @@ const Sevens=(()=>{
     if(owned()){
       const cards=squadCards();
       const index=cards.reduce((best,c,i,a)=>c.role==='QB'&&(a[best].role!=='QB'||c.skill>a[best].skill)?i:best,0);
-      return Stadium.uniform(me.kit,me.away,me.gear?.[me.lineup[index]],cards[index].num||7,cards[index].ovr,cards[index].foil);
+      return Stadium.uniform(me.kit,me.away,me.gear?.[me.lineup[index]],cards[index].num||7,cards[index].ovr,cards[index].foil,cards[index]);
     }
-    return Stadium.uniform(homeId,false,{shell:'falcon',visor:'prism',gloves:'glacier',sleeves:'arctic',cleats:'ice'},11);
+    return Stadium.uniform(homeId,false,{shell:'falcon',visor:'prism',gloves:'glacier',sleeves:'arctic',cleats:'ice'},11,undefined,undefined,L.cards['I:csn']);
   }
   function featured(){
     return ['scrim','doom','bench','yac'].map(tag=>{
       const c=L.cards['legend:'+tag];
-      return Stadium.uniform(c.team,false,{},c.ovr,c.ovr,c.foil);
+      return Stadium.uniform(c.team,false,{},c.ovr,c.ovr,c.foil,c);
     });
   }
   function help(){
@@ -164,7 +164,7 @@ const Sevens=(()=>{
         <div class="sv-gallery">${cards.map(c=>card(c.id)).join('')}</div>
         <div class="sv-row">${tries.filter(k=>L.showcases[k]).map(k=>B('try','Try '+previews[k],k)).join('')}</div></section>`;
     }
-    return `<p>Signature outfits stay on with any jersey. Tap a card to see its power and how to earn it. An X means the card can earn a power. Every 100 OVR is one of one. Gold cleats start at 99 OVR.</p>
+    return `<p>Signature outfits stay on with any jersey. Tap a card to see its power. Select View model to watch the player move and preview power effects. An X means the card can earn a power. Every 100 OVR is one of one. Gold cleats start at 99 OVR.</p>
       <div class="sv-row">${B('pack','Browse packs','','sv-main')+B('club','Auctions','market')}</div>
       ${group('Sideline',all.filter(c=>c.series==='Sideline'),['sideline'])}
       ${group('Rift',all.filter(c=>c.series==='Rift'),['rift','dev','world'])}
@@ -215,7 +215,7 @@ const Sevens=(()=>{
   function paintGear(){
     const c=lockerCard(),index=me?.lineup?.indexOf(athleteId)??-1;
     const kit=key=>Stadium.uniform(owned()?me.kit:c.team,road,{...me?.gear?.[athleteId],[slot]:key},
-      c.num||[7,11,88,81,72,55,74][index]||7,c.ovr,c.foil);
+      c.num||[7,11,88,81,72,55,74][index]||7,c.ovr,c.foil,c);
     root.querySelectorAll('[data-s="preview"],[data-s="slot"]').forEach(el=>{
       el.setAttribute('aria-pressed',String(el.classList.contains('is-chosen')));
       const icon=el.querySelector('canvas');
