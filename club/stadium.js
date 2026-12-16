@@ -263,6 +263,24 @@ const Stadium=(()=>{
       const card=L.cards[key];
       return uniform(s.team,i?!sides[0].away:!!s.away,s.gear[j],card?.num||[7,11,88,81,72,55,74][j],card?.ovr);
     }));
+    // Show base eligibility even on a v4 frame without marker data. Only the
+    // match server can advance an X to ready or active.
+    const baseMarkers=sides.map(s=>s.cards.map(key=>Number(L.cards[key]?.ovr>=L.playbook?.abilityOvr)));
+    const fieldLabel=canvas.ariaLabel||'Football field.';
+    let markers=baseMarkers,markerKey;
+    function updateMarkers(g){
+      markers=g.markers??baseMarkers;
+      const key=markers[0].join('')+markers[1].join('');
+      if(key===markerKey)return;
+      markerKey=key;
+      const states=['','silver X','gold X ready','glowing X active'];
+      const labels=markers.map((row,side)=>{
+        const names=row.map((state,i)=>state&&L.cards[sides[side].cards[i]]?.name
+          ?L.cards[sides[side].cards[i]].name+' '+states[state]:'').filter(Boolean);
+        return names.length?(side===g.side?'Your team, ':'Rival, ')+names.join(', ')+'.':'';
+      });
+      canvas.ariaLabel=[fieldLabel,...labels].filter(Boolean).join(' ');
+    }
     let W,H,X,Y,k,v,left,offset,unit,prev,frame,stamp,pan,scale,shake=0;
     const {box:r}=toolbox(c);
     const text=(value,x,y,size,t='#ffffff',stroke=false)=>{
@@ -367,7 +385,7 @@ const Stadium=(()=>{
       const y=H*(.915-.52*flight-.27*Math.sin(flight*Math.PI));
       const player=mid-height*(.53-.20*kick),kit=kits[g.attack][0];
       ellipse(player,H*.944,height*.42,height*.06,'#0e182890');
-      mark(g.markers?.[g.attack][0],player,H*.945,height*.56,now);
+      mark(markers[g.attack][0],player,H*.945,height*.56,now);
       drawPlayer(c,kit,player,H*.945,height,kicking?kick*7:0,kicking?'kick':'idle');
       const size=bound(height/41,2.3,6)*(1-.63*flight);
       c.save();c.translate(x,y);c.rotate(-1.29+flight*20);c.scale(size,size);football(c,0,0);c.restore();
@@ -462,7 +480,7 @@ const Stadium=(()=>{
         // Keep the X by the outside heel in those crowded blocking lanes.
         const tight=i>=4&&!g.returning&&5*v<1.27*size;
         const shift=tight?.5*size:i>=4&&!g.returning?.13*size:0;
-        mark(g.markers?.[teamId][i],x+(off?-shift:shift),y-(tight?size*.17:0),size,now);
+        mark(markers[teamId][i],x+(off?-shift:shift),y-(tight?size*.17:0),size,now);
         const frameNo=kicker?Math.min(7,g.t*24):effort?Math.min(7,effort[1]*15):now/83+i*1.32;
         if(held&&g.phantom){
           c.save();
@@ -516,6 +534,7 @@ const Stadium=(()=>{
       c.restore();
     }
     return {paint,update(g){
+      updateMarkers(g);
       if(g.stage==='whistle'&&frame?.stage==='live')shake=7;
       prev=frame&&frame.stage===g.stage&&frame.attack===g.attack&&['live','flight'].includes(g.stage)?frame:null;
       frame=g;
