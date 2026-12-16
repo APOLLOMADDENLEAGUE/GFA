@@ -87,6 +87,8 @@ body.sv-open>header,body.sv-open>main,body.sv-open>footer{display:none}
 .sv-names b{white-space:nowrap}
 .sv-x{display:inline-block;width:1.13em;height:.78em;vertical-align:baseline;filter:drop-shadow(0 1px 1px #060923)}
 .sv-x:before{content:"";display:block;width:100%;height:100%;background:linear-gradient(#fff3a8,#ffc335 60%,#ff9626);clip-path:polygon(0 0,32% 0,50% 29%,69% 0,100% 0,68% 50%,100% 100%,68% 100%,50% 71%,31% 100%,0 100%,32% 50%)}
+.face sv-athlete,.face sv-athlete canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.face sv-athlete{position:absolute;inset:0;overflow:hidden}
 .card .rating .sv-x{display:block;font-size:13cqw;margin-top:3cqw}
 .sv-listrow{margin-top:10px}.sv-listrow span{flex:1}.sv-listrow small{width:84px}
 .sv-gallery{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -513,7 +515,18 @@ body.sv-open>header,body.sv-open>main,body.sv-open>footer{display:none}
 .rotor.dragging{transition:none;cursor:grabbing}
 .rotor>button{backface-visibility:hidden;-webkit-backface-visibility:hidden;cursor:grab}
 .rotor .card{transform:translateZ(.2px)}
-.turntable>button{margin-top:10px}
+.sv-views,.sv-poses{display:flex;gap:6px;margin-top:8px}
+.sv-views button,.sv-model button{flex:1;min-width:0;font-size:clamp(14px,2vw,17px);padding:7px 3px;min-height:39px}
+.sv-views .sv-change{background:#123d4d;color:#84ffec;border:1px solid #4ee8ce}
+.sv-model{background:#080f21;border:1px solid #496989;border-radius:12px;overflow:hidden;padding:0 0 8px}
+.sv-model .sv-figure{display:block;position:relative;width:100%;padding:0;box-shadow:none;border:0;border-radius:0}
+.sv-figure canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.sv-figure span{position:absolute;top:4px;right:5px;background:#040a1cc9;color:white;border-radius:4px;padding:3px 6px}
+.sv-model .sv-poses{padding:0 7px}
+.sv-model button[aria-pressed=true]{background:#8effea;color:#031722}
+.sv-model .sv-effect{margin:7px 7px 0;width:calc(100% - 14px);border:1px solid #faca59;color:#ffda74;background:#342241}
+.sv-model .sv-effect[aria-pressed=true]{background:#ffda74;color:#251c34}
+.turntable [hidden]{display:none!important}
 .ratings-back,.ratings-back:hover{position:absolute;inset:0;transform:rotateY(180deg);display:flex;flex-direction:column;justify-content:center;align-items:stretch;text-align:left;padding:6%;background:linear-gradient(135deg,#243d67,#111630 60%,#0e4355);border:2px solid #8bfff2;container-type:inline-size}
 .ratings-back strong{font:900 11cqw/1 var(--title);overflow-wrap:anywhere}
 .ratings-back small{font-size:6cqw;color:#6bffdd;margin:2% 0}

@@ -168,6 +168,29 @@ function cardBadge(c){
   const asset={'samhain-syndicate':'halloween-tournament-winners','no-feast-no-peace':'turkey-bowl-winners-2026'}[c.team];
   return asset?`<span class="stamp team-art ${c.team}"><img loading="lazy" src="/assets/${asset}.jpg" alt="${esc(c.brand)}"></span>`:logo(c.team,'stamp');
 }
+// Draw only the standard cards near the viewport in long collections.
+if(typeof customElements!=='undefined'){
+  const observer=typeof IntersectionObserver!=='undefined'&&new IntersectionObserver(entries=>{
+    for(const {target,isIntersecting} of entries)if(isIntersecting)target.paint();
+  },{rootMargin:'220px'});
+  customElements.define('sv-athlete',class extends HTMLElement{
+    connectedCallback(){
+      if(this.childElementCount)return;
+      if(observer)observer.observe(this);
+      else this.paint();
+    }
+    disconnectedCallback(){if(observer)observer.unobserve(this)}
+    paint(){
+      if(observer)observer.unobserve(this);
+      if(!this.isConnected||this.childElementCount)return;
+      const player=L.cards[this.dataset.player];
+      if(!player)return;
+      const canvas=document.createElement('canvas');
+      Stadium.standardPortrait(canvas,player);
+      this.append(canvas);
+    }
+  });
+}
 function card(id,a='card',v=id,extra=''){
   const c=L.cards[id];if(!c)return '';
   const t=team(c.team);
@@ -176,7 +199,7 @@ function card(id,a='card',v=id,extra=''){
   const foil=portrait?' foil foil-'+esc(c.foil):'';
   return `<button type="button" data-a="${a}" data-v="${esc(v)}" data-rarity="${esc(c.rarity)}" class="card${foil} ${extra}" style="--team:${esc(t.color)};--accent:${esc(t.trim)};${foil?'--shine:'+esc(signature.color):''}" aria-label="${esc(c.name)} · ${c.ovr} · ${esc(c.edition)||(c.season==='I'?'Season I • Live':'Archive '+c.season)}${hasAbility(c)?' · Ability eligible':''}">
   ${foil?'<span class="sv-hall" aria-hidden="true"><b>GFA</b></span>':''}
-  <span class="face">${portrait||(c.photo?`<img loading="lazy" src="${esc(c.photo)}" alt="">`:logo(c.team,'emblem'))}</span>
+  <span class="face">${portrait||(c.photo?`<img loading="lazy" src="${esc(c.photo)}" alt="">`:`<sv-athlete data-player="${esc(c.id)}" aria-hidden="true"></sv-athlete>`)}</span>
   <span class="rating"><span>${c.ovr}</span><small>${esc(c.pos)}</small>${hasAbility(c)?'<i class="sv-x" aria-hidden="true"></i>':''}</span>${cardBadge(c)}
   <span class="card-tier">${esc(c.rarity)}</span><span class="identity"><small>${c.foil==='doom'?'Dr Doom • ':''}${esc(c.edition)||(c.season==='I'?'Season I • Live':'Archive '+c.season)}</small><b>${esc(c.name)}</b></span>
   <span class="traits">${(c.power?['power','speed','def']:['skill','speed','def']).map(k=>`<span><b>${c[k]}</b> ${k==='power'?'THP':k.toUpperCase()}</span>`).join('')}</span></button>`;
@@ -201,15 +224,70 @@ function turntable(c){
     <button class="ratings-back" type="button" data-a="flip" aria-label="Show card front">
     <strong>${esc(c.name)}</strong><small>${esc(c.pos)} · ${esc(c.rarity)}</small>
     <span>${Object.entries(rows).filter(([,v])=>v!=null).map(([k,v])=>`<span>${esc(k)}<b>${esc(v)}</b></span>`).join('')}</span></button>
-    </div>${btn('flip','Flip card ↻','','quiet full')}</div>`;
+    </div>
+    <div class="sv-model" hidden>
+      <button class="sv-figure" type="button" title="Play or pause animation" aria-label="Pause animation"><canvas width="156" height="158" aria-label="${esc(c.name)} field model"></canvas><span aria-hidden="true">Ⅱ</span></button>
+      <div class="sv-poses" role="group" aria-label="Player pose">
+        <button type="button" data-pose="idle" aria-pressed="true">Stance</button>
+        <button type="button" data-pose="run" aria-pressed="false">Run</button>
+        ${c.role==='OL'?'<button type="button" data-pose="block" aria-pressed="false">Block</button>':c.role==='QB'?'<button type="button" data-pose="pass" aria-pressed="false">Pass</button>':'<button type="button" data-pose="sky" aria-pressed="false">Catch</button>'}
+      </div>
+      ${c.signature?'<button type="button" class="sv-effect" aria-pressed="false">✦ Power effects</button>':''}
+    </div>
+    <div class="sv-views"><button class="sv-change" type="button" aria-pressed="false">View model</button>${btn('flip','Flip card ↻','','quiet')}</div></div>`;
 }
-function wireCard(){
+function wireCard(c,instance){
   const wrap=modal.querySelector('.turntable'),rotor=wrap.querySelector('.rotor');
-  let down;
+  const view=wrap.querySelector('.sv-model'),change=wrap.querySelector('.sv-change'),flip=wrap.querySelector('[data-a="flip"].quiet');
+  const figure=view.querySelector('.sv-figure'),canvas=figure.querySelector('canvas'),effects=view.querySelector('.sv-effect');
+  const kit=Stadium.uniform(instance?me.kit:c.team,instance&&me.away,me?.gear?.[instance],c.num,c.ovr,c.foil,c);
+  kit.blank=!c.num&&!c.foil;
+  if(c.foil&&!c.num)kit.num=String(c.ovr===100?1:c.ovr);
+  let down,pose='idle',paused=matchMedia('(prefers-reduced-motion: reduce)').matches,power=null;
+  let frame,started=0,elapsed=570,last=-Infinity;
+  function renderModel(now){
+    if(!view.isConnected||!modal.open||view.hidden)return;
+    if(paused||now-last>=40){
+      Stadium.modelStage(canvas,kit,pose,power,paused?elapsed:elapsed+now-started);
+      last=now;
+    }
+    if(!paused)frame=requestAnimationFrame(renderModel);
+  }
+  function repaint(){
+    cancelAnimationFrame(frame);
+    figure.setAttribute('aria-label',paused?'Play animation':'Pause animation');
+    figure.querySelector('span').textContent=paused?'▶':'Ⅱ';
+    last=-Infinity;
+    renderModel(performance.now());
+  }
+  change.onclick=()=>{
+    const show=view.hidden;
+    view.hidden=!show;rotor.hidden=show;flip.hidden=show;
+    change.textContent=show?'Back to card':'View model';
+    change.setAttribute('aria-pressed',String(show));
+    if(show){started=performance.now();repaint()}
+    else cancelAnimationFrame(frame);
+  };
+  figure.onclick=()=>{
+    const now=performance.now();
+    if(paused)started=now;else elapsed+=now-started;
+    paused=!paused;repaint();
+  };
+  const poses=view.querySelectorAll('[data-pose]');
+  for(const el of poses)el.onclick=()=>{
+    pose=el.dataset.pose;
+    for(const b of poses)b.setAttribute('aria-pressed',String(b===el));
+    if(paused)elapsed=pose==='run'?295:570;
+    repaint();
+  };
+  if(effects)effects.onclick=()=>{
+    power=power?null:L.playbook.signatures[c.signature];
+    effects.setAttribute('aria-pressed',String(!!power));repaint();
+  };
   wrap.flip=()=>{
     const back=wrap.classList.toggle('reversed');
     rotor.firstElementChild.inert=back;rotor.lastElementChild.inert=!back;
-    wrap.lastElementChild.textContent=back?'Show front ↻':'Flip card ↻';
+    flip.textContent=back?'Show front ↻':'Flip card ↻';
   };
   rotor.lastElementChild.inert=true;
   rotor.onpointerdown=e=>{
@@ -243,7 +321,7 @@ function inspect(id,instance){
   ${c.signature?powerInfo(c):hasAbility(c)?'<p><i class="sv-x" aria-hidden="true"></i> This card can earn abilities in Sevens. The ability depends on the position played.</p>':''}
   <p>${c.edition?(c.ovr>=99&&c.gp?'Limited '+c.ovr+' edition • Stats show the historical basis.':'Event edition • Fixed ratings. This card is separate from the live season.'):'Season totals count for 70% after adjusting for schedule length, per-game performance for 30%. Each game earns up to one sixth of the boost above 55. One game caps at 62 OVR. Role skill counts for 72%, defense for 16% and speed for 12%. Season I updates with official results.'}</p>
   ${a?(me.lineup.includes(a.id)?btn('swap','Swap this player',a.id,'primary full'):a.listing?'On the auction block':a.bound?'Starter · Stays in your collection':btn('list','List for auction',a.id,'primary full')):''}`);
-  wireCard();
+  wireCard(c,instance);
 }
 function jersey(id,away){
   const t=team(id);

@@ -1,5 +1,5 @@
 'use strict';
-// Each field uses the same 43px football sprites as Sevens. The environment is
+// Each field uses the same football sprites as Sevens. The environment is
 // painted once per aspect ratio, with moving players and effects on top.
 const ArcadeArt=(()=>{
   const ink='#08112b',gold='#ffdf53',snow='#f7faff',mint='#58ffd0',pink='#ff5779';
@@ -34,7 +34,7 @@ const ArcadeArt=(()=>{
   }
   function uniform(side,i){
     const card=L.cards[side.cards?.[i]];
-    return Stadium.uniform(side.team||'pink-kangaroos',side.away,side.gear?.[i],card?.num||(i?10+i:7),card?.ovr);
+    return Stadium.uniform(side.team||'pink-kangaroos',side.away,side.gear?.[i],card?.num||(i?10+i:7),card?.ovr,card?.foil,card);
   }
   function tag(c,txt,x,y,w,h,color=ink,fg=snow){
     block(c,x-w/2+3,y-h/2+3,w,h,'#05081777');
