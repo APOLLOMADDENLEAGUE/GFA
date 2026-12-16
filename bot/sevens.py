@@ -897,7 +897,9 @@ class Seven:
 
     def points(self,s,value,desc):
         self.score[s]+=value
-        self.scoring.append(dict(side=s,q=self.q,line=desc,score=self.score[:]))
+        entry=dict(side=s,q=self.q,line=desc,score=self.score[:])
+        if self.drill:entry['rep']=self.rep
+        self.scoring.append(entry)
 
     def whistle(self,note,action,state=None):
         self.measure_dashes(True)
@@ -953,7 +955,7 @@ class Seven:
             if x<=0:
                 self.points(1-s,2,'Safety')
                 return self.whistle('Safety!  +2','kickoff')
-            self.winding=note!='Out of bounds' and self.q<=4 and self.time>0
+            self.winding=not self.drill and note!='Out of bounds' and self.q<=4 and self.time>0
             note+=f'  {gain:+d} yd'
             if x>=line:
                 row['firsts']+=1
@@ -1458,7 +1460,7 @@ class Seven:
             highlight=self.scoring[-1]['line'] if self.scoring and self.stage=='whistle' and self.note.startswith('Touchdown') else '',
             q=self.q,time=math.ceil(self.time),paused=self.paused,remaining=max(0,math.ceil(self.play_clock-self.t)),
             timeouts=self.timeouts,timeoutBy=self.timeout_by,canTimeout=self.can_timeout() and self.timeouts[side]>0,
-            clockRunning=not self.paused and self.time>0 and self.q<=4 and (self.winding or
+            clockRunning=not self.drill and not self.paused and self.time>0 and self.q<=4 and (self.winding or
                 self.stage=='live' and not self.trying or self.stage=='flight' and self.boot in ('kick','punt')),
             onside=self.onside and (side!=self.attack or self.stage!='kickoff'),delay=self.delay,ot=self.ot_drives,reach=self.reach(),abilities=abilities,effects=self.effects,markers=markers,
             lane=self.lane,meter=self.meter,window=window(self.x),moves=moves,

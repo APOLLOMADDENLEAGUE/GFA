@@ -14,7 +14,7 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
   const kicking=()=>g.stage==='kickoff'?!attack():attack()&&(g.stage==='try'||g.stage==='huddle'&&g.meter!=null);
   // Animate between authoritative meter samples, including after a reconnect.
   const meter=()=>100*Math.cos((g.t-g.meter+(paused&&g.solo?0:Math.min(.1,(performance.now()-received)/1000)))*2.65);
-  const quarter=q=>q===5?'OT':'Q'+q;
+  const periodLabel=m=>m.rep?'Rep '+m.rep:m.q===5?'OT':'Q'+m.q;
   function keyboard(e){
     if(!g||g.show&&!paused||modal.open||e.target.matches('input,select,textarea')||end)return;
     const k=e.key.toLowerCase(),first=e.type==='keydown';
@@ -102,7 +102,7 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
   function scoring(rows,i){
     if(!rows?.length)return '';
     return '<details class="sv-log"><summary>Scoring plays</summary>'+rows.map(r=>
-      '<div><b>'+quarter(r.q)+' • '+r.score[i]+' – '+r.score[1-i]+'</b> '+(i===r.side?'You':'Rival')+' • '+esc(r.line)+'</div>').join('')+'</details>';
+      '<div><b>'+periodLabel(r)+' • '+r.score[i]+' – '+r.score[1-i]+'</b> '+(i===r.side?'You':'Rival')+' • '+esc(r.line)+'</div>').join('')+'</details>';
   }
   function breakdown(rows,i){
     if(!rows)return '';
@@ -137,7 +137,7 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
       const big=old.catch&&old.o[old.runner][0]-old.x>=15;
       const scored=m.score.some((n,i)=>n>old.score[i]);
       const priority=+!!big+2*!!m.celebrate+3*scored+2*(scored&&m.q>=4);
-      const label=quarter(m.q)+'  •  '+(m.highlight||m.note);
+      const label=periodLabel(m)+'  •  '+(m.highlight||m.note);
       lastClip={frames:[...frames,m],label,priority};
       frames=[];
       if(priority){
@@ -355,7 +355,7 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
     if(breakTime){
       actions.innerHTML=tempo;
       flash.textContent=g.note;
-      desk.innerHTML=`<span class="sv-note">${quarter(g.q)} &nbsp; / &nbsp; ${g.note.startsWith('Touchdown')?'Touchdown':g.time===0&&g.q<5?'End of period':'Next play coming up'}</span>`;
+      desk.innerHTML=`<span class="sv-note">${periodLabel(g)} &nbsp; / &nbsp; ${g.drill?'Next rep coming up':g.note.startsWith('Touchdown')?'Touchdown':g.time===0&&g.q<5?'End of period':'Next play coming up'}</span>`;
     }else if(timing){
       desk.innerHTML=`<div class="sv-meter"><b style="width:${kickoff?g.onside?book.onsideZone:24:g.window}%"></b><i></i></div>`;
       actions.innerHTML=(kickoff?'':B('cancel','Cancel'))+B('kick',kickoff?g.onside?'Kick onside':'Kick off':conversion?'Kick PAT • +1':'Kick • '+(117-g.x)+' yd','','sv-main');
