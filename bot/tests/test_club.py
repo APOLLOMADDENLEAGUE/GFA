@@ -276,6 +276,11 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(frame['stage'],'kickoff')
             self.assertEqual(frame['sides'][0]['cards'][0],'event:'+qb)
             self.assertIn('event:kenny',frame['sides'][0]['cards'][1:4])
+            self.assertEqual([a[1] for a in frame['abilities'] if a[0]==0],
+                             ['Cannon','Phantom'] if qb=='jbx' else [])
+            for side,team in enumerate(frame['sides']):
+                for i,key in enumerate(team['cards']):
+                    self.assertEqual(frame['markers'][side][i],int(league.cards[key]['ovr']>=96))
 
     async def test_online_special_teams(self):
         await self.start(0)
@@ -299,6 +304,9 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         p,q=await asyncio.gather(*(until(ws,lambda x:x['stage']=='flight') for ws in (a,b)))
         self.assertEqual((p['boot'],p['land']),('kickoff',q['land']))
         self.assertEqual(p['attack'],q['attack'])
+        self.assertEqual(p['markers'],q['markers'])
+        for side,team in enumerate(frame['sides']):
+            self.assertEqual(p['markers'][side],[int(league.cards[key]['ovr']>=96) for key in team['cards']])
 
     async def test_guest_exhibition_is_isolated(self):
         d=dict(mode='seven',sevens=4,kind='demo',home='pink-kangaroos',team='fang',showcase='mvp')

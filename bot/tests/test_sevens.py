@@ -10,8 +10,9 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from sevens import Seven, QUARTER, pace
 
 
-def lineup(level=80):
-    return dict(players=[{'name':str(i),'role':role,'speed':level,'def':level,'skill':level,'power':level}
+def lineup(level=80,ovr=None):
+    return dict(players=[{'name':str(i),'role':role,'ovr':level if ovr is None else ovr,
+                          'speed':level,'def':level,'skill':level,'power':level}
                          for i,role in enumerate(['QB','WR','WR','WR','OL','OL','OL'])])
 
 
@@ -271,7 +272,64 @@ class GameRules(unittest.TestCase):
         self.assertLess(strong[1],weak[1])
         self.assertGreater(strong[2],weak[2]*1.45)
 
+    def test_ability_threshold_and_assignment(self):
+        g=Seven([lineup(99,95),lineup(80,96)],True)
+        g.huddle()
+        self.assertEqual(g.view(0)['abilities'],[])
+        self.assertEqual(g.view(0)['markers'],[[0]*7,[1]*7])
+        self.assertEqual(len(g.view(1)['abilities']),8)
+        for slot,name in ((0,'Cannon'),(0,'Phantom'),(1,'High Point'),(4,'Surge')):
+            g.earn(0,slot,name,20)
+            self.assertEqual(g.progress_for(0,slot,name),0)
+            self.assertFalse(g.activate(0,slot,name))
+        g.earn(1,3,'Surge')
+        self.assertFalse(g.activate(1,3,'Surge'))
+        self.assertFalse(g.used)
+
+    def test_markers_follow_both_teams_and_only_the_actual_target(self):
+        g=Seven([lineup(96),lineup(99)],True)
+        g.attack=1
+        g.huddle()
+        g.earn(0,5,'Surge')
+        g.earn(1,0,'Cannon',3)
+        g.earn(1,1,'High Point',2)
+        g.earn(1,2,'High Point',2)
+        ready=[[1,1,1,1,1,2,1],[2,2,2,1,1,1,1]]
+        self.assertEqual(g.view(0)['markers'],ready)
+        self.assertEqual(g.view(1)['markers'],ready)
+        g.snap()
+        self.assertEqual(g.view(0)['markers'][0],[1,1,1,1,1,3,1])
+        g.throw(2)
+        for side in (0,1):
+            self.assertEqual(g.view(side)['markers'],[[1]*7,[3,2,3,1,1,1,1]])
+        g.whistle('Incomplete','huddle')
+        self.assertEqual(g.view(1)['markers'],[[1]*7,[1]*7])
+        g.huddle()
+        self.assertEqual(g.view(1)['markers'][1],[1,2,1,1,1,1,1])
+        g.attack=0
+        g.huddle()
+        self.assertEqual(g.view(0)['markers'],[[1]*7,[1]*7])
+
+    def test_phantom_glow_expires_and_conversions_do_not_use_it(self):
+        g=Seven([lineup(96),lineup(94)],True)
+        g.huddle()
+        g.earn(0,0,'Phantom',20)
+        g.two()
+        g.snap()
+        g.start_run()
+        self.assertEqual(g.view(0)['markers'][0][0],1)
+        self.assertFalse(g.used)
+        g.huddle()
+        g.snap()
+        g.start_run()
+        self.assertEqual(g.view(0)['markers'][0][0],3)
+        g.t=.56
+        self.assertEqual(g.view(0)['markers'][0][0],1)
+        self.assertEqual(g.view(0)['effects'],[])
+
     def test_boosts_are_earned_and_consumed_once(self):
+        self.g=Seven([lineup(ovr=96),lineup(ovr=96)],True)
+        self.g.solo=False
         g=self.g
         self.kickoff()
         normal=g.reach()
