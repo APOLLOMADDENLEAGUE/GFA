@@ -27,6 +27,12 @@ def load_local(folder):
     return League(*(json.loads((folder/f).read_text(encoding='utf-8')) for f in FILES))
 
 
+def login_email(value):
+    email=value.strip().lower() if isinstance(value,str) else ''
+    require(4<len(email)<=254 and re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',email),'Enter your email address.')
+    return email
+
+
 class Club:
     def __init__(self,server):
         self.server=server
@@ -141,28 +147,45 @@ class Club:
             with self.store.transaction() as db:db.execute('DELETE FROM sessions WHERE token=?',(s.hashed(token),))
             return {}
         require(op in ('signup','login','recover'))
-        email=str(d.get('email','')).strip().lower()
+        reset=op=='recover' and 'identity' in d
+        identity=d.get('identity') if reset else d.get('email')
+        require(isinstance(identity,str),'Enter your username or email.')
+        by_name=reset and re.fullmatch(r'[a-zA-Z0-9_]{3,20}',identity.strip())
+        login=identity.strip().lower() if by_name else login_email(identity)
+        replacement=login_email(d['newEmail']) if reset and 'newEmail' in d else None
         password=d.get('password')
-        require(4<len(email)<=254 and re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+',email),'Enter your email address.')
         require(isinstance(password,str) and 10<=len(password)<=128,'Use a password of 10–128 characters.')
-        self.limit(('account',s.hashed(email),ip),10,300)
+        self.limit(('account',s.hashed(login),ip),10,300)
         if op=='signup':self.limit(('create',ip),8,600)
         async with self.work:
             if op=='login':
                 with self.store.transaction() as db:
-                    before=one(db,'SELECT password FROM members WHERE email=?',email)
+                    before=one(db,'SELECT password FROM members WHERE email=?',login)
                 require(await asyncio.to_thread(s.verify,password,before and before['password']),'Email or password did not match.',403)
             else:stored=await asyncio.to_thread(s.password_hash,password)
         with self.store.transaction() as db:
-            if op=='signup':uid,recovery=s.create(db,handle,email,stored)
+            if op=='signup':uid,recovery=s.create(db,handle,login,stored)
             else:
-                m=one(db,'SELECT * FROM members WHERE email=?',email)
+                m=one(db,'SELECT * FROM members WHERE handle=?' if by_name else
+                         'SELECT * FROM members WHERE email=?',login)
                 if op=='recover':
-                    require(m and m['recovery'] and secrets.compare_digest(m['recovery'],s.hashed(str(d.get('key','')).strip())),
-                        'Email or recovery code did not match.',403)
+                    # The link supplies only a public identifier. Check the saved secret
+                    # and rotate it inside this same write transaction, including on retries.
+                    key=d.get('key')
+                    digest=s.hashed(key.strip().lower() if isinstance(key,str) else '')
+                    expected=(m and m['recovery']) or '0'*64
+                    require(secrets.compare_digest(expected,digest) and m and m['recovery'],
+                            'Check your username or email and your one-use recovery code.',403)
+                    if replacement:
+                        require(not one(db,'SELECT 1 FROM members WHERE email=? AND id<>?',replacement,m['id']),
+                                'That email is unavailable. Try another or keep your current email.',409)
                     recovery=secrets.token_hex(12)
-                    db.execute('UPDATE members SET password=?, recovery=? WHERE id=?',(stored,s.hashed(recovery),m['id']))
+                    db.execute('UPDATE members SET password=?, recovery=?, email=COALESCE(?,email) WHERE id=?',
+                               (stored,s.hashed(recovery),replacement,m['id']))
                     db.execute('DELETE FROM sessions WHERE owner=?',(m['id'],))
+                    # New clients sign in normally after saving the replacement code.
+                    # Older clients still expect a session after email-only recovery.
+                    if reset:return {'recovery':recovery}
                 else:require(m and before['password']==m['password'],'Sign in again.',403)
                 uid=m['id']
             return {'token':s.session(db,uid,'email'),'recovery':recovery}

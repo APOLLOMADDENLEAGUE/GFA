@@ -56,19 +56,77 @@ async function action(op,d={}){
     modal.close();render();return out.result;
   }finally{busy=false}
 }
+modal.addEventListener('close',()=>{
+  if(!modal.open && modal.querySelector('#recovery, code'))modal.replaceChildren();
+});
+function recoveryForm(handle=''){
+  dialog('Recover account',`
+    <p>Enter the private code you saved when you joined GFA Club or last reset your password.</p>
+    <form id="recovery" method="post">
+      <label>Username or current email<input name="identity" required maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(handle)}"></label>
+      <label>One-use recovery code<input name="key" type="password" required autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="64" placeholder="Paste your saved code"></label>
+      <label>New password<input name="password" type="password" required minlength="10" maxlength="128" autocomplete="new-password" placeholder="At least 10 characters"></label>
+      <label>Confirm new password<input name="confirm" type="password" required minlength="10" maxlength="128" autocomplete="new-password"></label>
+      <label><input type="checkbox" id="change-email" aria-controls="new-login"> Change my sign-in email too</label>
+      <div id="new-login" hidden>
+        <label>New sign-in email<input name="newEmail" type="email" disabled required maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <label>Confirm new email<input name="confirmEmail" type="email" disabled required maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+      </div>
+      <p>Forgot your email? Set a new one above. Resetting signs you out on all devices and gives you a new recovery code.</p>
+      <button class="primary full">Reset password</button>
+    </form>${btn('signin','Back to sign in','login','text')}`);
+  $('#change-email').onchange=e=>{
+    const update=e.target.checked;
+    $('#new-login').hidden=!update;
+    for(const input of $('#new-login').querySelectorAll('input'))input.disabled=!update;
+    $('#recovery button').textContent=update?'Reset password and update email':'Reset password';
+  };
+}
+function openRecovery(hash){
+  const match=/^recover(?:=([a-zA-Z0-9_]{3,20}))?$/.exec(hash);
+  if(!match)return false;
+  recoveryForm(match[1]);
+  return true;
+}
+async function recoverAccount(f,d){
+  if(busy)return;
+  if(d.password!==d.confirm)throw Error('The two passwords must match.');
+  const body={op:'recover',identity:d.identity.trim(),key:d.key.trim(),password:d.password};
+  if(d.newEmail!==undefined){
+    body.newEmail=d.newEmail.trim().toLowerCase();
+    if(body.newEmail!==d.confirmEmail.trim().toLowerCase())throw Error('The two email addresses must match.');
+  }
+  busy=true;
+  const submit=f.querySelector('button');
+  submit.disabled=true;
+  try{
+    const result=await api('auth',body);
+    if(!result.recovery)throw Error('Please refresh GFA Club and try again.');
+    f.reset();
+    dialog('Password reset',`<p>${body.newEmail?'Your sign-in email has been updated. ':''}Save this new one-use recovery code privately. Your old code has expired.</p>
+      <code>${esc(result.recovery)}</code>${btn('copy','Copy code',result.recovery,'full')}
+      ${btn('signin','I saved it · Sign in','login','primary full')}`);
+    history.replaceState(null,'','#play');
+    if(me){
+      await refresh().catch(()=>{});
+      if(!me){chosen=[];starterTeam='';clearSlip()}
+      route='play';render();
+    }
+  }finally{busy=false;submit.disabled=false}
+}
 function signIn(kind='signup'){
-  const create=kind==='signup',recover=kind==='recover',discord=kind==='discord';
-  dialog(discord?'Choose your username':recover?'Recover account':create?'Join GFA Club':'Welcome back',`
-    ${!discord&&!recover?btn('discord','Continue with Discord','','discord full')+'<div class="divider">or use your email</div>':''}
-    <form id="auth" data-kind="${kind}">
+  if(kind==='recover')return recoveryForm();
+  const create=kind==='signup',discord=kind==='discord';
+  dialog(discord?'Choose your username':create?'Join GFA Club':'Welcome back',`
+    ${!discord?btn('discord','Continue with Discord','','discord full')+'<div class="divider">or use your email</div>':''}
+    <form id="auth" method="post" data-kind="${kind}">
     ${create||discord?`<label>Username<input required name="handle" autocomplete="username" maxlength="20" pattern="[a-zA-Z0-9_]{3,20}" value="${discord?esc(oauth.suggestion.replace(/[^a-z0-9_]/gi,'').slice(0,20)):''}" placeholder="3–20 letters, numbers or _"></label>`:''}
     ${!discord?`<label>Email<input type="email" name="email" autocomplete="email" placeholder="name@gmail.com" required maxlength="254"></label>
-    ${recover?'<label>One-use recovery code<input name="key" required></label>':''}
-    <label>${recover?'New password':'Password'}<input name="password" required type="password" minlength="10" maxlength="128" autocomplete="${create||recover?'new-password':'current-password'}" placeholder="At least 10 characters"></label>`:''}
-    <p>${create||discord?'Start with '+coins(L.start)+' and a free team. Your username, lineup, profile style and scores are public. Coins are for play only.':recover?'The new recovery code will replace the previous one.':'Use your GFA Club login.'}</p>
-    <button class="primary full">${recover?'Reset password':create||discord?'Create account':'Sign in'}</button></form>
-    <div class="row">${btn('signin',create||recover?'Already a member? Sign in':'Create account',create||recover?'login':'signup','text')}
-    ${!create&&!recover&&!discord?btn('signin','Forgot password?','recover','text'):''}</div>`);
+    <label>Password<input name="password" required type="password" minlength="10" maxlength="128" autocomplete="${create?'new-password':'current-password'}" placeholder="At least 10 characters"></label>`:''}
+    <p>${create||discord?'Start with '+coins(L.start)+' and a free team. Your username, lineup, profile style and scores are public. Coins are for play only.':'Use your GFA Club login.'}</p>
+    <button class="primary full">${create||discord?'Create account':'Sign in'}</button></form>
+    <div class="row">${btn('signin',create?'Already a member? Sign in':'Create account',create?'login':'signup','text')}
+    ${!create&&!discord?btn('signin','Forgot password?','recover','text'):''}</div>`);
 }
 async function auth(data){
   if(busy)return;
@@ -436,7 +494,8 @@ document.addEventListener('submit',async e=>{
   e.preventDefault();
   const f=e.target,d=Object.fromEntries(new FormData(f)),id=+f.dataset.id;
   try{
-    if(f.id==='auth')await auth({...d,op:f.dataset.kind});
+    if(f.id==='recovery')await recoverAccount(f,d);
+    else if(f.id==='auth')await auth({...d,op:f.dataset.kind});
     else if(f.id==='sell'){await action('list',{asset:id,price:+d.price,buyout:+d.buyout,hours:+d.hours});go('market')}
     else if(f.id==='bid'){await action('bid',{id,amount:+d.amount});toast('Bid accepted')}
     else if(f.id==='find')await showPublic(d.name.trim());
@@ -456,6 +515,7 @@ window.addEventListener('popstate',()=>{if(L&&S){
   if(location.hash==='#sevens')return Sevens.open();
   if(!Sevens.close())return history.pushState(null,'','#sevens');
   if(Arcade.valid(location.hash.slice(1)))return Arcade.open(location.hash.slice(1));
+  if(openRecovery(location.hash.slice(1)))return;
   modal.close();route=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'play';render()}});
 async function boot(){
   try{
@@ -468,6 +528,7 @@ async function boot(){
     if(L.playbook?.version!==SEVENS_VERSION)return requireRefresh();
     await refresh();
     route=Object.hasOwn(pages,hash)?hash:'play';render();
+    if(openRecovery(hash))return;
     if(oauth)await auth({op:'discord'}).catch(e=>toast(e.message));
     else if(me&&sessionStorage.getItem('gfa-active'))resumeGame();
     else if(hash==='packs')go('shopPacks');

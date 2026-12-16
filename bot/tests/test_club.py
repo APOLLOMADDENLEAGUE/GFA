@@ -57,6 +57,50 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
     async def start(self,user=0):
         return (await self.act('starter',user,team='pink-kangaroos',cards=['I:csn','I:lunar']))['me']
 
+    async def test_reset_by_username_preserves_club_and_rotates_code(self):
+        name='DemoReceiver'
+        old='old@example.test'
+        new='new@example.test'
+        original=s.mint()
+        reg=await self.call(dict(op='signup',email=old,handle=name,password=original),path='auth')
+        self.tokens.append(reg['token'])
+        before=await self.start(3)
+        other=await self.call(dict(op='signup',email='taken@example.test',handle='OtherTeam',password=s.mint()),path='auth')
+        change=dict(op='recover',identity=name.lower(),key=reg['recovery'],newEmail=new.upper(),password=s.mint())
+        for fields in (dict(key=''),dict(key=other['recovery']),dict(identity='NoSuchAccount'),
+                       dict(identity='Tester0'),dict(key=None,newEmail='taken@example.test')):
+            await self.call({**change,**fields},path='auth',status=403)
+        await self.call(dict(change,newEmail='broken'),path='auth',status=400)
+        await self.call(dict(change,newEmail='TAKEN@example.test'),path='auth',status=409)
+        await self.call(path='state',token=reg['token'])
+        result=await self.call(change,path='auth')
+        self.assertEqual(set(result),{'recovery'})
+        self.assertNotEqual(result['recovery'],reg['recovery'])
+        await self.call(change,path='auth',status=403)
+        await self.call(path='state',token=reg['token'],status=401)
+        await self.call(path='state',token=other['token'])
+        await self.call(dict(op='login',email=old,password=original),path='auth',status=403)
+        await self.call(dict(op='login',email=new,password=original),path='auth',status=403)
+        fresh=await self.call(dict(op='login',email=new,password=change['password']),path='auth')
+        after=(await self.call(path='state',token=fresh['token']))['me']
+        for k in ('id','handle','inventory','lineup','balance'):
+            self.assertEqual(before[k],after[k])
+        # The replacement code also works with the email, without an email change.
+        another=s.mint()
+        await self.call(dict(op='recover',identity=new,key=result['recovery'],password=another),path='auth')
+        await self.call(dict(op='login',email=new,password=another),path='auth')
+
+    async def test_one_code_can_only_reset_once(self):
+        reg=await self.call(dict(op='signup',email='old@example.test',handle='Practice',password=s.mint()),path='auth')
+        async def reset(email):
+            r=await self.client.post('/club/auth',json=dict(op='recover',identity='Practice',newEmail=email,
+                                      password=s.mint(),key=reg['recovery']),headers={'Origin':SITE})
+            self.assertIn('no-store',r.headers['Cache-Control'])
+            await r.read()
+            return r.status
+        statuses=await asyncio.gather(reset('one@example.test'),reset('two@example.test'))
+        self.assertEqual(sorted(statuses),[200,403])
+
     async def test_accounts(self):
         email='example@example.test'
         password=s.mint()
