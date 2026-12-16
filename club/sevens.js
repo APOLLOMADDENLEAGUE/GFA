@@ -17,7 +17,7 @@ const Sevens=(()=>{
   };
   const icon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="${iconPaths[k]}"/></svg>`;
   const B=(a,t,v='',cls='')=>`<button type="button" data-s="${a}" data-v="${esc(v)}" class="${cls}">${t}</button>`;
-  const previews={eclipse:'100 MvP + Death & DongFrog',gunslinger:'Gunslinger + Sparks',jipper:'Jiffer + Sparks',shaq:'Shaq + Mai & Dootmean',
+  const previews={rift:"The Spot + Double Dash",dev:"Creator + Limit Break",world:"ColeWorld",eclipse:'100 MvP + Death & DongFrog',gunslinger:'Gunslinger + Sparks',jipper:'Jiffer + Sparks',shaq:'Shaq + Mai & Dootmean',
     mvp:'MvP + Mai & Dootmean',turkey:'Icczz • No Feast No Peace',halloween:'JBX • Samhain Syndicate',
     jbx:'JBX + Kenny',quan:'Quan QB + Kenny'};
   const owned=()=>me?.favorite;
@@ -50,7 +50,7 @@ const Sevens=(()=>{
     if(!foilCache[c.id]){
       const canvas=document.createElement('canvas');
       const kit=Stadium.uniform(c.team,false,{},c.num||c.ovr,c.ovr,c.foil);
-      Stadium.edition(canvas,kit,L.playbook.signatures[c.signature]);
+      Stadium.edition(canvas,kit,L.playbook.signatures[c.signature]||c.print);
       foilCache[c.id]=canvas.toDataURL();
     }
     return `<img class="sv-pixel" alt="" src="${foilCache[c.id]}">`;
@@ -73,7 +73,7 @@ const Sevens=(()=>{
       <h3>Kicks and scoring</h3><p>Pick a kickoff lane, start the meter, then kick near the center for distance. Steer right to return a short kick. A touchback starts at the 25. In regulation, select Onside before the meter starts. Only a kick in the gold zone can be recovered, with at most a 12% chance. A miss gives away a short field. Punt on fourth down or attempt a field goal from the opposing 43 or closer. Stop the meter in gold for three.</p>
       <p>A touchdown scores six. Take a 33-yard PAT for one, or call a single play from the two. Conversion plays are untimed.</p>
       <h3>Clock and overtime</h3><p>Four downs to gain 20 yards. Online quarters last one minute, solo quarters 45 seconds. The clock keeps running after an in-bounds tackle. Get out of bounds or use T/O to stop it. You have three timeouts per half. Snap within 12 seconds online or 16 solo. Delay costs five yards or half the distance. After a delay the next expiry snaps automatically. In OT both teams receive a kickoff and get a possession. If still tied, next score wins. Two timeouts each in OT.</p>
-      <h3>Earned abilities</h3><p>All special editions and standard cards rated ${L.playbook.abilityOvr}+ OVR have an X under their feet. A silver X turns gold when a boost is ready and glows bright white when it activates. Each boost triggers automatically once per game. Pause to see progress.</p>
+      <h3>Earned abilities</h3><p>Signature powers and standard cards rated ${L.playbook.abilityOvr}+ OVR have an X under their feet. A silver X turns gold when a boost is ready and glows bright white when it activates. Each boost triggers automatically once per game. Pause to see progress.</p>
       <p>Inspect a special card for its signature power. Signatures replace the standard pass, catch or rush ability. A special playing out of position gets a boost for its assigned role. Quarterbacks rated 96+ also earn Phantom.</p>
       <p><b>Cannon</b> • Three completions give the next pass 12 more yards of range and faster flight.<br><b>Phantom</b> • Rush for 20 yards at QB to burst through the next scramble with an afterimage.<br><b>High Point</b> • Two catches give that receiver more reach and a better shot in traffic on their next target.<br><b>Surge</b> • Get a sack with a lineman to shed faster next snap.</p>
       <h3>Keyboard</h3><p>Space snaps, sets defense, starts or stops a kick, runs, dashes with the ball or dives. Shift dashes on either side. Use 1–3 for a lead pass, Q to switch, arrows to steer, T for timeout and Esc for the menu. Online games keep running.</p></div>`;
@@ -87,7 +87,7 @@ const Sevens=(()=>{
       ${B('mode',icon('controls')+'<span class="sv-sr">Controls</span>','controls','sv-plain')}</div></div>`;
   }
   function menu(){
-    const tiles=[['kickoff','Play now',owned()?'Your seven vs CPU':'Free exhibition'],['season','Season',me?.campaign&&!me.campaign.final?me.campaign.wins+' wins • Continue':'Road to the title'],['online','Online','Private or quick'],['locker','My team',owned()?me.inventory.length+' cards':'Free starter pack'],['gear','Gear shop','Try on gear'],['legends','Special cards','25 editions']];
+    const tiles=[['kickoff','Play now',owned()?'Your seven vs CPU':'Free exhibition'],['season','Season',me?.campaign&&!me.campaign.final?me.campaign.wins+' wins • Continue':'Road to the title'],['online','Online','Private or quick'],['locker','My team',owned()?me.inventory.length+' cards':'Free starter pack'],['gear','Gear shop','Try on gear'],['legends','Special cards',Object.values(L.cards).filter(c=>c.foil).length+' editions']];
     return `<section class="sv-home"><div class="sv-hero"><canvas aria-hidden="true"></canvas>
       <div class="sv-title"><div><i></i> GFA FOOTBALL</div><h1>SEVENS</h1><small>7 ON 7 &nbsp; / &nbsp; SEASON I</small></div></div>
       <div class="sv-strip"><span>${owned()?logo(me.kit)+esc(team(me.kit).name):'<em>★</em> Exhibition open'}</span>
@@ -140,11 +140,12 @@ const Sevens=(()=>{
         <div class="sv-gallery">${cards.map(c=>card(c.id)).join('')}</div>
         <div class="sv-row">${tries.filter(k=>L.showcases[k]).map(k=>B('try','Try '+previews[k],k)).join('')}</div></section>`;
     }
-    return `<p>Signature outfits stay on with any jersey. Tap a card to see its power and how to earn it. All special cards have an X. Gold cleats start at 99 OVR.</p>
+    return `<p>Signature outfits stay on with any jersey. Tap a card to see its power and how to earn it. An X means the card can earn a power. Every 100 OVR is one of one. Gold cleats start at 99 OVR.</p>
       <div class="sv-row">${B('pack','Browse packs','','sv-main')+B('club','Auctions','market')}</div>
+      ${group('Rift',all.filter(c=>c.series==='Rift'),['rift','dev','world'])}
       <div class="sv-debut">${group('Twin Eclipse', ['legend:eclipse','legend:reaper','legend:bullfrog'].map(k=>L.cards[k]).filter(Boolean),['eclipse'])}</div>
       ${group('Spotlight',all.filter(c=>['sparks','gunslinger','jipper','quan'].includes(c.foil)),['gunslinger','jipper','quan'])}
-      ${group('99 Club',all.filter(c=>c.ovr===99&&!['sparks','gunslinger','reaper','bullfrog'].includes(c.foil)),['shaq','mvp'])}
+      ${group('99 Club',all.filter(c=>c.ovr===99&&!c.series&&!['sparks','gunslinger','reaper','bullfrog'].includes(c.foil)),['shaq','mvp'])}
       ${group('Turkey Bowl • No Feast No Peace',all.filter(c=>c.team==='no-feast-no-peace'),['turkey'])}
       ${group('Halloween • Samhain Syndicate',all.filter(c=>c.team==='samhain-syndicate'),['halloween','jbx'])}`;
   }

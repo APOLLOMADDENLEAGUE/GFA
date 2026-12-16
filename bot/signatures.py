@@ -82,7 +82,44 @@ POWERS={
         'A vortex slows the runner inside 6 yards of this defender.',
         'vortex','#fff37d',snare=.6)
 }
+# Keep the print and colour of retired tournament effects for the gallery.
+PRINTS={k:{f:p[f] for f in ('role','fx','color')} for k,p in POWERS.items()}
+for tag in ('kenny','death','eden-tb','eden-hh','flows','sushi','deion','vishy','velcarus','rj','stach'):
+    del POWERS['event:'+tag]
+POWERS.update({
+    'legend:spot':power('Event Horizon','WR',3,
+        'Step through a black hole to the landing point. Even in traffic the portal secures 97% of passes.',
+        'portal','#ff65ed',portal=True,phase=.42),
+    'legend:glitch':power('Packet Loss','WR',2,
+        'Skip past coverage at double tracking speed with a glitch burst after the catch.',
+        'glitch','#32ffcb',track=2,burst=1.45,speed=1.7),
+    'legend:chazz':power('Flash Step','WR',2,
+        'Your next dash travels twice as far. Lightning follows you through the cut.',
+        'flash','#ffce54',flash=True),
+    'legend:world':power('Global Lobby','WR',2,
+        'Pull in passes from three yards farther out and slow defenders across your orbit.',
+        'planet','#37e7ff',reach=3,zone=8,drag=.56,chill=1),
+    'legend:sandal':power('Sole Crusher','OL',2,
+        'Smash the block in under a second, win the move and chase with extra tackle range.',
+        'stomp','#ff9653',shed=3,rip=True,chase=1.46,radius=1.3),
+    'legend:viking':power('Berserker','OL',1,
+        'Charge straight through a block and overwhelm the runner with a longer tackle.',
+        'axe','#abe7ff',shed=1.4,rip=True,radius=1,chase=1.18),
+    'legend:creator':power('Admin Override','WR',5,
+        'Rewrite the next target. Warp to the pass, guarantee the catch and phase through tackles for 2 seconds at double pace.',
+        'admin','#79faff',portal=True,phase=2,burst=2,speed=2),
+    'legend:confidence':power('Limit Break','WR',2,
+        'Transform for the next two offensive snaps. Every game attribute gets a temporary boost.',
+        'green','#92ff52',transform=True),
+    'legend:live':power('Live Feed','OL',1,
+        'Beat the block early and slow the runner inside six yards of the broadcast booth.',
+        'mic','#ff526b',shed=.95,snare=.6),
+    'legend:banned':power('Lockout','DEF',2,
+        'Cage the nearest opponent at the next defensive snap for 1.25 seconds.',
+        'bars','#ffa822',cage=True),
+})
 BY_NAME={p['name']:p for p in POWERS.values()}
+UNIQUE=('legend:eclipse','legend:spot','legend:creator')
 
 
 def assignment(slot):
@@ -93,7 +130,7 @@ def signature(card,slot):
     p=POWERS.get(card.get('id'))
     if not p:return None
     role=assignment(slot)
-    if role==p['role']:return p
+    if role==p['role'] or p.get('cage'):return p
     # Extra quarterbacks and other off-position cards retain the edition's
     # visible power, using a trigger and bonus usable in the assigned slot.
     alternate={'QB':dict(goal=3,range=8,velocity=5),

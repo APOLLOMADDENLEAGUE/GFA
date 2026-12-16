@@ -50,7 +50,7 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         return result
 
     async def act(self,op,user=0,status=200,**d):
-        if op=='pack':d.setdefault('sevens',6)
+        if op=='pack':d.setdefault('sevens',7)
         d.setdefault('nonce',s.secrets.token_hex(16))
         return await self.call(dict(op=op,**d),user,status=status)
 
@@ -171,8 +171,8 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_live_match(self):
         await self.start(0);await self.start(1)
-        a,wait=await self.join(0,mode='seven',sevens=6,kind='quick')
-        b,frame=await self.join(1,mode='seven',sevens=6,kind='quick')
+        a,wait=await self.join(0,mode='seven',sevens=7,kind='quick')
+        b,frame=await self.join(1,mode='seven',sevens=7,kind='quick')
         self.assertEqual(len(frame['o']),7)
         self.assertEqual(len(frame['d']),7)
         match=self.club.arena.games[1]
@@ -193,7 +193,7 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_campaign(self):
         await self.start(0)
-        uid=self.club.arena.enter(self.tokens[0],dict(mode='seven',sevens=6,kind='season'))
+        uid=self.club.arena.enter(self.tokens[0],dict(mode='seven',sevens=7,kind='season'))
         match=self.club.arena.games[uid]
         self.assertEqual(len(set(match.season['teams'])),15)
         match.winner=0
@@ -212,7 +212,8 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(stars,{'legend:shaq':'MVP','legend:mvp':'Champion',
                                'legend:mai':'Triple Crown','legend:dootmean':'All-Time',
                                'legend:gunslinger':'Champion','legend:sparks':'2× Champion',
-                               'legend:reaper':'Rookie of the Year','legend:bullfrog':'PubSmasher'})
+                               'legend:reaper':'Rookie of the Year','legend:bullfrog':'PubSmasher',
+                               'legend:world':'Never Miss a Pug','legend:sandal':'Sandals'})
         self.assertFalse(any(k in stars for team in league.alltime.values() for k in team))
         me=await self.start()
         first=me['lineup'][0]
@@ -225,17 +226,29 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         self.assertLess(updated_card['ovr'],league.cards['I:csn']['ovr'])
         self.assertTrue(all(updated.cards[k]==v for k,v in league.cards.items() if v['season']!='I'))
 
-    async def test_version_gate_and_mythic(self):
-        self.assertEqual((await self.call(path='version'))['sevens'],6)
+    async def test_unique_supply_including_listings(self):
+        import sqlite3
         await self.start()
-        await self.act('pack',tier='pro',sevens=5,status=409)
+        with self.store.transaction() as db, patch.object(s.RNG,'randrange',return_value=0):
+            for _ in s.UNIQUE:
+                k=s.draw_pack(league,s.PACKS['pro'],s.issued(db))[-1]
+                self.assertIn(k,s.UNIQUE)
+                s.add_card(db,1,k)
+                with self.assertRaises(sqlite3.IntegrityError):s.add_card(db,1,k)
+            self.assertEqual(set(s.issued(db)),set(s.UNIQUE))
+            self.assertEqual(league.cards[s.draw_pack(league,s.PACKS['pro'],s.issued(db))[-1]]['ovr'],99)
+
+    async def test_version_gate_and_mythic(self):
+        self.assertEqual((await self.call(path='version'))['sevens'],7)
+        await self.start()
+        await self.act('pack',tier='pro',sevens=6,status=409)
         with self.assertRaises(s.Problem):
-            self.club.arena.enter(self.tokens[0],dict(mode='seven',kind='quick',sevens=5))
+            self.club.arena.enter(self.tokens[0],dict(mode='seven',kind='quick',sevens=6))
         self.assertEqual((await self.call(path='state'))['me']['balance'],1000)
         for tier,odds in zip(s.PACKS.values(),[1,2,5,10]):
             self.assertEqual(tier['weights'][0],odds)
             with patch.object(s.RNG,'randrange',return_value=odds-1):
-                self.assertEqual(s.draw_pack(league,tier)[-1],'legend:eclipse')
+                self.assertIn(s.draw_pack(league,tier)[-1],s.UNIQUE)
         self.assertEqual(league.cards['legend:mvp']['ovr'],99)
         self.assertEqual(league.cards['legend:eclipse']['ovr'],100)
         self.assertEqual(league.cards['legend:reaper']['team'],'apollo')
@@ -287,7 +300,7 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reset['me']['balance'],me['balance']-cost)
         self.assertEqual(reset['me']['gear'][str(a)],outfit)
         self.assertTrue(all(s.GEAR[k][v][1]==0 for k,v in reset['me']['gear'][str(b)].items()))
-        ws,frame=await self.join(0,mode='seven',sevens=6,kind='solo',team='fang')
+        ws,frame=await self.join(0,mode='seven',sevens=7,kind='solo',team='fang')
         home=frame['sides'][0]
         self.assertEqual(home['gear'][home['cards'].index('I:csn')],outfit)
 
@@ -311,7 +324,7 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         await self.act('gear',slot='visor',style='ice',asset=b,buy=True)
         await self.act('gear',slot='visor',style='nova',asset=b,buy=True,status=400)
         await self.act('gear',slot='shell',style='nova',asset=b,buy=True,status=400)
-        ws,frame=await self.join(0,mode='seven',sevens=6,kind='solo',team='fang')
+        ws,frame=await self.join(0,mode='seven',sevens=7,kind='solo',team='fang')
         home=frame['sides'][0]
         self.assertEqual(home['gear'][home['cards'].index('I:lunar')],{'shell':'royal','visor':'ice'})
         await ws.send_json({'op':'leave'})
@@ -326,7 +339,7 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_event_cards_in_packs_and_exhibition(self):
         expected={'jbx':(96,'QB','Halloween MVP'),'quan':(94,'QB','Minions Edition'),
-                  'kenny':(94,'FLEX','Turkey Bowl')}
+                  'kenny':(88,'FLEX','Turkey Bowl')}
         for name,info in expected.items():
             c=league.cards['event:'+name]
             self.assertEqual((c['ovr'],c['pos'],c['edition']),info)
@@ -343,11 +356,11 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
             roster=league.showcases[tag]['rat-pack']
             self.assertEqual(len(roster),7)
             self.assertTrue(all(league.cards[key]['team']==team for key in roster))
-        for tag,ovr in [('event:icczz',96),('event:jipper',97),('legend:gunslinger',99),('legend:sparks',99)]:
+        for tag,ovr in [('event:icczz',93),('event:jipper',97),('legend:gunslinger',99),('legend:sparks',99)]:
             self.assertEqual(league.cards[tag]['ovr'],ovr)
             self.assertTrue(any(tag in v['rat-pack'] for v in league.showcases.values()))
         for qb in ('jbx','quan'):
-            d=dict(mode='seven',sevens=6,kind='demo',home='rat-pack',team='fang',showcase=qb)
+            d=dict(mode='seven',sevens=7,kind='demo',home='rat-pack',team='fang',showcase=qb)
             uid=self.club.arena.enter('',d)
             match=self.club.arena.games[uid]
             frame=match.view(0,True)
@@ -365,8 +378,8 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         await self.start(1)
         with self.assertRaises(s.Problem):
             self.club.arena.enter(self.tokens[0],dict(mode='seven',kind='private',paid=True))
-        a,lobby=await self.join(0,mode='seven',sevens=6,kind='private')
-        b,frame=await self.join(1,mode='seven',sevens=6,kind='join',code=lobby['code'])
+        a,lobby=await self.join(0,mode='seven',sevens=7,kind='private')
+        b,frame=await self.join(1,mode='seven',sevens=7,kind='join',code=lobby['code'])
         self.assertEqual((frame['stage'],frame['timeouts']),('midfield',[3,3]))
         match=self.club.arena.games[1]
         match.tick(4)
@@ -395,7 +408,7 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(p['markers'][side],[int('signature' in league.cards[key] or league.cards[key]['ovr']>=96) for key in team['cards']])
 
     async def test_guest_exhibition_is_isolated(self):
-        d=dict(mode='seven',sevens=6,kind='demo',home='pink-kangaroos',team='fang',showcase='mvp')
+        d=dict(mode='seven',sevens=7,kind='demo',home='pink-kangaroos',team='fang',showcase='mvp')
         ws=await self.client.ws_connect('/club/live',headers={'Origin':SITE})
         self.addAsyncCleanup(ws.close)
         await ws.send_json(d)

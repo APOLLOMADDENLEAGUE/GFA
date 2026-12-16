@@ -91,7 +91,7 @@ async function discord(){
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
   location.assign(API+'discord?challenge='+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''));
 }
-const SEVENS_VERSION=6;
+const SEVENS_VERSION=7;
 function requireRefresh(){
   if(document.querySelector('dialog.sv-reload'))return;
   const notice=document.createElement('dialog');
@@ -113,13 +113,13 @@ function cardBadge(c){
 function card(id,a='card',v=id,extra=''){
   const c=L.cards[id];if(!c)return '';
   const t=team(c.team);
-  const signature=L.playbook?.signatures?.[c.signature];
+  const signature=L.playbook?.signatures?.[c.signature]||c.print;
   const portrait=c.foil&&signature?Sevens.foilArt(c):'';
   const foil=portrait?' foil foil-'+esc(c.foil):'';
-  return `<button type="button" data-a="${a}" data-v="${esc(v)}" class="card${foil} ${extra}" style="--team:${esc(t.color)};--accent:${esc(t.trim)};${foil?'--shine:'+esc(signature.color):''}" aria-label="${esc(c.name)} · ${c.ovr} · ${esc(c.edition)||(c.season==='I'?'Season I • Live':'Archive '+c.season)}${hasAbility(c)?' · Ability eligible':''}">
+  return `<button type="button" data-a="${a}" data-v="${esc(v)}" data-rarity="${esc(c.rarity)}" class="card${foil} ${extra}" style="--team:${esc(t.color)};--accent:${esc(t.trim)};${foil?'--shine:'+esc(signature.color):''}" aria-label="${esc(c.name)} · ${c.ovr} · ${esc(c.edition)||(c.season==='I'?'Season I • Live':'Archive '+c.season)}${hasAbility(c)?' · Ability eligible':''}">
   <span class="face">${portrait||(c.photo?`<img loading="lazy" src="${esc(c.photo)}" alt="">`:logo(c.team,'emblem'))}</span>
   <span class="rating"><span>${c.ovr}</span><small>${esc(c.pos)}</small>${hasAbility(c)?'<i class="sv-x" aria-hidden="true"></i>':''}</span>${cardBadge(c)}
-  <span class="identity"><small>${esc(c.edition)||(c.season==='I'?'Season I • Live':'Archive '+c.season)}</small><b>${esc(c.name)}</b></span>
+  <span class="card-tier">${esc(c.rarity)}</span><span class="identity"><small>${esc(c.edition)||(c.season==='I'?'Season I • Live':'Archive '+c.season)}</small><b>${esc(c.name)}</b></span>
   <span class="traits">${(c.power?['power','speed','def']:['skill','speed','def']).map(k=>`<span><b>${c[k]}</b> ${k==='power'?'THP':k.toUpperCase()}</span>`).join('')}</span></button>`;
 }
 const asset=id=>me.inventory.find(x=>x.id===id);
@@ -127,21 +127,63 @@ function powerInfo(c,slot){
   const p=L.playbook.signatures?.[c.signature];
   if(!p)return '';
   const role=slot==null?p.role:slot===0?'QB':slot<4?'WR':'OL';
+  if(p.cage)return '<div class="sv-power-info" style="--glow:#ffa822"><b>Lockout • Defense only</b>Two tackles or interceptions → '+esc(p.description)+'</div>';
   const alt=role!==p.role;
   const count=alt?(role==='QB'?3:role==='WR'?2:1):p.goal;
   const stat=role==='QB'?'completion':role==='WR'?'catch':'sack or tackle';
   const goal=count+' '+stat+(count===1?'':role==='WR'?'es':'s');
   const effect=alt?{QB:'Throw 8 yards farther with extra velocity.',WR:'Extra reach and a short burst on the catch.',OL:'Break off the block earlier and pursue faster.'}[role]:p.description;
-  return `<div class="sv-power-info" style="--glow:${p.color}"><b>✦ ${esc(p.name)}</b>${goal} → next ${role==='QB'?'pass':role==='WR'?'target':'defensive snap'}. ${esc(effect)}${slot==null?' Once per game in the listed role.':''}</div>`;
+  return `<div class="sv-power-info" style="--glow:${p.color}"><b>✦ ${esc(p.name)}</b>${goal} → next ${!alt&&p.flash?'dash':!alt&&p.transform?'offensive snap':role==='QB'?'pass':role==='WR'?'target':'defensive snap'}. ${esc(effect)}${slot==null?' Once per game in the listed role.':''}</div>`;
+}
+function turntable(c){
+  const rows={Overall:c.ovr,Skill:c.skill,Speed:c.speed,Defense:c.def,'Throw power':c.power,...c.attributes};
+  return `<div class="turntable"><div class="rotor">${card(c.id,'flip')}
+    <button class="ratings-back" type="button" data-a="flip" aria-label="Show card front">
+    <strong>${esc(c.name)}</strong><small>${esc(c.pos)} · ${esc(c.rarity)}</small>
+    <span>${Object.entries(rows).filter(([,v])=>v!=null).map(([k,v])=>`<span>${esc(k)}<b>${esc(v)}</b></span>`).join('')}</span></button>
+    </div>${btn('flip','Flip card ↻','','quiet full')}</div>`;
+}
+function wireCard(){
+  const wrap=modal.querySelector('.turntable'),rotor=wrap.querySelector('.rotor');
+  let down;
+  wrap.flip=()=>{
+    const back=wrap.classList.toggle('reversed');
+    rotor.firstElementChild.inert=back;rotor.lastElementChild.inert=!back;
+    wrap.lastElementChild.textContent=back?'Show front ↻':'Flip card ↻';
+  };
+  rotor.lastElementChild.inert=true;
+  rotor.onpointerdown=e=>{
+    if(!e.isPrimary)return;
+    down=[e.clientX,e.clientY];rotor.classList.add('dragging');
+    e.target.closest('button').setPointerCapture(e.pointerId);
+  };
+  rotor.onpointermove=e=>{
+    if(!down)return;
+    const dx=e.clientX-down[0],dy=e.clientY-down[1];
+    rotor.style.setProperty('--tilt',Math.max(-50,Math.min(50,dx*.65))+'deg');
+    rotor.style.setProperty('--pitch',Math.max(-25,Math.min(25,-dy*.55))+'deg');
+  };
+  rotor.onpointerup=rotor.onpointercancel=e=>{
+    if(!down)return;
+    const x=Math.abs(e.clientX-down[0]),y=Math.abs(e.clientY-down[1]);
+    down=null;rotor.classList.remove('dragging');rotor.removeAttribute('style');
+    if(e.type==='pointerup'&&x+y>9){
+      if(x>45)wrap.flip();
+      rotor.onclick=click=>click.stopPropagation();
+      setTimeout(()=>rotor.onclick=null,350);
+    }
+  };
 }
 function inspect(id,instance){
   const c=L.cards[id],a=instance?asset(instance):null;
-  dialog(c.name,`<div class="inspect">${card(id)}<div><b>${esc(c.brand||team(c.team).name)}</b>
+  dialog(c.name,`<div class="inspect">${turntable(c)}<div><b>${esc(c.rarity)}${c.ovr===100?(S?.issued?.includes(id)?' · In circulation':' · Available in packs'):''}</b><p>Drag to tilt. Tap or swipe to flip.</p>
+  ${id==='event:quan'?'<p>Minions formation • +5 throw power, 5% faster QB. Draw routes for any of the six teammates. A releasing lineman leaves his lane open.</p>':''}<b>${esc(c.brand||team(c.team).name)}</b>
   <p>${esc(c.source)}${c.gp?' · '+c.gp+' games':''}</p><div class="stats">${Object.entries(c.stats).filter(([k,v])=>v).map(([k,v])=>`<span>${esc(k)} <b>${fmt(v)}</b></span>`).join('')||(c.edition?'Fixed event ratings':'Base ratings')}</div></div></div>
   ${c.power?`<p>Throw power <b>${c.power}</b> · ${Math.round(30+(c.power-55)*.68)} yd range · QB skill <b>${c.skill}</b></p>`:''}
   ${c.signature?powerInfo(c):hasAbility(c)?'<p><i class="sv-x" aria-hidden="true"></i> This card can earn abilities in Sevens. The ability depends on the position played.</p>':''}
   <p>${c.edition?(c.ovr>=99&&c.gp?'Limited '+c.ovr+' edition • Stats show the historical basis.':'Event edition • Fixed ratings. This card is separate from the live season.'):'Season totals count for 70% after adjusting for schedule length, per-game performance for 30%. Each game earns up to one sixth of the boost above 55. One game caps at 62 OVR. Role skill counts for 72%, defense for 16% and speed for 12%. Season I updates with official results.'}</p>
   ${a?(me.lineup.includes(a.id)?btn('swap','Swap this player',a.id,'primary full'):a.listing?'On the auction block':a.bound?'Starter · Stays in your collection':btn('list','List for auction',a.id,'primary full')):''}`);
+  wireCard();
 }
 function jersey(id,away){
   const t=team(id);
@@ -226,6 +268,7 @@ function packShop(){
   return `<div class="row"><h2>Sevens packs</h2>${me?coins(me.balance):btn('signin','Sign in','login')}</div>
   <p>${packOdds()} All three editions are different and tradable. Use play coins only.</p>
   <div class="pack-shop">${Object.entries(L.packs).map(([tier,p])=>{
+    if(S?.issued?.length>=3)p={...p,weights:[0,p.weights[1]+p.weights[0],...p.weights.slice(2)]};
     const floor=L.packBands[p.weights.findLastIndex(n=>n>0)][0];
     return `<section class="pack-box ${tier}"><div class="pack-art">${wrapper(tier)}</div>
       <div class="pack-copy"><h3>${esc(p.name)}</h3><strong>1 × ${floor}+ OVR</strong><small>2 × ${p.base.join('–')} OVR</small>
@@ -235,7 +278,7 @@ function packShop(){
       <details><summary>Full odds</summary>${L.packBands.map(([low,high],i)=>p.weights[i]?`<div class="pack-chance"><span>${low===high?low:low+'–'+high}</span><b>${percentage(p.weights[i])}</b></div>`:'').join('')}</details>
       ${btn('pack','Open '+coins(p.cost),tier,'full',!!me?.favorite&&me.balance<p.cost)}</div></section>`;
   }).join('')}</div>
-  <p>96+ includes 99s and 100s. Full odds show the featured card’s rating at opening. Each edition within a rating band has equal odds. Live ratings can change later.</p>
+  <p>Every 100 is one of one across GFA. If all have been pulled, the 100 roll awards a 99. Availability is checked at opening. 96+ includes 99s and 100s. Full odds show the featured card’s rating at opening. Each edition within a rating band has equal odds. Live ratings can change later.</p>
   ${btn('game','Back to Sevens','seven','quiet')}`;
 }
 function openPack(tier){
@@ -358,6 +401,7 @@ async function click(a,v,b){
       else throw Error('Deselect one player to switch.');
       {const scroll=modal.scrollTop;starter();modal.scrollTop=scroll}return;
     case 'openStarter':{const r=await action('starter',{cards:chosen,team:starterTeam});tab='team';reveal(r.cards,true);return}
+    case 'flip':return modal.querySelector('.turntable')?.flip();
     case 'card':return inspect(v);
     case 'asset':return inspect(asset(+v).card,+v);
     case 'swap':{

@@ -13,6 +13,7 @@ FORMATIONS={
     'Stack':[[-1,16],[-2,34],[-4,37]],
     'Pistol':[[-1,8],[-8,25],[-1,42]],
     'Bunch':[[-2,35],[-1,39],[-3,43]],
+    'Minions':[[-1,6],[-8,25],[-1,33]],
 }
 # Route vertices are relative to each receiver. Blitz calls and routes remain private.
 PLAYS={
@@ -73,7 +74,7 @@ GOALS={'Cannon':3,'Phantom':20,'High Point':2,'Surge':1}
 ABILITY_OVR=96
 GOALS.update({name:p['goal'] for name,p in BY_NAME.items()})
 INTERMISSIONS=('midfield','call','flip','choose','decision','halftime')
-BOOK=dict(version=6,playClock=PLAY_CLOCK,onsideZone=ONSIDE_ZONE,signatures=BY_NAME,forms=FORMATIONS,plays=PLAYS,cover=COVER,goals=GOALS,abilityOvr=ABILITY_OVR)
+BOOK=dict(version=7,playClock=PLAY_CLOCK,onsideZone=ONSIDE_ZONE,signatures=BY_NAME,forms=FORMATIONS,plays=PLAYS,cover=COVER,goals=GOALS,abilityOvr=ABILITY_OVR)
 
 def abilities_for(card,slot):
     # The actual assignment matters for reserves and out-of-position starters.
@@ -97,6 +98,8 @@ def window(x):
 class Seven:
     def __init__(self,sides,solo):
         self.cards=[arrange(s['players']) for s in sides]
+        self.original=self.cards
+        self.transform={}
         self.abilities=[[abilities_for(c,i) for i,c in enumerate(team)] for team in self.cards]
         self.powers=[[signature(c,i) for i,c in enumerate(team)] for team in self.cards]
         self.solo=solo
@@ -183,7 +186,9 @@ class Seven:
         self.charges=[[2]*7 for _ in range(2)]
         self.last_dash=[[-10.]*7 for _ in range(2)]
         self.reads=set()
-        self.route_bonus=[0.]*4
+        self.cards=self.original
+        self.cage=self.portal=None
+        self.route_bonus=[0.]*7
         self.phantom_until=0
         self.launch=0
 
@@ -251,6 +256,10 @@ class Seven:
 
     def activate(self,s,i,name):
         if not self.charged(s,i,name):return False
+        rule=self.signature_rule(s,i)
+        if rule.get('cage') and s==self.attack:return False
+        if rule.get('flash') and not self.bursting(s,i):return False
+        if rule.get('transform') and (self.stage!='live' or self.t>0):return False
         self.used.add((s,i,name))
         self.triggered[s,i]=name
         return True
@@ -259,6 +268,10 @@ class Seven:
         if self.stage!='live':return False
         name=self.triggered.get((s,i))
         if name in BY_NAME:
+            p=self.magic(s,i)
+            if p.get('transform'):return True
+            if p.get('cage'):return self.t<1.25
+            if p.get('flash'):return self.bursting(s,i) and self.last_dash[s][i]==self.flash_at
             if i>=4:return self.t<3.5 and not self.ball
             if self.ball:return True
             p=self.magic(s,i)
@@ -277,13 +290,25 @@ class Seven:
         names=self.abilities[s][i]
         if not names:return 0
         if self.active(s,i):return 3
-        if (self.stage in ('huddle','live') and (s==self.attack)==(i<4)
+        if (self.stage in ('huddle','live') and (s==self.attack)==(i<4 and not self.signature_rule(s,i).get('cage'))
                 and any(self.charged(s,i,name) for name in names)):return 2
         return 1
 
+    def can_minions(self):
+        return self.cards[self.attack][0].get('id')=='event:quan'
+
+    def minions(self):
+        return self.form==5 and self.can_minions()
+
+    def receivers(self):
+        return [1,2,3]+([i for i in range(4,7) if i in self.custom] if self.minions() else [])
+
+    def trapped(self,i):
+        return self.cage==i and self.t<1.25
+
     def power(self):
         qb=self.cards[self.attack][0]
-        return qb.get('power',qb['skill'])
+        return min(100,qb.get('power',qb['skill'])+(5 if self.minions() else 0))
 
     def reach(self):
         name=self.move_name(self.attack,0,'Cannon')
@@ -295,23 +320,25 @@ class Seven:
         formation=list(FORMATIONS.values())[self.form]
         self.o=[[x-4,25]]+[[x+dx,y] for dx,y in formation]+[[x-1,y] for y in (20,25,30)]
         self.d=[[min(x+12,106),25]]+[[x+5,y] for _,y in formation]+[[x+1,y] for y in (20,25,30)]
-        if self.play==6:
+        if self.play==6 and not self.minions():
             self.o[2]=[x-4,27]
             self.d[2]=[x+6,23]
         self.origins=[p[:] for p in self.o]
         self.paths=[]
-        for i,points in enumerate(list(PLAYS.values())[self.play],1):
+        choices=list(PLAYS.values())[self.play]+([[],[],[]] if self.minions() else [])
+        for i,points in enumerate(choices,1):
             ox,oy=self.o[i]
             path=self.custom.get(i,[[ox+dx,oy+dy] for dx,dy in points])
             self.paths.append([[clamp(px,x-8,107),clamp(py,1,49)] for px,py in path])
 
     def speed(self,i):
-        return pace(self.cards[self.attack][i])
+        return pace(self.cards[self.attack][i])*(1.05 if i==0 and self.minions() else 1)
 
     def path(self,i,t):
         # Integrate the extra route distance so the receiver never snaps back.
-        remaining=self.last_dash[self.attack][i]+DASH_DURATION-self.t
-        bonus=self.route_bonus[i]+.42*max(0,min(t-self.t,remaining))
+        last=self.last_dash[self.attack][i]
+        remaining=last+DASH_DURATION-self.t
+        bonus=self.route_bonus[i]+(self.boost(self.attack,i)-1)*max(0,min(t-self.t,remaining))
         return route(self.origins[i],self.paths[i-1],self.speed(i)*(t+bonus))
 
     def bursting(self,s,i):
@@ -326,6 +353,9 @@ class Seven:
         if self.can_dash(s,i):
             self.charges[s][i]-=1
             self.last_dash[s][i]=self.t
+            if s==self.attack and self.signature_rule(s,i).get('flash') and (s,i) not in self.triggered:
+                self.activate(s,i,self.move_name(s,i,''))
+                if self.magic(s,i):self.flash_at=self.t
 
     def ai_dash(self,s,i,reason,quality=1):
         # Roll once for each situation, not once per frame. A failed read is
@@ -345,7 +375,8 @@ class Seven:
 
     def boost(self,s,i):
         if not self.bursting(s,i):return 1
-        if s==self.attack:return 1.42
+        if s==self.attack:
+            return 2.84 if self.magic(s,i).get('flash') and self.last_dash[s][i]==self.flash_at else 1.42
         return 1.22 if i>=4 or i in self.blocks else 1.34
 
     def can_timeout(self):
@@ -414,7 +445,7 @@ class Seven:
             elif op in ('snap','punt'):
                 if op=='punt' and (self.down!=4 or self.trying):return
                 self.queued=op
-            elif op=='form' and 0<=n<len(FORMATIONS):
+            elif op=='form' and 0<=n<len(FORMATIONS) and (n!=5 or self.can_minions()):
                 self.form=n
                 self.custom.clear()
                 self.set_lines()
@@ -422,7 +453,7 @@ class Seven:
                 self.play=n
                 self.custom.clear()
                 self.set_lines()
-            elif op=='route' and 1<=n<=3 and self.play<6:
+            elif op=='route' and 1<=n<=(6 if self.minions() else 3) and self.play<6:
                 pts=data.get('points')
                 if not isinstance(pts,list) or len(pts)>32:return
                 path=[]
@@ -450,7 +481,7 @@ class Seven:
         if self.runner or self.scramble:return
         if op=='focus':self.aiming=bool(n)
         if op=='run':self.start_run()
-        if op=='throw' and 1<=n<=3:self.throw(n)
+        if op=='throw' and n in self.receivers():self.throw(n)
         if op=='aim':
             px=clamp(axis(data.get('x'),110),self.x-5,108)
             py=clamp(axis(data.get('y'),50),0,50)
@@ -477,8 +508,11 @@ class Seven:
         target=qb[:]
         chase(target,point,reach,1)
         flight=duration(target)
-        if i is None:i=min(range(1,4),key=lambda j:distance(self.path(j,self.t+flight),target))
+        if i is None:i=min(self.receivers(),key=lambda j:distance(self.path(j,self.t+flight),target))
         self.activate(self.attack,i,self.move_name(self.attack,i,'High Point'))
+        if self.magic(self.attack,i).get('portal'):
+            self.portal=[i,self.o[i][:],target[:]]
+            flight=max(.45,flight)
         self.ball=(i,self.t,qb,target,flight)
         if not self.trying:self.stats[self.attack]['attempts']+=1
         self.aiming=False
@@ -491,7 +525,23 @@ class Seven:
         self.meter=None
         self.note='Live'
         self.timeout_by=-1
-        if not self.trying:self.stats[self.attack]['plays']+=1
+        # Transient modifiers are local to this snap. Never mutate a catalog card.
+        if not self.trying:
+            self.stats[self.attack]['plays']+=1
+            s=self.attack
+            for i in range(7):
+                rule=self.signature_rule(1-s,i)
+                if rule.get('cage') and self.activate(1-s,i,rule['name']):
+                    self.cage=min(range(7),key=lambda j:distance(self.o[j],self.d[i]))
+                rule=self.signature_rule(s,i)
+                if not rule.get('transform'):continue
+                if self.activate(s,i,rule['name']):self.transform[s,i]=2
+                if self.transform.get((s,i),0):
+                    self.transform[s,i]-=1
+                    self.triggered[s,i]=rule['name']
+                    self.cards=[list(team) for team in self.original]
+                    c=self.cards[s][i]
+                    self.cards[s][i]={**c,**{k:c[k]+14 for k in ('skill','speed','def')}}
         if self.play>=6:
             if self.play==6:
                 self.runner=2
@@ -756,7 +806,8 @@ class Seven:
     def set_blocks(self):
         # Assignments survive switches, steering and dives.
         self.blocks={}
-        for i in range(4,7):self.assign(i,i)
+        for i in range(4,7):
+            if i!=self.cage and i not in self.receivers():self.assign(i,i)
 
     def assign(self,i,j):
         edge=clamp((self.cards[self.attack][j]['skill']-self.cards[1-self.attack][i]['def'])/44,-1,1)
@@ -765,7 +816,8 @@ class Seven:
         if self.scramble:hold=.92+.38*edge+R.uniform(-.14,.18)
         if self.activate(1-self.attack,i,self.move_name(1-self.attack,i,'Surge')):
             hold-=self.magic(1-self.attack,i).get('shed',0 if self.powers[1-self.attack][i] else .52)
-        self.blocks[i]=dict(ol=j,edge=edge,release=max(.5 if self.scramble else 1.53,hold),
+        quick=self.magic(1-self.attack,i).get('shed',0)>1
+        self.blocks[i]=dict(ol=j,edge=edge,release=max(.75 if quick else .5 if self.scramble else 1.53,hold),
                             auto=R.uniform(.37,.94))
 
     def engaged(self,i):
@@ -779,14 +831,16 @@ class Seven:
         timed=(.12<=self.t<=.65 if move=='swim' else .52<=self.t<=1.2)
         success=self.magic(1-self.attack,i).get('rip',False) or R.random()<clamp((.77 if timed else .25)-.38*b['edge'],.1,.95)
         change=(-.52 if move=='swim' else -.64) if success else .24
-        floor=.45 if self.scramble else 1.43 if i>=4 else 1.75
+        floor=.75 if self.magic(1-self.attack,i).get('shed',0)>1 else .45 if self.scramble else 1.43 if i>=4 else 1.75
         b['release']=max(floor,self.t+.18,b['release']+change)
         self.moves[i]=(move,self.t,success)
 
     def pressure(self,i,p,carrier,manual,dt):
         # A safety or corner cutting straight through the pocket gets chipped.
         if i<4 and not self.runner and not self.scramble and not self.ball and i not in self.blocks:
-            nearest=min(range(4,7),key=lambda j:distance(p,self.o[j]))
+            line=[j for j in range(4,7) if j not in self.receivers() and not self.trapped(j)]
+            if not line:return False
+            nearest=min(line,key=lambda j:distance(p,self.o[j]))
             if p[0]<=self.x+3 and (distance(p,self.o[nearest])<3.8 or abs(p[1]-25)<6.5):
                 self.assign(i,nearest)
         if not self.engaged(i):return False
@@ -858,18 +912,27 @@ class Seven:
                 if elapsed<power.get('burst',0):
                     speed=max(speed,self.speed(self.runner)*power['speed'])
             if any('snare' in p and distance(self.d[i],carrier)<6 for i,p in rushers.items()):speed*=.6
+            if self.trapped(self.runner):speed=0
             carrier[0]=max(-9,carrier[0]+dx*dt*speed)
             carrier[1]+=dy*dt*speed
             if not running and carrier[0]>self.x:
                 self.start_run()
                 running=True
             if carrier[0]>=100 or not 0<carrier[1]<50:return self.end('Out of bounds',carrier[0])
-        for i in range(1,4):
+        eligible=self.receivers()
+        for i in eligible:
             if self.runner==i:continue
+            if self.trapped(i):
+                self.route_bonus[i]-=dt
+                continue
             p=self.o[i]
             if self.ball and i==self.ball[0]:
                 target=self.ball[3]
                 eta=max(0,self.ball[1]+self.ball[4]-t)
+                if self.portal:
+                    if eta<=self.ball[4]*.48:p[:]=target
+                    else:chase(p,self.portal[1],self.speed(i),dt)
+                    continue
                 gap=distance(p,target)
                 track=1.04*max(q.get('track',1) for q in powers)
                 if gap>1 and gap>self.speed(i)*track*eta*.92:
@@ -885,6 +948,7 @@ class Seven:
                 self.o[i]=self.path(i,t)
         # Blockers turn upfield for the runner once the pocket breaks.
         for i in range(4,7):
+            if i in eligible or self.trapped(i):continue
             p=self.o[i]
             if running:
                 if not self.engaged(i) and p[0]<carrier[0]-1:
@@ -954,7 +1018,9 @@ class Seven:
             p[1]=clamp(p[1],0,50)
             reach=(2.9 if self.dive and self.tackle==i else 1.55)+rusher.get('radius',0)
             if not self.ball and distance(p,carrier)<reach and not self.evade:
-                if i>=4 and self.powers[1-self.attack][i]:
+                if self.signature_rule(1-self.attack,i).get('cage'):
+                    self.earn(1-self.attack,i,'Lockout')
+                elif i>=4 and self.powers[1-self.attack][i]:
                     self.earn(1-self.attack,i,self.powers[1-self.attack][i]['name'])
                 if not running:
                     if not self.trying:
@@ -973,8 +1039,14 @@ class Seven:
             grip=max(q.get('grip',0) for q in powers)
             edge=(defense[k]['def']-off[i]['skill'])*.005-max(grip,.13 if boosted else 0)
             pick=pick_chance(defense[k]['def'],off[i]['skill'],gap,max(grip,.13 if boosted else 0))
+            if self.portal:
+                self.o[i][:]=point
+                if not any(p.get('fx')=='admin' for p in powers) and R.random()>=.97:return self.end('Incomplete')
+                miss=0
+                covered=False
             if covered and (miss>(3.65 if boosted else 2.4)+extra or R.random()<pick):
                 if not self.trying:self.stats[1-self.attack]['picks']+=1
+                self.earn(1-self.attack,k,'Lockout')
                 return self.end('Intercepted!',turn=20 if point[0]>=100 else 100-point[0])
             if miss>1.26+off[i]['skill']*.018+boosted*1.18+extra or (covered and R.random()<clamp(.22+edge,.04,.43)):
                 return self.end('Incomplete')
@@ -983,7 +1055,8 @@ class Seven:
             if not self.trying:
                 self.stats[self.attack]['completions']+=1
                 self.earn(self.attack,0,self.move_name(self.attack,0,'Cannon'))
-                self.earn(self.attack,i,self.move_name(self.attack,i,'High Point'))
+                if not self.signature_rule(self.attack,i).get('cage'):
+                    self.earn(self.attack,i,self.move_name(self.attack,i,'High Point'))
             self.caught_at=self.t
             self.evade=max(.14,*(p.get('phase',0) for p in powers))
             self.note='Caught!'
@@ -1011,6 +1084,9 @@ class Seven:
         controlled=self.control(side)
         burst=[[s,i] for s in (0,1) for i in range(7) if self.bursting(s,i)]
         return dict(stage=self.stage,show=self.show(),fx=fx,burst=burst,
+            minions=self.can_minions(),eligible=self.receivers() if side==self.attack else [],
+            cage=self.cage if self.stage=='live' and self.t<1.25 else None,
+            portal=self.portal if self.stage=='live' and self.ball else None,
             dashes=self.charges[side][controlled],canDash=self.can_dash(side,controlled),attack=self.attack,score=self.score,yards=self.yards,stats=self.stats,
             x=self.x,line=self.line,down=self.down,o=packed(self.o),d=packed(self.d),runner=self.runner,
             target=self.ball[0] if ball else None,ball=ball,land=self.ball[3] if ball else None,origin=self.ball[2] if ball else None,
