@@ -1,7 +1,6 @@
 """Authoritative short-field football, live races and timing games."""
 import asyncio
 import json
-import math
 import random
 import secrets
 from contextlib import suppress
@@ -11,16 +10,12 @@ from aiohttp import web, WSMsgType
 
 from club_league import arrange, EAST
 from sevens import Seven
+from club_arcade import Series, phrase
 from club_store import member, move, now, one, require, get_lineup, Problem, mint
 
 R=random.SystemRandom()
-WORDS="blitz block break catch chain chase coach drive field first flame guard hands heave juke line pass play punt read route sack score snap speed spike squad throw tight touch win yard zone".split()
 CODES='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 MODES=('seven','dash','kick','read')
-
-
-def phrase():
-    return ' '.join(R.sample(WORDS,14))[:40]
 
 
 def campaign(db,u,league):
@@ -62,9 +57,13 @@ class Match:
         self.scores=[0,0]
         self.progress=[0,0]
         self.moves=[0,0]
-        self.last=[0,0]
+        self.next_key=[0,0]
+        self.typed=[0,0]
+        self.clean=[0,0]
         self.winner=None
         self.sent={}
+        self.splits=[[],[]]
+        self.typos=[0,0]
 
     def begin(self,store):
         with store.transaction() as db:
@@ -77,63 +76,49 @@ class Match:
                         require(played<12,'Solo challenge limit reached. Free play is still open.')
                     move(db,side['uid'],-self.fee,'Solo challenge' if self.solo else 'Arcade entry')
                 db.execute('INSERT INTO pending VALUES(?,?,?,?,?)',(side['key'],side['uid'],self.fee,self.mode,now()))
+        self.start()
+
+    def start(self):
         self.playing=True
         self.started=time.monotonic()
         if self.mode=='seven':self.seven=Seven(self.sides,self.solo)
         if self.mode=='dash':self.text=phrase()
         if self.mode in ('kick','read'):
-            self.round=0
-            self.points=0
-            self.new_round()
-
-    def new_round(self):
-        self.feedback=''
-        self.open_at=self.clock+(1.1 if self.round else 2.1)
-        self.target=R.uniform(.19,.81)
-        self.wind=R.choice((-1,1))*R.uniform(.02,.12)
-        self.free=R.randrange(3)
-        self.signal=R.uniform(.6,1.8)
-        self.fired=False
-
-    def meter(self):
-        return .5+.49*math.sin(max(0,self.clock-self.open_at)*(3.4+self.round*.46)-1.57)
-
-    def attempt(self,n):
-        if self.fired or self.clock<self.open_at:return
-        self.fired=True
-        self.next_at=self.clock+1.15
-        if self.mode=='kick':
-            self.mark=self.meter()+self.wind
-            err=abs(self.mark-self.target)
-            made=err<=.105
-            self.feedback=('Good!' if made else 'Wide left' if self.mark<self.target else 'Wide right')
-            if made:self.points+=3
-        else:
-            lag=self.clock-self.open_at-self.signal
-            made=n==self.free and 0<=lag<=1.5
-            self.feedback=(f'Complete · {round(lag*1000)} ms' if made else 'Too early' if lag<0 else 'Covered')
-            if made:self.points+=max(10,100-round(lag*60))
-        self.scores[0]=self.points
+            self.series=Series(self.mode,len(self.sides),self.scores)
 
     def input(self,i,data):
         if not self.playing or self.done:return
         op=data.get('op')
         n=data.get('n')
         if type(n) is not int:n=-2
-        self.moves[i]+=1
-        if self.mode=='seven':self.seven.input(i,op,n,data)
+        if self.mode=='seven':
+            self.moves[i]+=1
+            self.seven.input(i,op,n,data)
         elif self.mode=='dash' and op=='type':
             elapsed=time.monotonic()-self.started-3
             j=self.progress[i]
-            if elapsed<0 or j>=40 or data.get('at')!=j or self.text[j]!=data.get('key'):return
-            if elapsed<(j+1)*.045 or elapsed-self.last[i]<.012:return
-            self.last[i]=elapsed
+            if not 0<=elapsed<90 or j>=40:return
+            self.typed[i]+=1
+            if data.get('at')!=j:return
+            if self.text[j]!=data.get('key'):
+                self.typos[i]+=1
+                self.clean[i]=0
+                return
+            # Allow a few keys to arrive in the same packet without permitting
+            # a whole phrase at once. Keep the overall speed ceiling.
+            if elapsed<(j+1)*.045 or self.next_key[i]>elapsed+.135:return
+            self.moves[i]+=1
+            self.next_key[i]=max(elapsed,self.next_key[i])+.045
+            self.clean[i]+=1
             self.progress[i]+=1
+            self.clock=elapsed+3
+            if self.progress[i]%10==0:self.splits[i].append(round(1000*elapsed))
             if j==39:
                 self.scores[i]=max(1,90000-round(1000*elapsed))
                 self.winner=1 if self.solo and self.fee and elapsed>15 else i
                 self.done=True
-        elif op=='tap' and self.mode in ('kick','read'):self.attempt(n)
+        elif self.mode in ('kick','read') and self.series.input(i,data,time.monotonic()-self.started):
+            self.moves[i]+=1
 
     def tick(self,dt):
         self.clock=time.monotonic()-self.started
@@ -146,41 +131,40 @@ class Match:
                 self.winner=None if outcome[0]==outcome[1] else int(outcome[1]>outcome[0])
                 self.done=True
         if self.mode=='dash' and self.clock>=93:
+            if self.solo:self.winner=1
             if not self.solo and self.progress[0]!=self.progress[1]:self.winner=int(self.progress[1]>self.progress[0])
             self.done=True
-        if self.mode in ('kick','read'):
-            if not self.fired and self.clock>self.open_at+(5 if self.mode=='kick' else self.signal+1.5):
-                self.fired=True
-                self.feedback='Time expired'
-                self.next_at=self.clock+1
-                self.mark=-1
-            if self.fired and self.clock>self.next_at:
-                self.round+=1
-                if self.round>=5:
-                    self.winner=0 if self.points>=(9 if self.mode=='kick' else 225) else 1
-                    self.done=True
-                else:self.new_round()
+        if self.mode in ('kick','read') and self.series.tick(self.clock):
+            self.winner=self.series.winner()
+            self.done=True
 
     def view(self,i,initial=False):
         if not self.playing:return dict(type='wait',code=self.code if self.kind=='private' else '',mode=self.mode,fee=self.fee)
-        output=dict(type='game',mode=self.mode,side=i,solo=self.solo,fee=self.fee)
+        output=dict(type='game',mode=self.mode,side=i,solo=self.solo,fee=self.fee,demo=self.demo)
         if initial:
             output['sides']=[dict(name=s['name'],team=s['team'],away=s['away'],
                 cards=[c['id'] for c in arrange(s['players'])] if s['players'] else [],
                 gear=[c.get('gear',{}) for c in arrange(s['players'])] if s['players'] else []) for s in self.sides]
         if self.mode=='seven':output.update(self.seven.view(i))
-        elif self.mode=='dash':output.update(text=self.text if self.clock>=3 else '',progress=self.progress,time=round(self.clock-3,2))
-        else:
-            elapsed=self.clock-self.open_at
-            output.update(turn=min(5,self.round+1),points=self.points,message=self.feedback,
-                ready=elapsed>=0 and not self.fired,wait=round(-elapsed,1),target=self.target,wind=self.wind,meter=self.meter(),
-                mark=getattr(self,'mark',-1) if self.fired else -1,free=self.free if elapsed>=self.signal else -1)
+        elif self.mode=='dash':
+            output.update(text=self.text if self.clock>=3 else '',progress=self.progress,time=round(self.clock-3,3),
+                          splits=self.splits[i],typos=self.typos[i],typed=self.typed[i],clean=self.clean[i])
+        else:output.update(self.series.view(i,self.clock))
         return output
+
+    def recap(self,i):
+        if self.mode=='dash':
+            return dict(progress=self.progress,typos=self.typos[i],splits=self.splits[i],
+                        time=round(max(0,self.clock-3),3))
+        return dict(rounds=self.series.history[i],scores=self.scores)
 
     def finish(self,store,league,forfeit=None,refund=False):
         self.done=True
         if forfeit is not None:self.winner=1-forfeit
         results=[]
+        if self.demo and self.mode!='seven':
+            return [dict(type='end',mode=self.mode,title='Practice complete',demo=True,
+                         detail='',earned=0,**self.recap(0))]
         if self.demo:
             title='Exhibition over' if forfeit is not None else 'Victory' if self.winner==0 else 'Defeat' if self.winner==1 else 'Draw'
             return [dict(type='end',title=title,earned=0,mode='seven',detail='Free exhibition',
@@ -201,11 +185,11 @@ class Match:
                     value=self.scores[i]
                     desc=f"{(90000-value)/1000:.3f} s" if value else f'{self.progress[i]} of 40 yards'
                 else:
-                    value=self.scores[0]
+                    value=self.scores[i]
                     desc=str(value)+' pts'
                 if refund:earned=self.fee
                 elif self.fee and won:earned=2*self.fee
-                elif draw and self.fee and self.mode=='seven':earned=self.fee
+                elif draw and self.fee and (not self.solo or self.mode=='seven'):earned=self.fee
                 if not refund and forfeit is None and self.moves[i] and (value or won):
                     db.execute('INSERT INTO records(owner,mode,score,ts,detail) VALUES(?,?,?,?,?)',(uid,self.mode,value,now(),desc))
                     midnight=int(datetime.now(EAST).replace(hour=0,minute=0,second=0,microsecond=0).timestamp())
@@ -221,9 +205,12 @@ class Match:
                     db.execute('UPDATE members SET campaign=? WHERE id=?',(json.dumps(self.season),uid))
                     if self.season['final']:desc+=' · '+self.season['final']
                 title='Interrupted' if refund else 'Draw' if draw else 'Victory' if won else 'Missed the time' if self.mode=='dash' and self.solo else 'Defeat'
+                if self.mode=='dash' and self.solo and not self.fee and won and not refund:title='Finished'
+                if self.mode=='dash' and self.solo and not value and not refund:title='Time expired'
                 if forfeit is not None:title='Forfeit' if i==forfeit else 'Opponent left'
                 results.append(dict(type='end',title=title,detail=desc,earned=earned,mode=self.mode))
                 if self.mode=='seven':results[-1].update(score=self.seven.score,stats=self.seven.stats,scoring=self.seven.scoring)
+                else:results[-1].update(**self.recap(i))
         return results
 
 
@@ -239,6 +226,17 @@ class Arena:
     def enter(self,token,d):
         league=self.club.league
         mode,kind=d.get('mode'),d.get('kind')
+        if mode in ('kick','read') and kind!='resume':
+            require(d.get('arcade')==2,'Refresh GFA Club for the new arcade controls.')
+        if mode in ('dash','kick','read') and kind=='demo':
+            require(not d.get('paid') and sum(g.demo for g in self.games.values())<64,
+                    'Practice is full. Try again soon.')
+            uid='practice-'+mint()
+            team=d.get('team') if d.get('team') in league.current else 'pink-kangaroos'
+            match=Match(mode,kind,0,dict(uid=uid,name='Guest',team=team,away=False,players=[]))
+            match.start()
+            self.games[uid]=match
+            return uid
         if mode=='seven' and kind=='demo':
             # Guest games have no member, stakes, journal, record or progress.
             require(sum(g.demo for g in self.games.values())<64,'Practice fields are full. Try again soon.')
@@ -252,9 +250,7 @@ class Arena:
                 return dict(uid=owner,name=league.teams[team]['name'],team=team,away=not owner,players=players)
             match=Match(mode,kind,0,exhibition(tid,uid))
             match.sides.append(exhibition(opponent,None))
-            match.seven=Seven(match.sides,True)
-            match.playing=True
-            match.started=time.monotonic()
+            match.start()
             self.games[uid]=match
             return uid
         with self.club.store.transaction() as db:
@@ -264,13 +260,14 @@ class Arena:
                 require(mode==self.games[uid].mode,'Finish your other game first.')
                 return uid
             require(mode in MODES and kind in ('solo','season','quick','private','join'))
-            require(kind=='solo' or mode in ('dash','seven'))
             require(kind!='season' or mode=='seven')
             fee=25 if d.get('paid') is True else 0
             require(u['balance']>=fee,'This event needs 25 coins.')
             require(mode!='seven' or u['favorite'],'Choose your free starters first.')
             side=dict(uid=uid,key=mint(),name=u['handle'],team=u['kit'],away=u['away'],
                       players=get_lineup(db,u,league) if mode=='seven' else [])
+            if mode!='seven' and u['favorite']:
+                with suppress(Problem):side['players']=get_lineup(db,u,league)
             match=Match(mode,kind,fee,side)
             if kind=='season':
                 match.season=campaign(db,u,league)

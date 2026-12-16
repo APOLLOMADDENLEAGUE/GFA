@@ -20,6 +20,14 @@ A starter gives two selected current cards and five random 56–68 OVR cards. Al
 
 Open /club/#sevens for the game menu. Exhibitions use temporary rosters without coins, records or campaign changes. The server runs four 45-second quarters, switches possession at halftime and breaks ties on total yards. Touchdowns include the extra point. Solo games support pause and slower aiming. Live routes are private to the offense. A device-local play slot stores formation and route offsets. The server validates movement, throws, coverage and routes. Games close after 45 minutes. Season mode uses 15 regular games and an eight-win playoff threshold. All-time rosters use linked editions, with reserves for short rosters. Five historical teams have no player links and appear only in the uniform shop. Player art falls back to team marks. Uniform designs use team colors.
 
+Open `/club/#dash`, `/club/#kick` or `/club/#read` for the arcade. Visitors can practice without a record, coins or account. Signed-in players can play solo, enter a quick match or share a private room code. Both players must choose the same game and entry. Free play rewards are capped at 300 per day across all games. Optional 25-coin challenges pay 50 total to the winner and return both entries on an online tie. The solo challenge limit is 12 per day.
+
+- 40-Yard Dash uses 40 characters with 10-yard splits. Type on the touch keyboard or use a physical keyboard. Free races show personal-best pace. The challenge target is 15 seconds. At 90 seconds the online leader wins or equal progress draws.
+- Uprights uses five shots from 25 to 53 yards. Aim one tick into the wind per unit. Hold the kick button or Space and release in the green band. Three makes win a solo challenge.
+- Pocket Read uses five timed passing plays. Select a lane or press 1–3 when a defender pulls away. Faster completions earn more points. Score 225 to win solo.
+
+The server runs a shared clock, selects the same conditions for both players, measures kick power and only discloses the open receiver when coverage breaks. Kicking and passing clients send `arcade: 2` when joining.
+
 ## Validation
 
 From the repository root run `python3 -m unittest discover -s bot/tests`. The Club tests use temporary databases, two live socket clients, the repository's official league fixtures and a simulated Discord exchange. Run the existing league validations in .github/workflows/validate-stats.yml as well.

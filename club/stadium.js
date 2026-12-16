@@ -52,6 +52,16 @@ const Stadium=(()=>{
     const rise=sprint?Math.round(Math.abs(swing)*2):0;
     c.translate(27,50-rise);
     function leg(side){
+      if(pose==='kick'&&side===1){
+        const a=(f/7)*2.16-.72;
+        const kneeX=-2+Math.round(9*Math.sin(a)),kneeY=-14+Math.round(8*Math.cos(a));
+        const toeX=kneeX+Math.round(10*Math.sin(1.44*a)),toeY=kneeY+Math.round(8*Math.cos(1.44*a));
+        l(-2,-14,kneeX,kneeY,7,ink);l(kneeX,kneeY,toeX,toeY,5,ink);
+        l(-2,-14,kneeX,kneeY,5,pants);l(kneeX,kneeY,toeX,toeY,3,kit);
+        r(toeX-2,toeY-3,7,5,ink);r(toeX-1,toeY-2,5,3,u.goldCleats?'#ffbf15':white);
+        r(toeX,toeY-2,3,1,u.goldCleats?'#fff19b':gl);
+        return;
+      }
       const direction=sprint?side*swing:side*.5,x=Math.round(direction*8)-2+(sprint&&Math.abs(swing)<.25?side*2:0);
       const kneeY=-7-Math.round(Math.max(direction,0)*3);
       const footX=x-Math.round(sprint?4-3*direction+Math.max(0,side*Math.cos(phase))*4:1);
@@ -75,6 +85,7 @@ const Stadium=(()=>{
     function arm(side){
       const far=side===-1,x=far?4:-6,angle=side*swing;
       let ex=x-Math.round(angle*6),ey=-18,hx=ex+5,hy=-16-Math.round(Math.max(0,-angle)*5);
+      if(pose==='kick'){ex=x+(far?5:-4);ey=-20;hx=ex+(far?3:-4);hy=-23}
       if(pose==='idle'){ex=x*1.5;hx=ex+2;hy=-14}
       if(held&&!far){ex=-6;ey=-18;hx=6;hy=-18}
       if(held&&far){ex=8;ey=-19;hx=10;hy=-21}
@@ -370,5 +381,5 @@ const Stadium=(()=>{
       return [bound((e.clientX-b.left)*W/b.width/k+left,-9,108),bound(((e.clientY-b.top)*H/b.height-offset)/v,.4,49.6)];
     }};
   }
-  return {field,banner,portrait,uniform,colors,picture};
+  return {field,banner,portrait,uniform,colors,picture,skyline,drawPlayer,football};
 })();
