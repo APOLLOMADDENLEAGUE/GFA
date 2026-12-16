@@ -1,0 +1,344 @@
+'use strict';
+const $=q=>document.querySelector(q), main=$('#main'),modal=$('#modal');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const local=['127.0.0.1','localhost'].includes(location.hostname);
+const API=(local?location.origin:'https://gfa-discord-bot-production.up.railway.app')+'/club/';
+const key='gfa-club-v1', token=()=>sessionStorage.getItem(key), random=()=>crypto.randomUUID();
+const fmt=n=>Number(n).toLocaleString('en-US'), coins=n=>`<span class="coins"><b>G</b> ${fmt(n)}</span>`;
+const dateTime=n=>new Date(n*1000).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const btn=(a,t,v='',cls='',disabled=false)=>`<button type="button" data-a="${esc(a)}" data-v="${esc(v)}" class="${cls}" ${disabled?'disabled':''}>${t}</button>`;
+const tabs=(a,items,selected)=>`<div class="tabs">${Object.entries(items).map(([k,name])=>btn(a,name,k,k===String(selected)?'active':'')).join('')}</div>`;
+const opt=(v,t,selected=false)=>`<option value="${esc(v)}" ${selected?'selected':''}>${esc(t)}</option>`;
+const modes={seven:'GFA Sevens',dash:'40-yard dash',kick:'Uprights',read:'Pocket read'};
+const pages={play:'Play',squad:'My team',picks:'Picks',market:'Auctions',shop:'Shop',profile:'Profile'};
+let L,S,me,route='play',tab='team',leader='dash',shopTab='Background',filter='',edition='',limit=30;
+let starterTeam='',chosen=[],swapping=null,busy=false,noticeTimer,oauth,skew=0;
+const epoch=()=>Math.floor(Date.now()/1000)+skew;
+const team=k=>L.teams[k]||{name:'GFA',color:'#254981',trim:'#141927',logo:'/assets/logo.png'};
+const logo=(k,cls='logo')=>team(k).logo?`<img class="${cls}" alt="" loading="lazy" src="${esc(team(k).logo)}">`:`<span class="${cls} mono">${esc(team(k).name.slice(0,2))}</span>`;
+function toast(t){
+  if(modal.open){
+    let note=modal.querySelector('.notice');
+    if(!note){note=document.createElement('div');note.className='notice';note.setAttribute('role','alert');modal.prepend(note)}
+    note.textContent=t;modal.scrollTop=0;return;
+  }
+  const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>el.hidden=true,4600);
+}
+function dialog(title,content,cls=''){
+  modal.className=cls;
+  modal.innerHTML=`<div class="row"><h2>${esc(title)}</h2>${btn('close','✕','','icon')}</div>${content}`;
+  if(!modal.open)modal.showModal();
+  modal.scrollTop=0;
+}
+async function api(path,data){
+  const headers={};
+  if(token())headers.Authorization='Bearer '+token();
+  if(data)headers['Content-Type']='application/json';
+  const response=await fetch(API+path,{method:data?'POST':'GET',headers,body:data?JSON.stringify(data):undefined,cache:'no-store'});
+  const out=await response.json().catch(()=>({error:'Could not reach GFA Club. Try again.'}));
+  if(!response.ok){
+    if(response.status===401){sessionStorage.removeItem(key);me=null;if(L&&S)render()}
+    throw new Error(out.error||'Could not complete this request.');
+  }
+  return out;
+}
+function setState(state){S=state;me=S.me;skew=S.now-Math.floor(Date.now()/1000)}
+async function refresh(){
+  try{setState(await api('state'))}catch(e){if(!token())setState(await api('state'));else throw e}
+}
+async function action(op,d={}){
+  if(busy)throw Error('Finishing your last action…');
+  if(!me){signIn();throw Error('Sign in to continue.')}
+  busy=true;
+  try{
+    const out=await api('action',{op,nonce:random(),...d});setState(out);
+    modal.close();render();return out.result;
+  }finally{busy=false}
+}
+function signIn(kind='signup'){
+  const create=kind==='signup',recover=kind==='recover',discord=kind==='discord';
+  dialog(discord?'Choose your username':recover?'Recover account':create?'Join GFA Club':'Welcome back',`
+    ${!discord&&!recover?btn('discord','Continue with Discord','','discord full')+'<div class="divider">or use your email</div>':''}
+    <form id="auth" data-kind="${kind}">
+    ${create||discord?`<label>Username<input required name="handle" autocomplete="username" maxlength="20" pattern="[a-zA-Z0-9_]{3,20}" value="${discord?esc(oauth.suggestion.replace(/[^a-z0-9_]/gi,'').slice(0,20)):''}" placeholder="3–20 letters, numbers or _"></label>`:''}
+    ${!discord?`<label>Email<input type="email" name="email" autocomplete="email" placeholder="name@gmail.com" required maxlength="254"></label>
+    ${recover?'<label>One-use recovery code<input name="key" required></label>':''}
+    <label>${recover?'New password':'Password'}<input name="password" required type="password" minlength="10" maxlength="128" autocomplete="${create||recover?'new-password':'current-password'}" placeholder="At least 10 characters"></label>`:''}
+    <p>${create||discord?'Start with '+coins(L.start)+' and a free team. Your username, lineup, profile style and scores are public. Coins are for play only.':recover?'The new recovery code will replace the previous one.':'Use your GFA Club login.'}</p>
+    <button class="primary full">${recover?'Reset password':create||discord?'Create account':'Sign in'}</button></form>
+    <div class="row">${btn('signin',create||recover?'Already a member? Sign in':'Create account',create||recover?'login':'signup','text')}
+    ${!create&&!recover&&!discord?btn('signin','Forgot password?','recover','text'):''}</div>`);
+}
+async function auth(data){
+  if(busy)return;
+  busy=true;
+  try{
+    if(data.op==='discord')Object.assign(data,{code:oauth.code,verifier:oauth.verifier,link:oauth.link});
+    const result=await api('auth',data);
+    if(result.choose){oauth.suggestion=result.suggestion;return signIn('discord')}
+    if(data.op==='logout'){sessionStorage.removeItem(key);chosen=[];starterTeam='';clearSlip();route='play';history.replaceState(null,'','#play')}
+    else sessionStorage.setItem(key,result.token);
+    modal.close();await refresh();render();
+    if(result.recovery){
+      dialog('Save your recovery code',`<p>Keep this private. This one-use code is how you can reset your password. GFA does not email reset links.</p><code>${esc(result.recovery)}</code>${btn('copy','Copy code',result.recovery,'full')}${btn(me.favorite?'close':'start','I saved it · Continue','','primary full')}`);
+    }else if(me&&!me.favorite)starter();
+  }finally{busy=false}
+}
+async function discord(){
+  const verifier=random()+random();
+  sessionStorage.setItem('club-verifier',JSON.stringify({verifier,link:!!me}));
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
+  location.assign(API+'discord?challenge='+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''));
+}
+function card(id,a='card',v=id,extra=''){
+  const c=L.cards[id];if(!c)return '';
+  const t=team(c.team);
+  return `<button type="button" data-a="${a}" data-v="${esc(v)}" class="card ${extra}" style="--team:${esc(t.color)};--accent:${esc(t.trim)}" aria-label="${esc(c.name)} · ${c.ovr} · ${c.season==='I'?'Season I':'Archive '+c.season}">
+  <span class="face">${c.photo?`<img loading="lazy" src="${esc(c.photo)}" alt="">`:logo(c.team,'emblem')}</span>
+  <span class="rating">${c.ovr}<small>${esc(c.pos)}</small></span>${logo(c.team,'stamp')}
+  <span class="identity"><small>${c.season==='I'?'Season I':'Archive '+c.season}</small><b>${esc(c.name)}</b></span>
+  <span class="traits">${['skill','speed','def'].map(k=>`<span><b>${c[k]}</b> ${k.toUpperCase()}</span>`).join('')}</span></button>`;
+}
+const asset=id=>me.inventory.find(x=>x.id===id);
+function inspect(id,instance){
+  const c=L.cards[id],a=instance?asset(instance):null;
+  dialog(c.name,`<div class="inspect">${card(id)}<div><b>${esc(team(c.team).name)}</b>
+  <p>${esc(c.source)} · ${c.gp} games</p><div class="stats">${Object.entries(c.stats).filter(([k,v])=>v).map(([k,v])=>`<span>${esc(k)} <b>${fmt(v)}</b></span>`).join('')||'Base ratings'}</div></div></div>
+  <p>Ratings compare production per game with the same role and season. Small samples get less weight. Roster-only cards start at 55.</p>
+  ${a?(me.lineup.includes(a.id)?btn('swap','Swap this player',a.id,'primary full'):a.listing?'On the auction block':a.bound?'Starter · Stays in your collection':btn('list','List for auction',a.id,'primary full')):''}`);
+}
+function jersey(id,away){
+  const t=team(id);
+  return `<span class="jersey" style="--kit:${away?'#f5f8ff':t.color};--band:${away?t.color:t.trim}">${logo(id)}</span>`;
+}
+function starter(){
+  if(!me)return signIn();
+  if(me.favorite)return go('squad');
+  if(!starterTeam)return dialog('Pick a Season I team',`<p>Your team sets your season opponents. Both uniforms and two players from its roster are free.</p>
+  <div class="teams">${L.current.map(k=>btn('team',logo(k)+esc(team(k).name),k)).join('')}</div>`,'wide');
+  const roster=Object.values(L.cards).filter(c=>c.season==='I'&&c.team===starterTeam);
+  dialog(team(starterTeam).name,`<div class="row"><div>${btn('team','← Teams','','text')}<p>Pick any two. Five random players rated 56–68 complete your seven. Starter cards stay with you.</p></div><div class="kits">${jersey(starterTeam,0)}${jersey(starterTeam,1)}</div></div>
+    <div class="cards">${roster.map(c=>card(c.id,'choose',c.id,chosen.includes(c.id)?'selected':'')).join('')}</div>
+    <div class="stick">${btn('openStarter',chosen.length===2?'Open my starter pack':'Select '+(2-chosen.length)+' more','','primary full',chosen.length!==2)}</div>`,'wide');
+}
+function reveal(cards,starter=false){
+  dialog(starter?'Your first seven':'Pack opened',`<div class="cards reveal">${cards.map(k=>card(k)).join('')}</div>
+    ${btn('go','View my team','squad','primary full')}`,'wide');
+}
+function profileBanner(m){
+  const bg=m.banner.slice(3),plate=m.plate.slice(6);
+  return `<div class="banner ${esc(bg)}" style="--team:${team(m.kit).color}">${logo(m.kit,'shield')}<div><small>${esc(L.cosmetics[m.plate][0])}</small>
+  <h2 class="plate ${esc(plate)}">${esc(m.handle)}</h2></div></div>`;
+}
+function ranks(){
+  const rows=S.boards[leader];
+  return `<div class="row"><h2>Club leaders</h2><select aria-label="Leaderboard" id="leader">${Object.entries({...modes,pick:'Pick’em'}).map(([k,t])=>opt(k,t,leader===k)).join('')}</select></div>
+    <p>${leader==='dash'?'Fastest time':leader==='pick'?'Correct winners this season':'Best single-game score'}</p>
+    ${rows.length?rows.map((m,i)=>btn('public',`<b>${i+1}</b>${logo(m.kit)}<span class="plate ${esc(m.plate.slice(6))}">${esc(m.handle)}</span><strong>${leader==='dash'?((90000-m.score)/1000).toFixed(3)+' s':m.score}</strong>`,m.handle,'rank')).join(''):'<div class="empty">First place is up for grabs.</div>'}`;
+}
+function lobby(){
+  const have=me?.favorite;
+  const hero=have?me.lineup.map(i=>asset(i)?.card).sort((a,b)=>L.cards[b].ovr-L.cards[a].ovr).slice(0,3):['I:csn','I:pulzy','I:mvp'];
+  return `<section class="hero"><div class="intro"><div class="eyebrow">7 on 7 &nbsp; / &nbsp; GFA originals</div><h1>GFA <i>Sevens</i></h1>
+  <p>${have?'Take your seven through a full season, challenge an all-time team or play another coach online.':'Pick two stars from your favorite Season I roster. Open your free pack and take the field.'}</p>
+  <div class="actions">${btn(have?'game':'start',have?'Play Sevens →':'Build my seven →','seven','primary')+btn('go','Browse cards','collection','glass')}</div></div>
+  <div class="fan">${hero.map(id=>card(id)).join('')}</div></section>
+  <div class="row"><h2>Arcade</h2>${me?.daily?btn('daily','Claim daily '+coins(100),'','quiet'):''}</div>
+  <div class="minis">${Object.entries(modes).slice(1).map(([k,t],i)=>btn('game',`<span class="eyebrow">${i===0?'Solo + online':'Solo challenge'}</span><strong>${t}</strong><span>${['Type to sprint','Beat the wind','Find the open man'][i]} &nbsp; →</span><span class="art">${art(k)}</span>`,k,'mini '+k)).join('')}</div>
+  <div class="split"><section class="panel">${ranks()}</section><section class="panel">${previewPicks()}</section></div>`;
+}
+function art(mode){
+  const path={kick:'M58 120V68 Q58 60 51 60H22V6 M52 60H94V6',dash:'M54 29L86 31 93 48 M80 32L60 63 81 76 65 104 M61 59L37 76 11 72 M8 35H32 M1 51H20',read:'M16 95V50Q16 36 35 36H66 M54 23L69 36 54 49 M49 101L72 78 97 100 M71 98L96 77'}[mode];
+  return `<svg viewBox="0 0 114 115" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/>${mode==='dash'?'<circle cx="93" cy="12" r="10" fill="currentColor"/>':mode==='read'?'<circle cx="93" cy="35" r="10"/>':'<ellipse cx="53" cy="27" rx="8" ry="15" transform="rotate(31 53 27)"/>'}</svg>`;
+}
+
+function squad(){
+  return `<div class="row"><h1>My team</h1>${btn('game','Play Sevens','seven','primary')}</div>
+  ${tabs('tab',{team:'Lineup',collection:'Card library',season:'Season'},tab)}
+  ${tab==='collection'?library():!me?.favorite?`<section class="panel"><h2>Start your team</h2><p>Pick a Season I team and two stars. The pack includes five more players and both uniforms.</p>${btn('start','Free starter pack','','primary')}</section>`:tab==='season'?season():lineup()}`;
+}
+function lineup(){
+  const bench=me.inventory.filter(x=>!me.lineup.includes(x.id));
+  return `<div class="row"><div><h2>Starting seven</h2><p>Tap a card to swap. Your highest skill QB starts.</p></div>
+    ${btn('go',jersey(me.kit,me.away)+'Change kit','kits','change')}</div>
+    <div class="cards sevenGrid">${me.lineup.map(i=>card(asset(i).card,'asset',i)).join('')}</div>
+    <div class="row"><h2>Bench · ${bench.length}</h2>${btn('pack','Open pack '+coins(L.pack),'','quiet')}</div>
+    <p>Each pack gives three random, tradable editions. All editions have the same chance.</p>
+    <div class="cards">${bench.map(x=>`<div>${card(x.card,'asset',x.id)}${x.listing?'<small>Listed</small>':''}</div>`).join('')}</div>`;
+}
+function season(){
+  const c=me.campaign;
+  return `<section class="panel"><h2>${esc(team(me.favorite).name)} · ${c?.final||'Season mode'}</h2>
+    <p>Play every other Season I team. Win eight of fifteen to enter the three-round playoffs. Your progress saves after every game.</p>
+    ${c?`<strong>${c.wins}–${Math.min(c.results.length,15)-c.wins} regular season</strong>`:''}
+    ${btn('season',!c||c.final?'Start new season':'Play next game','','primary full')}
+    ${c?c.teams.map((k,i)=>`<div class="rank"><b>${i<15?i+1:['QF','SF','Bowl'][i-15]}</b>${logo(k)}<span>${esc(team(k).name)}</span><strong>${c.results[i]?.join(' – ')||(i===c.results.length&&!c.final?'Next':'')}</strong></div>`).join(''):''}</section>`;
+}
+function library(){
+  return `<div class="row"><input id="search" value="${esc(filter)}" placeholder="Find player or team" aria-label="Search editions"><select id="edition" aria-label="Season">${['','I','1','2','3','4'].map(k=>opt(k,!k?'All seasons':k==='I'?'Season I':'Archive '+k,edition===k)).join('')}</select></div><div id="catalog">${results()}</div>`;
+}
+function results(){
+  const cards=Object.values(L.cards).filter(c=>(!edition||c.season===edition)&&
+    (c.name+' '+team(c.team).name).toLowerCase().includes(filter.toLowerCase().trim())).sort((a,b)=>b.ovr-a.ovr);
+  return `<p>${cards.length} player editions · Ranked by overall</p><div class="cards">${cards.slice(0,limit).map(c=>card(c.id)).join('')}</div>${limit<cards.length?btn('more','Show more','','full'):''}`;
+}
+function shop(){
+  return `<h1>Shop</h1>${tabs('shop',{Background:'Backgrounds',Nameplate:'Nameplates',kits:'Uniforms',packs:'Packs'},shopTab)}
+    ${shopTab==='packs'?`<section class="panel"><h2>Three-card pack</h2><p>Three different player editions per pack, equally likely across all ${Object.keys(L.cards).length} editions. You can auction duplicates.</p>${btn('pack','Open for '+coins(L.pack),'','primary')}</section>`:
+    `<div class="shop">${(shopTab==='kits'?Object.keys(L.teams).map(k=>['kit:'+k,[team(k).name,'',L.kit]]):Object.entries(L.cosmetics).filter(([,x])=>x[1]===shopTab)).map(([k,[name,,cost]])=>{
+      const kit=k.startsWith('kit:'),t=k.slice(4),own=me?.items.includes(k)||cost===0;
+      const preview={handle:me?.handle||'GFA',kit:me?.kit||'pink-kangaroos',plate:me?.plate||'plate:base',banner:me?.banner||'bg:night'};
+      if(!kit)preview[k.startsWith('bg:')?'banner':'plate']=k;
+      return `<section class="panel">${kit?`<div class="kits">${jersey(t,false)}${jersey(t,true)}</div>`:profileBanner(preview)}
+      <div class="row"><b>${esc(name)}</b>${own?kit?`<div class="actions">${[0,1].map(n=>btn('kit',n?'Away':'Home',k+'|'+n,me?.kit===t&&me.away===n?'primary':'')).join('')}</div>`:btn('equip',me?.banner===k||me?.plate===k?'Equipped':'Equip',k,'',me?.banner===k||me?.plate===k):btn('buy',coins(cost)+' Buy',k)}</div></section>`
+    }).join('')}</div>`}`;
+}
+function market(){
+  return `<div class="row"><h1>Auctions</h1>${btn('reload','Refresh')}</div>
+    <p>Winning bids are held until the timer ends. An outbid returns your coins immediately. Sellers keep the entire winning bid.</p>
+    <div class="actions">${btn('sell','List a card','','primary')+btn('pack','Get cards '+coins(L.pack))}</div>
+    <div class="shop market">${S.market.map(x=>{
+      const own=x.seller===me?.id;
+      return `<article class="panel">${card(x.card)}<div><b>${esc(L.cards[x.card]?.name)}</b>
+      <p>By ${esc(x.handle)} · Ends ${dateTime(x.ends)}</p><p>${x.buyer===me?.id?'You lead':x.buyer?'Top bid':'Opening bid'} ${coins(x.bid)}</p>
+      ${own?btn('cancel',x.buyer?'Bid received':'Withdraw',x.id,'',!!x.buyer):`<div class="actions">${btn('bid','Bid',x.id)}${btn('buyout','Buy '+coins(x.buyout),x.id,'primary')}</div>`}</div></article>`;
+    }).join('')}</div>${S.market.length?'':'<div class="empty">No live auctions. You can list any tradable card on your bench.</div>'}`;
+}
+function sell(){
+  const eligible=me.inventory.filter(x=>!x.bound&&!x.listing&&!me.lineup.includes(x.id));
+  dialog('Choose a bench card',eligible.length?`<div class="cards">${eligible.map(x=>card(x.card,'list',x.id)).join('')}</div>`:`<p>Open a pack or move a tradable card to the bench first.</p>${btn('go','My team','squad','primary')}`,'wide');
+}
+function saleForm(id){
+  dialog('List '+L.cards[asset(id).card].name,`<form id="sell" data-id="${id}"><label>Opening bid<input name="price" type="number" required min="5" max="99999" value="50"></label>
+    <label>Buy now<input name="buyout" type="number" min="6" max="100000" value="250" required></label><label>Duration<select name="hours">${[1,6,24].map(n=>opt(n,n+' h')).join('')}</select></label>
+    <p>You can withdraw before the first bid. A listed card cannot play.</p><button class="primary full">Post listing</button></form>`);
+}
+function profile(){
+  return `<div class="row"><h1>Profile</h1>${me?btn('logout','Sign out'):btn('signin','Sign in','login')}</div>
+    ${me?`<div class="split"><div>${profileBanner(me)}
+    <div class="row"><h2>${coins(me.balance)}</h2>${me.daily?btn('daily','Claim 100','','primary'):'Daily claimed'}</div>
+    <div class="actions">${btn('go','Customize','shop')}${me.linked?'Discord linked':btn('discord','Link Discord','','discord')}</div>
+    <h2>Recent games</h2>${me.history.map(r=>`<div class="row ruled"><span>${modes[r.mode]}</span><b>${esc(r.detail)}</b></div>`).join('')||'<p>Visit Play to start a game.</p>'}</div>
+    <section class="panel"><h2>Coin history</h2>${me.journal.map(r=>`<div class="row ruled"><span>${esc(r.reason)}<small>${dateTime(r.ts)}</small></span><b class="${r.amount>0?'positive':''}">${r.amount>0?'+':''}${fmt(r.amount)}</b></div>`).join('')}</section></div>`:`<section class="panel"><p>Make a public GFA profile and collect a free starter pack.</p>${btn('signin','Create account','signup','primary')}</section>`}
+    <form id="find" class="row"><input name="name" required placeholder="Find a username" aria-label="Username"><button>View profile</button></form>`;
+}
+async function showPublic(name){
+  const m=await api('profile?name='+encodeURIComponent(name));
+  dialog('Player profile',profileBanner(m)+`<p>Joined ${dateTime(m.created)}</p><div class="cards">${m.cards.map(k=>card(k)).join('')}</div>`+
+    Object.entries(m.best).map(([k,n])=>`<div class="row ruled"><b>${modes[k]}</b>${k==='dash'?((90000-n)/1000).toFixed(3)+' s':n}</div>`).join(''),'wide');
+}
+function go(dest){
+  modal.close();
+  if(dest==='shopPacks'){shopTab='packs';dest='shop'}else if(dest==='kits'){shopTab='kits';dest='shop'}
+  else if(dest==='collection'){tab='collection';dest='squad'}
+  else if(dest==='squad')tab='team';
+  else if(dest==='shop')shopTab='Background';
+  if(!Object.hasOwn(pages,dest))dest='play';
+  if(location.hash.slice(1)!==dest)history.pushState(null,'','#'+dest);
+  route=dest;render();window.scrollTo(0,0);
+}
+function render(){
+  $('nav').innerHTML=Object.entries(pages).map(([k,v])=>`<a href="#${k}" data-a="go" data-v="${k}" ${route===k?'aria-current="page"':''}>${v}</a>`).join('');
+  $('#user').innerHTML=me?btn('go',coins(me.balance)+'<b class="initial">'+esc(me.handle[0].toUpperCase())+'</b>','profile','balance'):
+      btn('signin','Sign in','login','text')+btn('signin','Join free','signup','primary');
+  main.innerHTML=({play:lobby,squad,picks,market,shop,profile})[route]();
+  document.title=pages[route]+' • GFA Club';
+}
+function rules(){
+  dialog('How the club works',`<h3>One profile per person</h3><p>Anyone can join, including GFA players. You may pick your own games. Coins are earned here and have no cash value. No deposits, withdrawals, outside sales, automation or alternate-account farming.</p>
+  <h3>Arcade</h3><p>Free games earn up to 300 coins each day. A 25-coin challenge pays 50 total for a win. You can enter up to 12 solo challenges per day. A Sevens draw returns both entries. Leaving a started match forfeits it. Reconnect within 15 seconds if disconnected. Server restarts return open entries.</p>
+  <h3>League picks</h3><p>1–1,000 coins per ticket. Up to six legs and 300× total return. Missing appearances, unavailable stats, pushes and void games remove that leg. A fully void ticket returns its stake. Posted final scores settle automatically. The commissioner confirms futures.</p>
+  <h3>Privacy</h3><p>GFA stores your login, game activity, picks and transaction history. Your username, lineup, equipped style and high scores are public. Sign out on shared devices. Email sign-in uses a recovery code and does not verify mailbox ownership.</p>`);
+}
+function confirmBuy(op,label,d){
+  if(!me)return signIn();if(op==='pack'&&!me.favorite)return starter();
+  dialog(label,`<p>Available balance &nbsp; ${coins(me.balance)}</p><button id="confirm" class="primary full">Confirm</button>`);
+  $('#confirm').onclick=async()=>{try{const r=await action(op,d);if(r?.cards)reveal(r.cards);else toast('Done')}catch(e){toast(e.message)}};
+}
+
+
+async function click(a,v,b){
+  if(['sell','list','bid','equip','kit','daily'].includes(a)&&!me)return signIn();
+  switch(a){
+    case 'go':return go(v);
+    case 'close':return modal.close();
+    case 'reload':await refresh();render();return toast('Updated');
+    case 'retry':return location.reload();
+    case 'rules':return rules();
+    case 'copy':await navigator.clipboard.writeText(v);b.textContent='Copied';return;
+    case 'signin':return signIn(v);
+    case 'discord':return discord();
+    case 'logout':return auth({op:'logout'});
+    case 'daily':await action('daily');return toast('100 GFA coins added');
+    case 'start':return starter();
+    case 'team':starterTeam=v;chosen=[];return starter();
+    case 'choose':
+      if(chosen.includes(v))chosen=chosen.filter(k=>k!==v);
+      else if(chosen.length<2)chosen.push(v);
+      else throw Error('Deselect one player to switch.');
+      {const scroll=modal.scrollTop;starter();modal.scrollTop=scroll}return;
+    case 'openStarter':{const r=await action('starter',{cards:chosen,team:starterTeam});tab='team';reveal(r.cards,true);return}
+    case 'card':return inspect(v);
+    case 'asset':return inspect(asset(+v).card,+v);
+    case 'swap':{
+      swapping=+v;const bench=me.inventory.filter(x=>!x.listing&&!me.lineup.includes(x.id));
+      return dialog('Swap with bench',bench.length?`<div class="cards">${bench.map(x=>card(x.card,'replace',x.id)).join('')}</div>`:
+        '<p>No available bench cards yet.</p>'+btn('go','View packs','shopPacks','primary'),'wide')}
+    case 'replace':await action('lineup',{cards:me.lineup.map(i=>i===swapping?+v:i)});return toast('Lineup saved');
+    case 'tab':tab=v;render();return;
+    case 'shop':shopTab=v;render();return;
+    case 'more':limit+=40;$('#catalog').innerHTML=results();return;
+    case 'pack':return confirmBuy('pack','Open 3 cards for '+L.pack+' coins?',{});
+    case 'buy':return confirmBuy('buy','Buy for '+(L.cosmetics[v]?.[2]??L.kit)+' coins?',{item:v});
+    case 'equip':case 'kit':{const [item,away]=v.split('|');await action('equip',{item,away:away==='1'});return toast('Equipped')}
+    case 'sell':return sell();
+    case 'list':return saleForm(+v);
+    case 'bid':{const x=S.market.find(x=>x.id===+v);
+      const minimum=x.bid+(x.buyer?1:0);
+      return dialog('Bid on '+L.cards[x.card].name,`<form id="bid" data-id="${x.id}"><label>Bid in coins<input name="amount" type="number" required min="${minimum}" max="${x.buyout}" value="${minimum}"></label><p>Bidding ${x.buyout} buys it now.</p><button class="primary full">Place bid</button></form>`)}
+    case 'buyout':return confirmBuy('buyout','Buy now for '+S.market.find(x=>x.id===+v).buyout+' coins?',{id:+v});
+    case 'cancel':return action('cancel',{id:+v});
+    case 'public':return showPublic(v);
+    case 'game':return gameOptions(v);
+    case 'season':return launch({mode:'seven',kind:'season'});
+    default:if(!arcadeClick(a,v,b))return picksClick(a,v,b);
+  }
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b||e.metaKey||e.ctrlKey)return;e.preventDefault();
+  click(b.dataset.a,b.dataset.v,b).catch(err=>toast(err.message));
+});
+document.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const f=e.target,d=Object.fromEntries(new FormData(f)),id=+f.dataset.id;
+  try{
+    if(f.id==='auth')await auth({...d,op:f.dataset.kind});
+    else if(f.id==='sell'){await action('list',{asset:id,price:+d.price,buyout:+d.buyout,hours:+d.hours});go('market')}
+    else if(f.id==='bid'){await action('bid',{id,amount:+d.amount});toast('Bid accepted')}
+    else if(f.id==='find')await showPublic(d.name.trim());
+    else await picksSubmit(f,d);
+  }catch(err){toast(err.message)}
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='leader'){leader=e.target.value;render()}
+  if(e.target.id==='edition'){edition=e.target.value;limit=30;$('#catalog').innerHTML=results()}
+});
+document.addEventListener('input',e=>{
+  if(e.target.id==='search'){filter=e.target.value;limit=30;$('#catalog').innerHTML=results()}
+});
+window.addEventListener('popstate',()=>{if(L&&S){modal.close();route=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'play';render()}});
+async function boot(){
+  try{
+    const hash=location.hash.slice(1);
+    if(hash.startsWith('discord=')){
+      oauth={...JSON.parse(sessionStorage.getItem('club-verifier')||'{}'),code:hash.slice(8)};
+      history.replaceState(null,'','#play');sessionStorage.removeItem('club-verifier');
+    }
+    L=await api('catalog');
+    await refresh();
+    route=Object.hasOwn(pages,hash)?hash:'play';render();
+    if(oauth)await auth({op:'discord'}).catch(e=>toast(e.message));
+    else if(me&&sessionStorage.getItem('gfa-active'))resumeGame();
+  }catch(e){main.innerHTML=`<section class="load"><h2>Club connection paused</h2><p>${esc(e.message)}</p>${btn('retry','Try again','','primary')}</section>`}
+}
+window.addEventListener('DOMContentLoaded',boot);

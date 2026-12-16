@@ -1,0 +1,348 @@
+"""GFA catalog, odds and settlement from official regular-season data only."""
+import hashlib
+import math
+import random
+import re
+from collections import Counter, defaultdict
+from datetime import datetime, timezone, timedelta
+from statistics import mean, pstdev
+from zoneinfo import ZoneInfo
+
+EAST = ZoneInfo("America/New_York")
+CATEGORIES = ("Pass Yards","Pass TDs","Rush Yards","Rec Yards","Receptions",
+              "Rec TDs","Sacks","Tackles","INTs","Blocks")
+PALETTE = """Beijing Dragons 076052
+Cincinnati Grit 05b8d2
+Los Angeles Ignition f58116
+Toronto Road Runners 6324ba
+San Diego Samurai 019dbc
+Seattle Scarlet Raptors b81445
+Philadelphia Typhoons 008fb2
+Detroit Vibe 642b98
+New Orleans Voodoo bf8f26
+Las Vegas X Factor 465b77
+Goat Factory c61921
+Aztecs 52146d
+OverPowered 6d7427
+Dragoons 856ab0
+Royals 980c20
+Stargazers 8954ae
+Huntsmen b7121c
+Extinction 545965
+Iron Phoenix 99464a
+Kloud Nine 581c52
+Anomaly b59a56
+Goon Squad 3a3f49
+False Idols 6757e3
+Polar Opposites 1e417c
+Empire f79218
+Comets 7d286b
+Doomsday cc1424
+Apollo c89e39
+Sentinels 059ee2
+Kingsmen fc6e03
+Blizzard 02c4ef
+Longshots df0f23
+Shinigami 5b159c
+Tidal 536d8d
+Fear c01533
+Dark Side 4e1765
+Dakunaitos 891e19
+Rogue Warriors cac825
+Trojans 0575b8
+HiveMind f2b026
+Panthers 2675bc
+Pride d3a430
+TITAN 9a711b
+HYPERION 605ac5"""
+COLORS = {n:'#'+v for n,v in (r.rsplit(' ',1) for r in PALETTE.splitlines())}
+
+def clamp(x,a,b):
+    return max(a,min(b,x))
+
+def number(x):
+    try:
+        y=float(x)
+        return y if math.isfinite(y) else None
+    except (ValueError,TypeError):
+        return None
+
+def slug(name):
+    return re.sub(r'[^a-z0-9]+','-',name.lower()).strip('-')
+
+def uid(name):
+    return slug(name)[:30]+'-'+hashlib.sha256(name.casefold().encode()).hexdigest()[:10]
+
+def rate(stats,key):
+    return (number(stats.get(key)) or 0)/max(1,number(stats.get('Games Played')) or 0)
+
+def role(pos):
+    pos=(pos or '').upper().split('/')[0]
+    return 'QB' if pos=='QB' else 'OL' if pos in ('C','OL','LINE','T','DL','NT') else 'WR'
+
+def traits(s,pos):
+    """Inputs are rating evidence, not replacements for unknown league stats."""
+    r=lambda k:rate(s,k)
+    efficiency=(number(s.get('Completions')) or 0)/max(1,number(s.get('Attempts')) or 0)
+    passing=r('Pass Yards')/80+r('Pass TDs')+efficiency*6-r('Pass INTs')*.48
+    receiving=r('Rec Yards')/30+r('Rec TDs')*1.65+r('Receptions')*.37
+    line=r('Blocks')/9+r('Pancakes')*.8+r('Sacks')*.35
+    coverage=r('Tackles')*.52+r('INTs')*2.85+r('Sacks')*1.2
+    speed=r('Rush Yards')/17+r('Rush TDs')+r('Rec Yards')/55+r('Receptions')*.15+r('Tackles')*.23
+    skill={'QB':passing,'OL':line,'WR':receiving}[role(pos)]
+    return skill,coverage,speed
+
+def catalog(season,archive,champions):
+    teams={t['id']:dict(id=t['id'],name=t['name'],logo='/'+t['logo'].lstrip('/'),
+                        color=t['colors']['primary'],trim=t['colors']['secondary'],current=True)
+           for t in season['teams']}
+    def team(name):
+        if not name or name=='Free Agents':return None
+        if name=='Pride / Rogue Warriors':name='Rogue Warriors'
+        if name=='X-Factor':name='X Factor'
+        if name=='Burger People':name='The Burger People'
+        name=next((n for n in archive['logos'] if n.endswith(' '+name)),name)
+        key=slug(name)
+        if key not in teams:
+            logo=archive['logos'].get(name,'').replace('https://officialgfa.com','')
+            teams[key]=dict(id=key,name=name,logo=logo if logo.startswith('/assets/') else '',
+                            color=COLORS.get(name,'#475168'),trim='#14192c',current=False)
+        return key
+    for rows in archive['standings'].values():
+        for r in rows:team(r['team'])
+    for name in archive['logos']:team(name)
+    cards={}
+    portraits={k.casefold():'/'+v for k,v in season.get('playerPortraits',{}).items()}
+    for p in season['players']:
+        if p.get('portrait'):
+            for n in [p['name']]+p.get('aliases',[]):portraits[n.casefold()]='/'+p['portrait']
+    def add(key,name,pos,tid,stats,era,num=None,source='Regular season'):
+        gp=int(number(stats.get('Games Played')) or 0)
+        if key in cards:
+            old=cards[key]
+            if tid and tid not in old['teams']:old['teams'].append(tid)
+            if old['gp']>=gp or (old['gp'] and source!='Regular season'):
+                if tid and not old['team']:old['team']=tid
+                return
+        fields={k:number(stats.get(k)) for k in CATEGORIES+('Pass INTs','Rush TDs')}
+        cards[key]=dict(id=key,name=name,season=era,pos=pos or 'FLEX',role=role(pos),team=tid,
+                        teams=list(dict.fromkeys(cards.get(key,{}).get('teams',[])+([tid] if tid else []))),
+                        num=num,photo=portraits.get(name.casefold()),gp=gp,
+                        stats={k:int(v) for k,v in fields.items() if v is not None} if gp else {},
+                        source=source if gp else 'Roster only',raw=traits(stats,pos))
+    for p in season['players']:
+        add('I:'+p['id'],p['name'],p.get('position'),p.get('teamId'),p.get('stats') or {},'I',p.get('number'))
+    for era in '1234':
+        def old(name,pos,tid,stats=None,source='Regular season'):
+            name=name.strip()
+            add(era+':'+uid(name),name,pos,tid,stats or {},era,source=source)
+        for table in ['players','playoffs']:
+            for p in archive[table].get(era,[]):
+                old(p['Player Name'],p['POS'],team(p.get('Team')),p,'Playoffs' if table=='playoffs' else 'Regular season')
+        for n,rows in archive['rosters'].get(era,{}).items():
+            for r in rows:old(r['name'],r['pos'],team(n))
+        if era=='4':
+            for n,rows in archive['rosters4'].items():
+                for name,pos in rows.items():old(name,pos,team(n))
+        for champ in champions:
+            if str(champ['season'])==era:
+                for pos,name in champ['roster']:old(name,pos,team(champ['team']))
+    pools=defaultdict(list)
+    for c in cards.values():
+        if c['gp']:pools[c['season'],c['role']].append(c['raw'])
+    for c in cards.values():
+        raw=c.pop('raw')
+        pool=pools[c['season'],c['role']]
+        for i,k in enumerate(['skill','def','speed']):
+            pct=sum((x[i]<raw[i])+.5*(x[i]==raw[i]) for x in pool)/max(1,len(pool))
+            c[k]=round(55+(43*pct+1)*min(1,.68+.08*c['gp'])) if c['gp'] else 55
+        c['ovr']=round(.59*c['skill']+.27*c['def']+.14*c['speed'])
+    return teams,cards
+
+def squad(cards,preferred=(),randomize=False):
+    """Choose seven, preserving both picks even if two QBs are selected."""
+    ordered=sorted(cards,key=lambda c:-c['ovr'])
+    if randomize:random.SystemRandom().shuffle(ordered)
+    selected=list(preferred)
+    for pos in ('QB','WR','OL'):
+        count=(1 if pos=='QB' else 3)-sum(c['role']==pos for c in selected)
+        for c in ordered:
+            if count<=0 or len(selected)>=7:break
+            if c['role']==pos and c not in selected:
+                selected.append(c)
+                count-=1
+    selected.extend(c for c in ordered if c not in selected and len(selected)<7)
+    return [c['id'] for c in selected[:7]]
+
+def arrange(cards):
+    rest=cards[:]
+    qb=max(rest,key=lambda c:(c['role']=='QB',c['skill']))
+    rest.remove(qb)
+    rest.sort(key=lambda c:(c['role']=='OL',-c['speed']))
+    return [qb]+rest
+
+def price(probability,edge=1.04):
+    return round(clamp(1/(edge*probability),1.04,150),2)
+
+def kickoff(game,weeks):
+    for key in ('kickoff','kickoffAt','scheduledAt'):
+        if game.get(key):
+            dt=datetime.fromisoformat(game[key].replace('Z','+00:00'))
+            if dt.tzinfo:return int(dt.timestamp())
+    day=game.get('date') or weeks.get(game['week'])
+    return int(datetime.fromisoformat(day[:10]).replace(tzinfo=EAST).timestamp()) if day else 0
+
+def valid(g):
+    return g['status']=='final' and g.get('resultType')!='awarded' and g.get('statsStatus')!='void' and all(number(g.get(s+'Score')) is not None for s in ('home','away'))
+
+class League:
+    def __init__(self,season,archive,champions):
+        self.teams,self.cards=catalog(season,archive,champions)
+        self.season=season
+        self.games={g['id']:g for g in season['games']}
+        self.players={p['id']:p for p in season['players']}
+        self.logs={(r['gameId'],r['playerId'],r['teamId']):r['stats'] for r in season['gameLogs']
+                   if r.get('playerId') and valid(self.games[r['gameId']])}
+        self.current=[t['id'] for t in season['teams']]
+        self.weeks={w['number']:w['startsOn'] for w in season['schedule']['weeks']}
+        self.alltime={}
+        for tid,t in self.teams.items():
+            candidates=[c for c in self.cards.values() if tid in c['teams']]
+            t['eligible']=len(candidates)
+            if candidates:
+                selected=squad(candidates)
+                if len(selected)<7:
+                    selected=squad([c for c in self.cards.values() if 58<=c['ovr']<=70],
+                                   [self.cards[k] for k in selected])
+                self.alltime[tid]=selected
+        self.book={}
+        self.build_lines()
+
+    def build_lines(self):
+        histories=defaultdict(list)
+        allowed=defaultdict(list)
+        production=defaultdict(list)
+        logs=defaultdict(list)
+        wins=Counter()
+        for (gid,pid,tid),s in self.logs.items():
+            logs[gid,tid].append(s)
+            production[pid].append(s)
+        for game in self.games.values():
+            h,a=game['homeTeamId'],game['awayTeamId']
+            if game.get('winnerTeamId') and not valid(game):
+                wins[game['winnerTeamId']]+=1
+            if not valid(game):continue
+            hs,as_=game['homeScore'],game['awayScore']
+            if hs!=as_:wins[h if hs>as_ else a]+=1
+            for me,opp,pf,pa in ((h,a,hs,as_),(a,h,as_,hs)):
+                histories[me].append((opp,pf,pa))
+                for stat in CATEGORIES:
+                    value=number(game.get('teamStats',{}).get(me,{}).get(stat))
+                    if value is None:
+                        rows=[number(s.get(stat)) for s in logs[game['id'],me]]
+                        if rows and None not in rows:value=sum(rows)
+                    if value is not None:allowed[opp,stat].append(value)
+        base=mean([r[1] for hist in histories.values() for r in hist] or [35])
+        attack=defaultdict(float)
+        defense=defaultdict(float)
+        for _ in range(6):
+            # Shrink each side toward league average with three prior games.
+            off={t:sum(clamp(pf-base+defense[o],-42,42) for o,pf,_ in histories[t])/(3+len(histories[t])) for t in self.current}
+            defense={t:sum(clamp(base-pa+attack[o],-42,42) for o,_,pa in histories[t])/(3+len(histories[t])) for t in self.current}
+            attack=off
+        def score(t,o):return max(7,base+attack[t]-defense[o])
+        residual=[pf-pa-score(t,o)+score(o,t) for t in self.current for o,pf,pa in histories[t]]
+        sd=clamp(pstdev(residual or [0])*1.23,14,36)
+        def chance(margin):return clamp(.5+.5*math.erf(margin/(sd*math.sqrt(2))),.035,.965)
+        avgs={stat:mean([value for (_,k),values in allowed.items() if k==stat for value in values] or [1]) or 1 for stat in CATEGORIES}
+        self.board=[]
+        upcoming=[]
+        def offer(event,label,kind,side,prob,line=0,player='',stat='',tid='',edge=1.04):
+            key='|'.join([event,kind,side,player,stat])
+            leg=dict(id=key,event=event,label=label,kind=kind,side=side,odds=price(prob,edge),
+                     line=line,player=player,stat=stat,team=tid)
+            self.book[key]=leg
+            return leg
+        for g in sorted(self.games.values(),key=lambda g:(g['week'],g['round'],g['id'])):
+            if g['status']!='scheduled':continue
+            h,a=g['homeTeamId'],g['awayTeamId']
+            gid=g['id']
+            pts=[score(h,a),score(a,h)]
+            diff=pts[0]-pts[1]
+            spread=math.floor(diff)+.5
+            total=math.floor(sum(pts))+.5
+            upcoming.append((h,a,chance(diff)))
+            board=dict(id=gid,week=g['week'],home=h,away=a,lock=kickoff(g,self.weeks),
+                       projection=[round(v,1) for v in pts],markets=[],props=[])
+            self.board.append(board)
+            for me,opp,k in [(h,a,1),(a,h,-1)]:
+                name=self.teams[me]['name']
+                board['markets'].append([
+                    offer(gid,name+' wins','win',me,chance(k*diff)),
+                    offer(gid,f'{name} {-k*spread:+g}','spread',me,chance(k*(diff-spread)),-k*spread),
+                    offer(gid,('Over ' if k==1 else 'Under ')+str(total)+' points','total',
+                          'over' if k==1 else 'under',chance(k*(sum(pts)-total)),total)])
+                for pid,p in self.players.items():
+                    if p.get('teamId')!=me:continue
+                    for stat in CATEGORIES:
+                        rows=[number(s.get(stat)) for s in production[pid]]
+                        vals=[v for v in rows if v is not None]
+                        if len(vals)<2 or len(vals)!=len(rows) or mean(vals)<(.45 if stat in ('INTs','Sacks','Rec TDs','Pass TDs') else 2):continue
+                        d=allowed[opp,stat]
+                        factor=clamp((sum(d)/avgs[stat]+4)/(len(d)+4),.68,1.32)
+                        projection=mean(vals)*factor
+                        line=math.floor(projection)+.5
+                        sigma=max(.85,pstdev(vals),projection*.28)
+                        prob=clamp(.5+.5*math.erf((projection-line)/sigma/math.sqrt(2)),.28,.72)
+                        board['props'].append(dict(pid=pid,team=me,stat=stat,avg=round(mean(vals),1),n=len(vals),
+                            adjustment=round((factor-1)*100),mean=round(projection,2),line=line,choices=[
+                            offer(gid,f"{p['name']} · {side} {line} {stat}",'prop',side.lower(),pr,line,pid,stat,me)
+                            for side,pr in (('Over',prob),('Under',1-prob))]))
+        self.futures={}
+        self.future_lock=int(datetime.fromisoformat(self.weeks[max(self.weeks)]).replace(tzinfo=EAST).timestamp())
+        rng=random.Random(7)
+        champs=Counter()
+        for _ in range(1200):
+            standings=wins.copy()
+            for h,a,ph in upcoming:standings[h if rng.random()<ph else a]+=1
+            alive=sorted(self.current,key=lambda t:standings[t]+rng.random(),reverse=True)[:8]
+            while len(alive)>1:
+                alive=[x if rng.random()<chance(score(x,y)-score(y,x)) else y for x,y in zip(alive[:len(alive)//2],reversed(alive))]
+            champs[alive[0]]+=1
+        markets={'Bowl':[(t,self.teams[t]['name'],champs[t]+1) for t in self.current],'MVP':[],'OPOTY':[],'DPOTY':[]}
+        for p in self.players.values():
+            s=p.get('stats') or {}
+            gp=s.get('Games Played',0)
+            if not gp or not p.get('teamId'):continue
+            r=lambda k:rate(s,k)
+            offense=max(0,r('Pass Yards')/45+4*r('Pass TDs')-1.5*r('Pass INTs')+r('Rush Yards')/15+5*r('Rush TDs')+
+                        r('Rec Yards')/14+5*r('Rec TDs')+.6*r('Receptions')+.13*r('Blocks'))
+            defense_value=r('Tackles')+4*r('Sacks')+8*r('INTs')
+            for name,x in [('MVP',offense+.55*defense_value+wins[p['teamId']]),('OPOTY',offense),('DPOTY',defense_value)]:
+                markets[name].append((p['id'],p['name'],((x+2)*min(1,gp/4))**4))
+        for name,rows in markets.items():
+            norm=sum(r[2] for r in rows) or 1
+            self.futures[name]=[offer('future:'+name,label+' · '+name,'future',key,x/norm,edge=1.1)
+                                for key,label,x in sorted(rows,key=lambda z:-z[2])]
+        self.events={r['id']:r['lock'] for r in self.board}
+        self.events.update({'future:'+k:self.future_lock for k in markets})
+
+    def result(self,leg,outcomes):
+        if leg['kind']=='future':
+            won=outcomes.get(leg['event'])
+            if not won:return 'open'
+            if won=='void':return 'void'
+            return 'won' if leg['side']==won else 'lost'
+        g=self.games.get(leg['event'])
+        if not g or g['status'] in ('canceled','cancelled','void') or g.get('statsStatus')=='void' or g.get('resultType')=='awarded':return 'void'
+        if g['status']!='final':return 'open'
+        if not valid(g):return 'void'
+        if leg['kind']=='prop':
+            s=self.logs.get((g['id'],leg['player'],leg['team']))
+            value=number(s.get(leg['stat'])) if s else None
+            if value is None:return 'void'
+            diff=value-leg['line']
+        elif leg['kind']=='total':diff=g['homeScore']+g['awayScore']-leg['line']
+        else:diff=(g['homeScore']-g['awayScore'])*(1 if leg['side']==g['homeTeamId'] else -1)+leg['line']
+        if leg['side']=='under':diff=-diff
+        return 'won' if diff>0 else 'lost' if diff<0 else 'void'
