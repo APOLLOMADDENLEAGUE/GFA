@@ -27,10 +27,10 @@ const Stadium=(()=>{
     return {box,beam,disk};
   }
   const numbers=['75557','26227','71747','71717','55711','74717','74757','71111','75757','75717'];
-  function uniform(tid,away,gear={},number=7){
+  function uniform(tid,away,gear={},number=7,ovr){
     const t=team(tid);
     return {team:tid,kit:away?'#f0f7ff':t.color,band:away?t.color:(t.trim||'#ffffff'),
-      accent:t.color,pants:away?t.color:'#edf6ff',gear,num:String(number||7).slice(-2)};
+      accent:t.color,pants:away?t.color:'#edf6ff',gear,num:String(number||7).slice(-2),goldCleats:ovr===99};
   }
   function football(c,x,y){
     const {box}=toolbox(c);
@@ -39,7 +39,7 @@ const Stadium=(()=>{
     box(x-2,y-1,6,1,'#ff9f53');box(x-1,y-1,4,1,white);box(x-4,y,1,2,white);box(x+5,y,1,2,white);
   }
   function sprite(u,f=0,pose='run',held=false){
-    const id=[u.kit,u.band,u.num,u.gear.shell,u.gear.visor,u.gear.gloves,f,pose,held].join('|');
+    const id=[u.kit,u.band,u.num,u.gear.shell,u.gear.visor,u.gear.gloves,u.goldCleats,f,pose,held].join('|');
     if(atlas.has(id))return atlas.get(id);
     if(atlas.size>1000)atlas.clear();
     const b=bitmap(60,54),c=b.getContext('2d'),{box:r,beam:l,disk}=toolbox(c);
@@ -58,8 +58,17 @@ const Stadium=(()=>{
       const footY=sprint?-1-Math.round(Math.max(-direction,0)*6+Math.max(0,side*Math.cos(phase))*3):-1;
       l(-2,-14,x,kneeY,7,ink);l(x,kneeY,footX,footY-2,5,ink);
       l(-2,-14,x,kneeY,5,shade(pants,side===1?0:-.35));l(-2,-13,x,kneeY,2,trim);
-      l(x,kneeY+1,footX,footY-2,3,shade(kit,-.08));r(footX-2,footY-1,7,3,ink);
-      r(footX-1,footY-1,5,1,gl);r(footX+3,footY,2,1,'#879fc1');
+      l(x,kneeY+1,footX,footY-2,3,shade(kit,-.08));
+      if(u.goldCleats){
+        // Stepped high-top, bright toe and bronze sole stay distinct at field scale.
+        r(footX-3,footY-4,6,6,ink);r(footX,footY-3,6,5,ink);
+        r(footX-2,footY-3,4,3,'#ffb000');r(footX-2,footY-2,7,2,'#ffdb24');
+        r(footX-2,footY-2,1,2,'#e88700');r(footX+1,footY-2,3,1,'#fff7af');
+        r(footX-2,footY,7,1,'#b56100');r(footX-2,footY+1,2,1,'#ffcd21');r(footX+3,footY+1,2,1,'#ffcd21');
+      }else{
+        r(footX-2,footY-1,7,3,ink);
+        r(footX-1,footY-1,5,1,gear.gloves==='gold'?white:gl);r(footX+3,footY,2,1,'#879fc1');
+      }
     }
     leg(-1);leg(1);
     const lean=sprint?2:pose==='idle'?0:1;
@@ -182,7 +191,10 @@ const Stadium=(()=>{
 
   function field(canvas,sides){
     const c=canvas.getContext('2d',{alpha:false});
-    const kits=sides.map((s,i)=>s.cards.map((key,j)=>uniform(s.team,i?!sides[0].away:!!s.away,s.gear[j],L.cards[key]?.num||[7,11,88,81,72,55,74][j])));
+    const kits=sides.map((s,i)=>s.cards.map((key,j)=>{
+      const card=L.cards[key];
+      return uniform(s.team,i?!sides[0].away:!!s.away,s.gear[j],card?.num||[7,11,88,81,72,55,74][j],card?.ovr);
+    }));
     let W,H,X,Y,k,v,left,offset,unit,prev,frame,stamp,pan,scale,shake=0;
     const {box:r}=toolbox(c);
     const text=(value,x,y,size,t='#ffffff',stroke=false)=>{

@@ -48,15 +48,16 @@ const Sevens=(()=>{
     if(!foilCache[c.id]){
       const canvas=document.createElement('canvas');canvas.width=canvas.height=120;
       const gear={shell:({shaq:'royal',mai:'nova',dootmean:'glacier'})[c.foil],visor:c.foil==='shaq'?'flare':'ice',gloves:'gold'};
-      Stadium.portrait(canvas,Stadium.uniform(c.team,false,gear,99),c.role==='QB'?'pass':c.foil==='mai'?'catch':'run');
+      Stadium.portrait(canvas,Stadium.uniform(c.team,false,gear,99,c.ovr),c.role==='QB'?'pass':c.foil==='mai'?'catch':'run');
       foilCache[c.id]=canvas.toDataURL();
     }
     return `<img class="sv-pixel" alt="" src="${foilCache[c.id]}">`;
   }
   function star(){
     if(owned()){
-      const index=squadCards().reduce((best,c,i,a)=>c.role==='QB'&&(a[best].role!=='QB'||c.skill>a[best].skill)?i:best,0);
-      return Stadium.uniform(me.kit,me.away,me.gear?.[me.lineup[index]],squadCards()[index].num||7);
+      const cards=squadCards();
+      const index=cards.reduce((best,c,i,a)=>c.role==='QB'&&(a[best].role!=='QB'||c.skill>a[best].skill)?i:best,0);
+      return Stadium.uniform(me.kit,me.away,me.gear?.[me.lineup[index]],cards[index].num||7,cards[index].ovr);
     }
     return Stadium.uniform(homeId,false,{visor:'ice',gloves:'lemon'},11);
   }
@@ -130,7 +131,7 @@ const Sevens=(()=>{
   }
   function gallery(){
     return `<div class="sv-gold">LEGENDS &nbsp; / &nbsp; SERIES 01</div><div class="sv-gallery">${legends().map(c=>`<div>${card(c.id)}<small>${esc(c.source)}</small></div>`).join('')}</div>
-      <p>${packOdds()} These special editions stay at 99. You can trade them in auctions or try them free in an exhibition.</p>
+      <p>${packOdds()} These special editions stay at 99 and wear exclusive gold cleats. You can trade them in auctions or try them free in an exhibition.</p>
       <div class="sv-row">${B('try','Try the 99s','','sv-main')+B('pack','Open pack • '+coins(L.pack))+B('club','Auctions','market')}</div>`;
   }
   function gearPage(){
@@ -165,7 +166,7 @@ const Sevens=(()=>{
     if(page==='home')animate(Stadium.banner($s('.sv-hero canvas'),star()));
     if(page==='gear'){
       const c=owned()?L.cards[asset(athleteId).card]:L.cards['I:csn'];
-      const look=Stadium.uniform(owned()?me.kit:c.team,!!me?.away,{...me?.gear?.[athleteId],[slot]:preview},c.num||7);
+      const look=Stadium.uniform(owned()?me.kit:c.team,!!me?.away,{...me?.gear?.[athleteId],[slot]:preview},c.num||7,c.ovr);
       Stadium.portrait($s('.sv-mirror canvas'),look,'idle',0);
     }
   }
