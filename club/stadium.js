@@ -1259,6 +1259,7 @@ const Stadium=(()=>{
       const selected=atk?(live&&ball?g.target:g.runner):g.selected;
       const objects=[...o.map((p,i)=>({p,i,off:true})),...d.map((p,i)=>({p,i,off:false}))].sort((a,b)=>a.p[1]-b.p[1]);
       for(const {p,i,off} of objects){
+        if(g.drill==='duel'&&i!==1&&(!off||i!==0))continue;
         const x=X(p[0]),y=Y(p[1]),active=off===atk&&selected===i;
         const teamId=off?g.attack:1-g.attack;
         const kit=kits[teamId][i],held=off&&i===g.runner&&!ball&&!tee&&!place&&!g.boot;
@@ -1266,8 +1267,9 @@ const Stadium=(()=>{
         const moving=(live||flying&&g.returning)&&(!old||Math.hypot(p[0]-old[0],p[1]-old[1])>.025);
         const catchBall=live&&ball&&Math.hypot(ball[0]-p[0],ball[1]-p[1])<3;
         const effort=!off&&g.moves?.[i],kicker=flying&&off!==g.returning&&i===0&&g.t<.52;
-        const pose=kicker?'kick':effort?effort[0]:catchBall?'catch':i>=4&&(!live||!moving)?'block':held&&!g.scramble&&!i&&live&&aim?'pass':moving?'run':'idle';
-        const dive=!off&&g.dive===i||held&&g.stage==='whistle'&&/Tackled|Sack/.test(g.note);
+        const reception=held&&g.catching;
+        const pose=kicker?'kick':effort?({speed:'run',bull:'block'}[effort[0]]||effort[0]):catchBall||reception&&g.catch!=='Catch & run'?'catch':i>=4&&(!live||!moving)?'block':held&&!g.scramble&&!i&&live&&aim?'pass':moving?'run':'idle';
+        const dive=reception&&g.catch==='Diving'||!off&&g.dive===i||held&&g.stage==='whistle'&&/Tackled|Sack/.test(g.note);
         ellipse(x,y,unit*.4,unit*.13,'#042a37ac');
         if(active)ring(p,'#63ffed');
         if(effort)ring(p,effort[2]?'#ffdc54':'#ff7373');
@@ -1299,7 +1301,12 @@ const Stadium=(()=>{
         }
         const effect=powers.find(([s,j])=>s===teamId&&j===i);
         const power=effect&&L.playbook.signatures[effect[2]];
-        const leap=power?.fx==='leap'&&g.ball?size*.68*ball[2]:0;
+        const leap=power?.fx==='leap'&&g.ball?size*.68*ball[2]:
+          reception&&g.catch==='High point'?size*.41:reception&&g.catch==='Toe tap'?size*.12:0;
+        if(effort?.[0]==='speed'||effort?.[0]==='bull'){
+          const bull=effort[0]==='bull';
+          for(let j=0;j<3;j++)r(x+size*(.28+j*.07),y-size*(.28+j*.12),size*(bull?.12:.4),bull?5:2,bull?'#ffd473':'#76ffff');
+        }
         if(power)magic(c,power,x,y,size,now,off?1:-1);
         if(power&&['wraith','ghost'].includes(power.fx)){
           c.save();c.globalAlpha=.33;
@@ -1346,16 +1353,31 @@ const Stadium=(()=>{
         }
         c.restore();
       }
-      if(g.highlight){
+      if(g.weather?.rain){
+        const phase=reduceMotion?0:now*.72;
+        for(let j=0;j<Math.floor(W/8);j++){
+          const y=(phase+47*j)%H;
+          const x=(79*j+j*j+Math.floor(phase/9)+W)%W;
+          r(x,y,2,6+(j%5),'#c4e4ff66');
+        }
+      }
+      if(g.highlight||g.celebrate){
         const elapsed=g.t+(now-stamp)/1000;
-        for(let j=0;j<110;j++){
+        for(let j=0;j<(reduceMotion?0:g.highlight?110:36);j++){
           const pos=H*((elapsed*(.45+(j%4)*.12)+j*1.47)%1.23);
           const xx=(((j*137)%173)/173)*W+Math.sin(elapsed*5+j)*17;
           r(xx,pos,5,11,colors[j%3]);
         }
-        const jersey=kits[g.attack][g.runner],big=Math.min(H*.39,W*.28);
-        drawPlayer(c,jersey,W*.5,H*.80-Math.abs(Math.sin(elapsed*5))*H*.05,big,elapsed*8,'catch',true);
-        text(g.highlight,W*.5,H*.88,badge*1.26,white,true);
+        const [side,index,kind]=g.celebrate||[g.attack,g.runner,'TD'];
+        const jersey=kits[side][index],big=Math.min(H*.39,W*.28);
+        const player=L.cards[sides[side].cards[index]];
+        const move=[...player.name].reduce((sum,ch)=>sum+ch.charCodeAt(0),0)%3;
+        const pose=kind==='SACK'?['block','swim','spin'][move]:['catch','run','catch'][move];
+        const beat=reduceMotion?0:elapsed*6;
+        const lift=move===1?0:Math.abs(Math.sin(beat))*H*.058;
+        const slide=move===0?0:Math.sin(beat)*big*.25;
+        drawPlayer(c,jersey,W*.5+slide,H*.8-lift,big,beat,pose,kind!=='SACK',move===2&&slide>0);
+        text(g.highlight||kind+' • '+player.name,W*.5,H*.88,badge*1.26,white,true);
       }
       c.restore();
     }
