@@ -12,7 +12,7 @@ from aiohttp import web, WSMsgType
 from club_league import arrange, EAST
 from sevens import BOOK,Seven
 from club_arcade import Series, phrase
-from club_store import member, move, now, one, require, get_lineup, Problem, mint
+from club_store import member, move, now, one, require, get_lineup, Problem, mint, hashed
 
 R=random.SystemRandom()
 CODES='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -53,6 +53,7 @@ class Match:
         self.code=''.join(R.choices(CODES,k=6))
         self.season=None
         self.demo=kind=='demo'
+        self.demo_key=None
         self.solo=kind in ('solo','season','demo')
         self.clock=0
         self.scores=[0,0]
@@ -218,6 +219,53 @@ class Match:
         return results
 
 
+class GameFeed:
+    """HTTPS seat for networks that stall or reject a WebSocket upgrade.
+
+    Retain just the newest snapshot. A slow device can skip positions, but
+    must still receive the starting roster and the final result.
+    """
+    def __init__(self,uid,attempt):
+        self.uid=uid
+        self.attempt=attempt
+        self.last=time.monotonic()
+        self.event=asyncio.Event()
+        self.closed=False
+        self.reading=False
+        self.seq=self.version=self.roster_version=0
+        self.frame=self.roster=None
+
+    async def send_json(self,data):
+        if self.closed:return
+        self.version+=1
+        self.frame=data
+        if 'sides' in data:
+            self.roster=data['sides']
+            self.roster_version=self.version
+        self.event.set()
+
+    async def close(self,code=1000):
+        if code==4001:
+            await self.send_json(dict(type='error',message='Game opened in another tab.'))
+        self.closed=True
+        self.event.set()
+
+    async def read(self,ack):
+        require(type(ack) is int and 0<=ack<=self.version and not self.reading,'Invalid game update.',409)
+        self.reading=True
+        try:
+            if ack==self.version and not self.closed:
+                self.event.clear()
+                try:await asyncio.wait_for(self.event.wait(),1)
+                except asyncio.TimeoutError:pass
+            frame=self.frame if ack<self.version else None
+            if frame and frame['type']=='game' and ack<self.roster_version:
+                frame=dict(frame,sides=self.roster)
+            return dict(ack=self.version,frame=frame)
+        finally:
+            self.reading=False
+
+
 class Arena:
     def __init__(self,club):
         self.club=club
@@ -226,10 +274,21 @@ class Arena:
         self.left={}
         self.initial=set()
         self.tasks=set()
+        self.links={}
 
     def enter(self,token,d):
         league=self.club.league
         mode,kind=d.get('mode'),d.get('kind')
+        attempt=d.get('attempt')
+        require(attempt is None or isinstance(attempt,str) and 24<=len(attempt)<=64)
+        # A demo has no account id. The random attempt plus its original
+        # credential binds a retry to the same temporary game.
+        demo_key=hashed(token+'|'+attempt) if attempt and kind=='demo' else None
+        if demo_key:
+            for uid,game in self.games.items():
+                if game.demo_key==demo_key:
+                    require(mode==game.mode)
+                    return uid
         if mode=='seven':
             require(d.get('sevens')==BOOK['version'],'Refresh GFA Club for the new Sevens controls.')
         if mode in ('kick','read') and kind!='resume':
@@ -241,6 +300,7 @@ class Arena:
             team=d.get('team') if d.get('team') in league.current else 'pink-kangaroos'
             match=Match(mode,kind,0,dict(uid=uid,name='Guest',team=team,away=False,players=[]))
             match.start()
+            match.demo_key=demo_key
             self.games[uid]=match
             return uid
         if mode=='seven' and kind=='demo':
@@ -267,6 +327,7 @@ class Arena:
             match.start()
             match.seven.coach(d)
             if drill:match.seven.practice(drill)
+            match.demo_key=demo_key
             self.games[uid]=match
             return uid
         if mode=='seven':require(not d.get('drill'))
@@ -276,7 +337,13 @@ class Arena:
             if uid in self.games:
                 require(mode==self.games[uid].mode,'Finish your other game first.')
                 return uid
+            require(kind!='resume','That game has ended. Choose a new game.')
             require(mode in MODES and kind in ('solo','season','quick','private','join'))
+            if attempt:
+                # Even if the game ended or the service restarted before an
+                # acknowledgement arrived, never charge or start this entry twice.
+                require(db.execute('INSERT OR IGNORE INTO actions VALUES(?,?,?)',
+                        (uid,'game:'+attempt,now())).rowcount,'That game has ended. Choose a new game.',409)
             require(kind!='season' or mode=='seven')
             fee=25 if d.get('paid') is True else 0
             require(u['balance']>=fee,'This event needs 25 coins.')
@@ -316,6 +383,70 @@ class Arena:
         self.games[uid]=match
         return uid
 
+    def attach(self,uid,peer):
+        old=self.sockets.get(uid)
+        self.sockets[uid]=peer
+        self.left.pop(uid,None)
+        self.initial.add(uid)
+        if old:
+            task=asyncio.create_task(old.close(code=4001))
+            self.tasks.add(task)
+            task.add_done_callback(self.tasks.discard)
+
+    def detach(self,uid,peer):
+        if self.sockets.get(uid) is not peer:return
+        self.sockets.pop(uid,None)
+        if uid in self.games:
+            game=self.games[uid]
+            if game.demo and not game.demo_key:self.close(game,0)
+            else:self.left[uid]=time.monotonic()
+
+    def control(self,uid,d):
+        require(isinstance(d,dict))
+        self.club.limit(('ws',uid),90,1)
+        match=self.games[uid]
+        i=int(match.sides[0]['uid']!=uid)
+        if d.get('op')=='leave':
+            self.close(match,i)
+            return False
+        match.input(i,d)
+        return True
+
+    async def relay(self,path,d):
+        if path=='link':
+            require(d.get('attempt') and len(self.links)<256,'Try connecting again in a moment.',503)
+            uid=self.enter(str(d.get('token','')),d)
+            peer=GameFeed(uid,d['attempt'])
+            key=mint()
+            self.links[key]=peer
+            self.attach(uid,peer)
+            # Return the full initial view immediately, even in a paused huddle.
+            match=self.games[uid]
+            await peer.send_json(match.view(int(match.sides[0]['uid']!=uid),True))
+            return dict(link=key,**await peer.read(0))
+        key=d.get('link')
+        peer=self.links.get(key) if isinstance(key,str) else None
+        require(peer,'Game connection expired.',410)
+        uid=peer.uid
+        self.club.limit(('feed',uid),80,1)
+        if not peer.closed:peer.last=time.monotonic()
+        if path=='frame':
+            return await peer.read(d.get('ack'))
+        require(self.sockets.get(uid) is peer and uid in self.games and not peer.closed,
+                'Game connection expired.',410)
+        inputs=d.get('inputs')
+        require(isinstance(inputs,list) and 0<len(inputs)<=32 and all(isinstance(i,dict) for i in inputs))
+        if len(inputs)==1 and inputs[0].get('op')=='leave':
+            self.control(uid,inputs[0])
+        else:
+            seq=d.get('seq')
+            require(type(seq) is int and 0<seq<=peer.seq+1)
+            if seq==peer.seq+1:
+                for command in inputs:
+                    if not self.control(uid,command):break
+                peer.seq=seq
+        return dict(ok=True)
+
     async def socket(self,request):
         ws=web.WebSocketResponse(heartbeat=15,max_msg_size=4096)
         await ws.prepare(request)
@@ -325,31 +456,21 @@ class Arena:
             require(isinstance(d,dict))
             token=str(d.get('token',''))
             uid=self.enter(token,d)
-            old=self.sockets.get(uid)
-            self.sockets[uid]=ws
-            self.left.pop(uid,None)
-            self.initial.add(uid)
-            if old:await old.close()
+            # A delayed upgrade must not steal a game from its HTTPS fallback.
+            peer=self.sockets.get(uid)
+            if isinstance(peer,GameFeed) and d.get('attempt')==peer.attempt:
+                uid=None
+                await ws.close(code=4001)
+                return ws
+            self.attach(uid,ws)
             async for msg in ws:
                 if msg.type!=WSMsgType.TEXT or self.sockets.get(uid)!=ws or uid not in self.games:break
-                self.club.limit(('ws',uid),90,1)
-                d=msg.json()
-                require(isinstance(d,dict))
-                match=self.games[uid]
-                i=int(match.sides[0]['uid']!=uid)
-                if d.get('op')=='leave':
-                    self.close(match,i)
-                    break
-                match.input(i,d)
+                if not self.control(uid,msg.json()):break
         except Problem as e:
             if not ws.closed:await ws.send_json(dict(type='error',message=str(e)))
         except (ValueError,TypeError,TimeoutError,ConnectionError,asyncio.TimeoutError):pass
         finally:
-            if self.sockets.get(uid)==ws:
-                self.sockets.pop(uid,None)
-                if uid in self.games:
-                    if self.games[uid].demo:self.close(self.games[uid],0)
-                    else:self.left[uid]=time.monotonic()
+            self.detach(uid,ws)
             await ws.close()
         return ws
 
@@ -379,6 +500,10 @@ class Arena:
             dt=min(current-last,.12)
             last=current
             send=[]
+            for key,peer in list(self.links.items()):
+                if current-peer.last>6:
+                    self.links.pop(key,None)
+                    self.detach(peer.uid,peer)
             for match in set(self.games.values()):
                 try:
                     absent=[i for i,s in enumerate(match.sides) if current-self.left.get(s['uid'],current)>15]

@@ -519,6 +519,7 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
   function click(a,v,b){
     if(a==='exitmatch'){leave();return}
     if(a==='reconnect'){connect({mode:'seven',kind:'resume'});return}
+    if(a==='retrylink'){connect(request);return}
     if(a==='copy'){navigator.clipboard.writeText(v).then(()=>b.textContent='Copied').catch(()=>toast('Select the code to copy it.'));return}
     if(!g)return;
     if(['heads','tails','receive','kickfirst','continue'].includes(a))return press(a);
@@ -555,7 +556,9 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
       stop();home();if(m.message.startsWith('Refresh GFA Club'))requireRefresh();else toast(m.message);return;
     }
     if(m.type==='end')return finish(m);
-    if(request.kind!=='demo')sessionStorage.setItem(activeKey,'seven');
+    if(request.kind!=='demo'){
+      try{sessionStorage.setItem(activeKey,'seven')}catch{} // Allow play with full browser storage.
+    }
     if(m.type==='wait'){
       root.innerHTML=`<div class="sv-center"><div class="sv-box sv-result"><small>ONLINE / ${m.fee?'25 COINS':'FREE'}</small><h2>${m.code?'Private room':'Searching for a coach…'}</h2>
         ${m.code?`<code>${esc(m.code)}</code>${B('copy','Copy room code',m.code)}`:''}<p>Searching for up to three minutes. Entry is taken when you meet at midfield.</p>${B('exitmatch','Cancel search')}</div></div>`;
@@ -576,16 +579,19 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
   }
   function connect(d){
     root.innerHTML=`<section class="sv-center"><div class="sv-box sv-result"><small>GFA SEVENS</small><h2>Taking the field…</h2><p>Connecting to the stadium</p>${B('exitmatch','Back')}</div></section>`;
-    const ws=socket=new WebSocket(API.replace(/^http/,'ws')+'live');
-    ws.onopen=()=>{if(socket===ws)ws.send(JSON.stringify({...d,sevens:SEVENS_VERSION,token:d.kind==='demo'&&d.home!=='mine'?'':token()}))};
-    ws.onmessage=e=>{if(socket===ws)message(JSON.parse(e.data))};
-    ws.onclose=()=>{
+    const entry={...d,attempt:socket?.attempt,sevens:SEVENS_VERSION,token:d.kind==='demo'&&d.home!=='mine'?'':token()};
+    const ws=socket=gameLink(entry,m=>{
+      if(socket===ws&&!end)message(m);
+    },()=>{
       if(socket!==ws||end)return;
-      const again=request.kind!=='demo'&&sessionStorage.getItem(activeKey);
+      const again=request.kind!=='demo'&&(g||sessionStorage.getItem(activeKey)==='seven'||d.kind==='resume');
       animate(null);
-      root.innerHTML=`<div class="sv-center"><div class="sv-box"><h2>Connection lost</h2><p>${again?'Reconnect within 15 seconds to keep this game.':'Try opening a new game.'}</p>${again?B('reconnect','Reconnect','','sv-main'):''}${B('exitmatch','Return to menu')}</div></div>`;
+      root.innerHTML=`<div class="sv-center"><div class="sv-box"><h2>Connection lost</h2><p>${again?'Reconnect within 15 seconds to keep this game.':'The stadium did not respond. Check your connection and try again.'}</p>${again?B('reconnect','Reconnect','','sv-main'):B('retrylink','Try again','','sv-main')}${B('exitmatch','Return to menu')}</div></div>`;
       filmTick=null;frames=[];release();pitch=g=null;signature=null;paused=false;
-    };
+    },status=>{
+      const hint=pick('.sv-result p');
+      if(socket===ws&&hint)hint.textContent=status;
+    });
   }
   connect(request);
   return {click,active:()=>!end};
