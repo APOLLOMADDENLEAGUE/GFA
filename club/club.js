@@ -240,9 +240,9 @@ function wireCard(c,instance){
   const wrap=modal.querySelector('.turntable'),rotor=wrap.querySelector('.rotor');
   const view=wrap.querySelector('.sv-model'),change=wrap.querySelector('.sv-change'),flip=wrap.querySelector('[data-a="flip"].quiet');
   const figure=view.querySelector('.sv-figure'),canvas=figure.querySelector('canvas'),effects=view.querySelector('.sv-effect');
-  const kit=Stadium.uniform(instance?me.kit:c.team,instance&&me.away,me?.gear?.[instance],c.num,c.ovr,c.foil,c);
+  const number=c.num||(c.foil?c.ovr:undefined);
+  const kit=Stadium.uniform(instance?me.kit:c.team,instance&&me.away,me?.gear?.[instance],number,c.ovr,c.foil,c);
   kit.blank=!c.num&&!c.foil;
-  if(c.foil&&!c.num)kit.num=String(c.ovr===100?1:c.ovr);
   let down,pose='idle',paused=matchMedia('(prefers-reduced-motion: reduce)').matches,power=null;
   let frame,started=0,elapsed=570,last=-Infinity;
   function renderModel(now){
@@ -264,6 +264,7 @@ function wireCard(c,instance){
     const show=view.hidden;
     view.hidden=!show;rotor.hidden=show;flip.hidden=show;
     change.textContent=show?'Back to card':'View model';
+    modal.querySelector('.sv-pose-help').textContent=show?'Choose a pose. Tap the player to pause or play.':'Drag to tilt. Tap or swipe to flip.';
     change.setAttribute('aria-pressed',String(show));
     if(show){started=performance.now();repaint()}
     else cancelAnimationFrame(frame);
@@ -314,13 +315,13 @@ function wireCard(c,instance){
 }
 function inspect(id,instance){
   const c=L.cards[id],a=instance?asset(instance):null;
-  dialog(c.name,`<div class="inspect">${turntable(c)}<div><b>${esc(c.rarity)}${c.ovr===100?(S?.issued?.includes(id)?' · In circulation':' · Available in packs'):''}</b><p>Drag to tilt. Tap or swipe to flip.</p>
+  dialog(c.name,`<div class="inspect">${turntable(c)}<div><b>${esc(c.rarity)}${c.ovr===100?(S?.issued?.includes(id)?' · In circulation':' · Available in packs'):''}</b><p class="sv-pose-help">Drag to tilt. Tap or swipe to flip.</p>
   ${id==='event:quan'?'<p>Minions formation • +5 throw power, 5% faster QB. Draw routes for any of the six teammates. A releasing lineman leaves his lane open.</p>':''}<b>${esc(c.brand||team(c.team).name)}</b>
   <p class="sv-roles">${esc((c.styles||[]).join('  •  '))}</p><p>${esc(c.source)}${c.gp?' · '+c.gp+' games':''}</p><div class="stats">${Object.entries(c.stats).filter(([k,v])=>v).map(([k,v])=>`<span>${esc(k)} <b>${fmt(v)}</b></span>`).join('')||(c.edition?'Fixed event ratings':'Base ratings')}</div></div></div>
   ${c.power?`<p>Throw power <b>${c.power}</b> · ${Math.round(30+(c.power-55)*.68)} yd range · QB skill <b>${c.skill}</b></p>`:''}
   ${c.signature?powerInfo(c):hasAbility(c)?'<p><i class="sv-x" aria-hidden="true"></i> This card can earn abilities in Sevens. The ability depends on the position played.</p>':''}
   <p>${c.edition?(c.ovr>=99&&c.gp?'Limited '+c.ovr+' edition • Stats show the historical basis.':'Event edition • Fixed ratings. This card is separate from the live season.'):'Season totals count for 70% after adjusting for schedule length, per-game performance for 30%. Each game earns up to one sixth of the boost above 55. One game caps at 62 OVR. Role skill counts for 72%, defense for 16% and speed for 12%. Season I updates with official results.'}</p>
-  ${a?(me.lineup.includes(a.id)?btn('swap','Swap this player',a.id,'primary full'):a.listing?'On the auction block':a.bound?'Starter · Stays in your collection':btn('list','List for auction',a.id,'primary full')):''}`);
+  ${a?(me.lineup.includes(a.id)?btn('swap','Swap this player',a.id,'primary full'):a.listing?'On the auction block':a.bound?'Starter · Stays in your collection':btn('list','List for auction',a.id,'primary full')):''}`,'sv-inspect');
   wireCard(c,instance);
 }
 function jersey(id,away){
