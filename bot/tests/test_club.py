@@ -197,6 +197,147 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         for i in range(17):advance(c,True,[7,0],league)
         self.assertEqual(c['final'],'GFA champions')
 
+
+    async def test_live_editions_and_history(self):
+        import json
+        from club_league import League
+        season,archive,champs=[json.loads((ROOT/k).read_text()) for k in ('current-season.json','data.json','champions.json')]
+        stars={k:c['edition'] for k,c in league.cards.items() if c['ovr']==99}
+        self.assertEqual(stars,{'legend:shaq':'MVP','legend:mvp':'Champion',
+                               'legend:mai':'Triple Crown','legend:dootmean':'All-Time'})
+        self.assertFalse(any(k in stars for team in league.alltime.values() for k in team))
+        me=await self.start()
+        first=me['lineup'][0]
+        self.assertEqual(next(a['card'] for a in me['inventory'] if a['id']==first),'I:csn')
+        player=next(p for p in season['players'] if p['id']=='csn')
+        player['stats']['Games Played']+=5
+        updated=League(season,archive,champs)
+        with self.store.transaction() as db:
+            updated_card=s.get_lineup(db,s.member(db,self.tokens[0]),updated)[0]
+        self.assertLess(updated_card['ovr'],league.cards['I:csn']['ovr'])
+        self.assertTrue(all(updated.cards[k]==v for k,v in league.cards.items() if v['season']!='I'))
+
+    async def test_special_packs_and_gear(self):
+        me=await self.start()
+        a,b=me['lineup'][:2]
+        with patch.object(s.RNG,'randrange',return_value=0):
+            pack=await self.act('pack')
+        drawn=pack['result']['cards']
+        self.assertEqual(len(set(drawn)),3)
+        self.assertEqual(sum(k.startswith('legend:') for k in drawn),1)
+        special=pack['me']['inventory'][-3]['id']
+        await self.act('gear',slot='shell',style='royal',asset=a,status=400)
+        await self.act('gear',slot='shell',style='royal',asset=a,buy=True,user=1,status=400)
+        await self.act('gear',slot='shell',style='royal',asset=a,buy=True)
+        result=await self.act('gear',slot='shell',style='royal',asset=b,buy=True)
+        self.assertEqual(result['me']['balance'],420)
+        self.assertEqual(result['me']['gear'][str(b)],{'shell':'royal'})
+        await self.act('gear',slot='visor',style='ice',asset=b,buy=True)
+        await self.act('gear',slot='visor',style='nova',asset=b,buy=True,status=400)
+        await self.act('gear',slot='shell',style='nova',asset=b,buy=True,status=400)
+        ws,frame=await self.join(0,mode='seven',kind='solo',team='fang')
+        home=frame['sides'][0]
+        self.assertEqual(home['gear'][home['cards'].index('I:lunar')],{'shell':'royal','visor':'ice'})
+        await ws.send_json({'op':'leave'})
+        await self.act('gear',slot='shell',style='royal',asset=special)
+        market=(await self.act('list',asset=special,price=5,buyout=10,hours=1))['market'][0]
+        buyer=(await self.act('buyout',1,id=market['id']))['me']
+        self.assertNotIn(str(special),buyer['gear'])
+        self.assertNotIn('gear:shell:royal',buyer['items'])
+        seller=(await self.call(path='state'))['me']
+        self.assertIn('gear:shell:royal',seller['items'])
+        self.assertNotIn(str(special),seller['gear'])
+
+    async def test_guest_exhibition_is_isolated(self):
+        d=dict(mode='seven',kind='demo',home='pink-kangaroos',team='fang',showcase='mvp')
+        ws=await self.client.ws_connect('/club/live',headers={'Origin':SITE})
+        self.addAsyncCleanup(ws.close)
+        await ws.send_json(d)
+        f=await ws.receive_json(timeout=3)
+        self.assertEqual(f['sides'][0]['cards'][0],'legend:mvp')
+        self.assertIn('legend:mai',f['sides'][0]['cards'])
+        self.assertEqual(f['fee'],0)
+        self.assertEqual(f['time'],45)
+        self.assertFalse(f['sides'][0]['away'])
+        room=next(iter(self.club.arena.games.values()))
+        room.seven.score=[28,0]
+        room.seven.final=True
+        final=await ws.receive_json(timeout=3)
+        self.assertEqual(final['earned'],0)
+        self.assertEqual(final['title'],'Victory')
+        with self.store.transaction() as db:
+            self.assertFalse(s.one(db,'SELECT 1 FROM pending'))
+            self.assertFalse(s.one(db,'SELECT 1 FROM records'))
+        with self.assertRaises(s.Problem):self.club.arena.enter('',dict(d,paid=True))
+
+    def simulation(self):
+        return Seven([dict(players=[league.cards[k] for k in league.alltime[t]]) for t in ['fang','ghost']],True)
+
+    async def test_play_design_control_and_pause(self):
+        g=self.simulation()
+        g.input(0,'form',1)
+        g.input(0,'play',2)
+        g.input(0,'route',1,{'points':[[3,3],[12,6],[21,48]]})
+        self.assertEqual(g.view(0)['routes'][0],[[28,3],[37,6],[46,48]])
+        self.assertEqual(g.view(1)['routes'],[])
+        self.assertIsNone(g.view(1)['play'])
+        g.input(1,'route',1,{'points':[[17,24]]})
+        self.assertEqual(g.paths[0][0],[28,3])
+        g.input(0,'snap')
+        g.tick(.05)
+        g.input(0,'pause',1)
+        g.tick(.25)
+        self.assertEqual(g.t,0)
+        g.input(0,'pause',0)
+        g.input(1,'select',3)
+        g.input(1,'move',0,{'x':0,'y':1})
+        y=g.d[3][1]
+        g.solo=False
+        g.tick(.05)
+        self.assertGreater(g.d[3][1],y)
+        g.input(1,'switch')
+        self.assertNotEqual(g.selected,3)
+        g.input(1,'dive')
+        self.assertGreater(g.dive,0)
+        g.input(0,'aim',0,dict(x=33,y=9))
+        self.assertAlmostEqual(g.ball[3][0],33)
+        self.assertAlmostEqual(g.ball[3][1],9)
+        self.assertEqual(g.stats[0]['attempts'],1)
+        g.input(0,'throw',1)
+        self.assertEqual(g.stats[0]['attempts'],1)
+
+    async def test_pass_first_down_halftime_and_clock(self):
+        g=self.simulation()
+        g.snap()
+        g.d=[[95,20] for _ in range(7)]
+        g.input(0,'throw',1)
+        for _ in range(32):g.tick(.05)
+        self.assertEqual(g.runner,1)
+        self.assertFalse(g.scramble)
+        g.end('Tackle',40);g.tick(2)
+        self.assertEqual((g.down,g.line,g.x),(1,50,40))
+        self.assertEqual(g.stats[0]['passYds'],15)
+        self.assertEqual(g.stats[0]['rushYds'],0)
+        g.q=2;g.time=1
+        g.snap();g.end('Score',100);g.tick(2)
+        self.assertEqual(g.score,[7,0])
+        self.assertEqual((g.q,g.attack,g.down,g.x),(3,1,1,25))
+        g.q=4;g.time=1
+        g.x=75;g.kick('kick',0);g.tick(2)
+        self.assertTrue(g.final)
+        self.assertEqual(g.score,[7,3])
+
+    async def test_fourth_and_turnover(self):
+        g=self.simulation()
+        g.down=4
+        g.end('Incomplete')
+        g.tick(2)
+        self.assertEqual((g.x,g.attack,g.down,g.line),(75,1,1,85))
+        g.end('Sack',0);g.tick(2)
+        self.assertEqual(g.score,[2,0])
+        self.assertEqual(g.attack,0)
+
+
     async def test_challenges(self):
         for mode in ('kick','read'):
             uid=self.club.arena.enter(self.tokens[0],dict(mode=mode,kind='solo',paid=True))

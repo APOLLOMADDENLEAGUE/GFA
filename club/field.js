@@ -36,50 +36,10 @@ function athlete(x,y,which,run,face=1,scale=1,has=false){
   if(has)ballAt(10,-15);
   ctx.restore();
 }
-function grid(g){
-  rect(0,0,1100,528,'#daf3ee');
-  for(let i=0;i<20;i++)rect(X(5*i),22,49,480,i%2?'#187653':'#15704c');
-  for(let i=0;i<2;i++){
-    const x=i?X(100):0;
-    rect(x,22,67,480,team(sides[i?g.attack:1-g.attack].team).color);
-    ctx.save();ctx.translate(x+34,262);ctx.rotate(-Math.PI/2);drawText('G F A   •   S E V E N S',0,11,29);ctx.restore();
-  }
-  for(let i=0;i<=100;i++){
-    if(i%5===0)rect(X(i)-1,22,2,480,'#ffffff85');
-    for(const y of [29,190,329,485])rect(X(i),y,1.4,9,'#ffffffa6');
-    if(i>0&&i<100&&i%10===0)for(const y of [99,445])drawText(Math.min(i,100-i),X(i),y,26,'#ffffff99');
-  }
-  rect(X(g.x)-1,22,3,480,'#6bb8ff');rect(X(g.line)-1,22,4,480,'#ffdb4b');
-  g.routes.forEach(route=>stroke(route.map(([x,y])=>[X(x),Y(y)]),'#fff38f',4,[7,7]));
-  const f=Math.min(1,(performance.now()-lastRec)/49);
-  const people=[];
-  for(const k of ['o','d'])g[k].forEach(([x,y],i)=>{
-    const before=previous?.[k]?.[i]||[x,y];
-    if(g.stage==='live'&&previous?.stage==='live'){x=before[0]*(1-f)+x*f;y=before[1]*(1-f)+y*f}
-    const flip=k==='o'||(g.stage==='live'&&x<g.o[g.runner][0])?1:-1;
-    people.push({k,i,x:X(x),y:Y(y)+10,flip});
-  });
-  const tags=[];
-  const size=ctx.canvas.clientWidth<570?1.29:.96;
-  for(const {k,i,x,y,flip} of people.sort((a,b)=>a.y-b.y)){
-    const offense=k==='o',who=offense?g.attack:1-g.attack;
-    const has=offense&&i===g.runner&&!g.ball;
-    if(has)oval(x,y+1,18,7,g.evade?'#50fffc':'#ffe779');
-    athlete(x,y,who,g.stage==='live'?g.t*16+i:0,flip,size,has);
-    if(offense&&g.side===g.attack&&i>=1&&i<=3&&!g.runner&&!g.ball&&!g.scramble)tags.push([i,x,y<75?y+27:y-54*size]);
-  }
-  for(const [n,x,y] of tags){
-    oval(x,y,15*size,15*size,'#121c32');drawText(n,x,y+7*size,21*size,'#ffec86');
-  }
-  if(g.ball){
-    const [x,y,z]=g.ball;oval(X(x),Y(y),8,3,'#001c3577');ballAt(X(x),Y(y)-25-z*60,performance.now()/80);
-  }
-}
 function draw(){
   if(!game||!ctx)return;
   const g=game;
-  if(mode==='seven')grid(g);
-  else if(mode==='dash'){
+  if(mode==='dash'){
     rect(0,0,1100,220,'#213a54');
     for(let i=0;i<2;i++){
       const y=i*109;rect(0,y,1100,106,i===g.side?'#255e86':'#16304b');

@@ -1,0 +1,275 @@
+'use strict';
+const Sevens=(()=>{
+  let root,screen,match,animation,loading,started=0,audio,paid=false,athleteId,slot='shell',preview,homeId='pink-kangaroos',rival='fang',qb='';
+  const foilCache={},$s=q=>root.querySelector(q),assist=()=>localStorage.getItem('sv-assist')==='1';
+  const volume=()=>localStorage.getItem('sv-muted')!=='1';
+  const setAssist=on=>localStorage.setItem('sv-assist',on?'1':'0');
+  const toggleVolume=()=>localStorage.setItem('sv-muted',volume()?'1':'0');
+  const iconPaths={
+    kickoff:'M3 18Q1 3 17 2L21 3Q23 19 7 21L3 20Z M3 12L11 20M13 3L21 11M9 15L15 9M9 12L12 15M12 9L15 12',
+    online:'M2 16V12L6 8H18L22 12V19L19 20L15 16H9L5 20L2 19ZM6 12H10M8 10V14M15 12H16M18 11H19M12 8V4H16',
+    season:'M6 3H18V9Q18 15 12 15Q6 15 6 9ZM6 5H2Q2 12 7 12M18 5H22Q22 12 17 12M12 15V20M7 21H17',
+    locker:'M3 17V11Q4 3 12 3Q21 3 21 13H14V19H8L6 17ZM20 13V21H16L12 17H22M8 10H10',
+    legends:'M12 2L15 9L22 10L17 15L18 22L12 18L6 22L7 15L2 10L9 9Z',
+    gear:'M2 8L8 4Q12 10 16 4L22 8L19 13L17 12V21H7V12L5 13ZM9 14H14L11 18',
+    controls:'M10 3H14L15 6L19 6L21 10L19 12L21 15L19 19L15 18L14 21H10L9 18L5 19L3 15L5 12L3 9L5 6L9 6ZM8 12A4 4 0 1 0 16 12A4 4 0 1 0 8 12Z',
+    fullscreen:'M9 3H3V9M15 3H21V9M3 15V21H9M21 15V21H15'
+  };
+  const icon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="${iconPaths[k]}"/></svg>`;
+  const B=(a,t,v='',cls='')=>`<button type="button" data-s="${a}" data-v="${esc(v)}" class="${cls}">${t}</button>`;
+  const legends=()=>Object.values(L.cards).filter(c=>c.edition);
+  const owned=()=>me?.favorite;
+  const squadCards=()=>me.lineup.map(id=>L.cards[asset(id)?.card]);
+  const optionList=id=>Object.keys(L.alltime).sort((a,b)=>Number(team(b).current)-Number(team(a).current)||team(a).name.localeCompare(team(b).name))
+    .map(k=>opt(k,team(k).name+(team(k).current?'':' • Archive'),id===k)).join('');
+  const coinSwitch=()=>`<label class="sv-check"><input type="checkbox" id="sv-fee" ${paid?'checked':''}> Enter for 25 play coins • Win 50 total</label>`;
+  function sound(event){
+    if(!volume())return;
+    try{
+      const Audio=window.AudioContext||window.webkitAudioContext;
+      if(!Audio)return;
+      audio??=new Audio();if(audio.state==='suspended')audio.resume().catch(()=>{});
+      const notes=({menu:[440,660],score:[392,523,659,784,1047,1318],snap:[125,230],pass:[480,600,720],catch:[285,398],end:[585,425,340],boot:[220,330,440,660,880]})[event]||[440];
+      notes.forEach((freq,i)=>{
+        const at=audio.currentTime+i*(event==='score'?.098:.06),osc=audio.createOscillator(),gain=audio.createGain();
+        osc.type=event==='snap'?'triangle':'square';osc.frequency.value=freq;
+        gain.gain.setValueAtTime(.024,at);gain.gain.exponentialRampToValueAtTime(.0001,at+.14);
+        osc.connect(gain).connect(audio.destination);osc.start(at);osc.stop(at+.15);
+      });
+    }catch{}
+  }
+  function animate(fn){
+    cancelAnimationFrame(animation);
+    if(!fn)return;
+    const tick=t=>{if(root&&!root.hidden){fn(t);animation=requestAnimationFrame(tick)}};
+    animation=requestAnimationFrame(tick);
+  }
+  function foilArt(c){
+    if(!foilCache[c.id]){
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=120;
+      const gear={shell:({shaq:'royal',mai:'nova',dootmean:'glacier'})[c.foil],visor:c.foil==='shaq'?'flare':'ice',gloves:'gold'};
+      Stadium.portrait(canvas,Stadium.uniform(c.team,false,gear,99),c.role==='QB'?'pass':c.foil==='mai'?'catch':'run');
+      foilCache[c.id]=canvas.toDataURL();
+    }
+    return `<img class="sv-pixel" alt="" src="${foilCache[c.id]}">`;
+  }
+  function star(){
+    if(owned()){
+      const index=squadCards().reduce((best,c,i,a)=>c.role==='QB'&&(a[best].role!=='QB'||c.skill>a[best].skill)?i:best,0);
+      return Stadium.uniform(me.kit,me.away,me.gear?.[me.lineup[index]],squadCards()[index].num||7);
+    }
+    return Stadium.uniform(homeId,false,{visor:'ice',gloves:'lemon'},11);
+  }
+  function help(){
+    return `<div class="sv-help">
+      <h3>Call the play</h3><p>Attack to the right. Pick a formation and a passing play, then drag from any receiver to redraw their route. Tap a pencil to start away from the player. Pick the play again to reset. Save keeps one custom play on this device.</p>
+      <h3>Throw or run</h3><p>Hold and drag toward the spot where you want the ball to land. Release to throw. Lead your receiver into open grass. A red target is out of range. Solo aiming briefly slows play. Enable tap throws to lead the nearest receiver automatically.</p>
+      <p>Steer with the thumbstick or WASD. Cross the blue line to scramble. Sweep hands off to receiver 2 and Draw runs the QB. Use Juke once per snap.</p>
+      <h3>Play defense</h3><p>Choose coverage, tap a defender and set. Steer to take over. Release the stick for pursuit help. Switch to the closest teammate or dive to tackle. A missed dive costs a second.</p>
+      <h3>Game rules</h3><p>Four 45-second quarters, a short runoff after each play and four downs to reach the gold line. Touchdowns include the extra point. Punt on fourth down or try a field goal inside the opposing 43. Tap Kick when the bar reaches gold. Total yards break ties.</p>
+      <h3>Keyboard</h3><p>Space snaps, sets defense, kicks, runs, jukes or dives. Use 1–3 for a lead pass, Q to switch, arrows to steer and Esc for the game menu. Online games keep running.</p></div>`;
+  }
+  const titles={kickoff:'Kick off',season:'Season',online:'Head to head',locker:'My team',gear:'Gear shop',legends:'99 club',controls:'Controls'};
+  function top(){
+    return `<div class="sv-bar">${B(screen==='home'?'exit':'back',screen==='home'?'← Club':'← Menu','','sv-plain')}
+      <span class="sv-brand"><img src="/assets/logo.png" alt="">GFA &nbsp;/&nbsp; SEVENS</span>
+      <div class="sv-tools">${me?coins(me.balance):B('login','Sign in','','sv-plain')}
+      ${document.fullscreenEnabled?B('fullscreen',icon('fullscreen')+'<span class="sv-sr">Full screen</span>','','sv-plain'):''}
+      ${B('mode',icon('controls')+'<span class="sv-sr">Controls</span>','controls','sv-plain')}</div></div>`;
+  }
+  function menu(){
+    const tiles=[['kickoff','Play now',owned()?'Your seven vs CPU':'Free exhibition'],['season','Season',me?.campaign&&!me.campaign.final?me.campaign.wins+' wins • Continue':'Road to the title'],['online','Online','Private or quick'],['locker','My team',owned()?me.inventory.length+' cards':'Free starter pack'],['gear','Gear shop','Helmets & more'],['legends','99 club','Four rare editions']];
+    return `<section class="sv-home"><div class="sv-hero"><canvas aria-hidden="true"></canvas>
+      <div class="sv-title"><div><i></i> GFA FOOTBALL</div><h1>SEVENS</h1><small>7 ON 7 &nbsp; / &nbsp; SEASON I</small></div></div>
+      <div class="sv-strip"><span>${owned()?logo(me.kit)+esc(team(me.kit).name):'<em>★</em> Exhibition open'}</span>
+      <span>${owned()?esc(me.handle)+' • '+Math.round(squadCards().reduce((sum,c)=>sum+c.ovr,0)/7)+' OVR':'Play as a guest'}</span></div>
+      <div class="sv-tiles">${tiles.map(([key,name,sub])=>B('mode',icon(key)+`<span><b>${name}</b><small>${sub}</small></span>`,key,'tile-'+key)).join('')}</div></section>`;
+  }
+  function versus(){
+    const user=owned()&&homeId==='mine';
+    const roster=(id,mine)=>mine?squadCards():L.alltime[id].map(k=>L.cards[k]);
+    const panel=(id,mine,label)=>{
+      const t=mine?me.kit:id,cards=roster(id,mine);
+      if(label==='YOU'&&!mine&&qb){
+        const passer=cards.filter(c=>c.role==='QB').sort((a,b)=>b.skill-a.skill)[0]||cards.slice().sort((a,b)=>b.skill-a.skill)[0];
+        cards.splice(cards.indexOf(passer),1);
+        cards.sort((a,b)=>(a.role==='OL')-(b.role==='OL')||b.speed-a.speed);
+        cards.splice(0,2,...[qb,'mai','dootmean'].map(k=>L.cards['legend:'+k]));
+      }
+      return `<div class="sv-side" style="--team:${team(t).color}"><small>${label}</small>${logo(t)}
+        <label>${label==='YOU'?'Your lineup':'All-time opponent'}<select id="${label==='YOU'?'sv-home':'sv-away'}">
+        ${label==='YOU'&&owned()?opt('mine','My seven',mine):''}${optionList(id)}</select></label>
+        <div class="sv-names">${cards.map(c=>`<span>${esc(c.name)} <b>${c.ovr}</b></span>`).join('')}</div></div>`;
+    };
+    return `<div class="sv-pair">${panel(homeId,user,'YOU')}${panel(rival,false,'CPU')}</div>
+      ${user?coinSwitch():`<label>Exhibition stars<select id="sv-stars">${opt('','Use all-time roster',!qb)+opt('shaq','99 Shaq + Mai & Dootmean',qb==='shaq')+opt('mvp','99 MvP + Mai & Dootmean',qb==='mvp')}</select></label>
+      <p>Free exhibition • Try the stars without spending or earning coins. Short all-time squads use reserves.</p>`}
+      <div class="sv-row">${B('mode','How to play','controls')+B('join',user?'Kick off →':'Start exhibition →',user?'solo':'demo','sv-main')}</div>`;
+  }
+  function welcome(){
+    return `<div class="sv-box"><h2>Build your seven</h2><p>Choose a Season I team and two stars. Your free starter includes five more players and home and away uniforms.</p>
+      <div class="sv-row">${B('start',me?'Claim starters':'Join free','','sv-main')+B('mode','Free exhibition','kickoff')}</div></div>`;
+  }
+  function seasonPage(){
+    const c=me.campaign,n=c?.results?.length||0;
+    const weeks=c?.teams.map((id,j)=>`<div class="sv-listrow"><small>${j<15?'Game '+(j+1):['Quarterfinal','Semifinal','Final'][j-15]}</small>${logo(id)}<span>${esc(team(id).name)}</span><b>${j<n?c.results[j].join(' – '):j===n&&!c.final?'NEXT':'—'}</b></div>`).join('')||'';
+    return `<div class="sv-box"><h2>${c?esc(c.final||c.wins+' – '+(Math.min(15,n)-c.wins)):'Road to the title'}</h2>
+      <p>Face all 15 rivals. Win eight to qualify for three rounds of playoffs. Your progress saves after each game.</p>
+      ${B('join',!c||c.final?'Start new season →':'Play '+esc(team(c.teams[n]).name)+' →','season','sv-main')}${weeks}</div>`;
+  }
+  function online(){
+    return `<div class="sv-box"><h2>Head to head</h2><p>Find a coach or share a six-character code. Both coaches must choose the same entry. Leaving after kickoff forfeits the match.</p>
+      ${coinSwitch()}<div class="sv-row">${B('join','Find a match','quick','sv-main')+B('join','Create room','private')}</div>
+      <label>Room code<input id="sv-code" maxlength="6" autocapitalize="characters" placeholder="ABC123" autocomplete="off"></label>${B('join','Join room','join')}</div>`;
+  }
+  function locker(){
+    return `<div class="sv-row">${B('mode','Equip gear','gear','sv-main')+B('club','Uniforms','kits')+B('club','Auctions','market')+B('pack','3 cards • '+coins(L.pack))}</div>
+      <p>Tap a starter to swap them with a bench player. Season I cards update with official game results. ${packOdds()}</p>
+      <h2>Starters</h2><div class="cards">${me.lineup.map(id=>card(asset(id).card,'asset',id)).join('')}</div>
+      <h2>Bench</h2><div class="cards">${me.inventory.filter(a=>!me.lineup.includes(a.id)).map(a=>card(a.card,'asset',a.id)).join('')||'<p>No bench cards yet.</p>'}</div>`;
+  }
+  function gallery(){
+    return `<div class="sv-gold">LEGENDS &nbsp; / &nbsp; SERIES 01</div><div class="sv-gallery">${legends().map(c=>`<div>${card(c.id)}<small>${esc(c.source)}</small></div>`).join('')}</div>
+      <p>${packOdds()} These special editions stay at 99. You can trade them in auctions or try them free in an exhibition.</p>
+      <div class="sv-row">${B('try','Try the 99s','','sv-main')+B('pack','Open pack • '+coins(L.pack))+B('club','Auctions','market')}</div>`;
+  }
+  function gearPage(){
+    if(owned()&&(!athleteId||!asset(athleteId)||asset(athleteId).listing))athleteId=me.lineup[0];
+    const c=owned()?L.cards[asset(athleteId).card]:L.cards['I:csn'];
+    const items=L.gear[slot],gear=me?.gear?.[athleteId]||{},equipped=gear[slot]||Object.keys(items)[0];
+    if(!preview||!items[preview])preview=equipped;
+    const [name,cost]=items[preview],unlocked=!cost||me?.items.includes('gear:'+slot+':'+preview);
+    return `<div class="sv-shop"><div class="sv-mirror"><canvas width="260" height="260"></canvas>
+      <strong>${esc(c.name)}</strong><small>${c.ovr} OVR &nbsp; / &nbsp; ${esc(c.pos)}</small></div><div class="sv-box">
+      ${owned()?`<label>Player<select id="sv-player">${me.inventory.filter(a=>!a.listing).map(a=>opt(a.id,L.cards[a.card].name+' • '+(L.cards[a.card].edition||'S'+L.cards[a.card].season)+' • #'+a.id,a.id===athleteId)).join('')}</select></label>`:''}
+      <div class="sv-row">${Object.keys(L.gear).map(k=>B('slot',k==='shell'?'Helmets':k,k,k===slot?'is-chosen':'')).join('')}</div>
+      <div class="sv-styles">${Object.entries(items).map(([key,[title,price]])=>B('preview',esc(title)+'<span>'+(equipped===key?'On':!price||me?.items.includes('gear:'+slot+':'+key)?'Owned':coins(price))+'</span>',key,key===preview?'is-chosen':'')).join('')}</div>
+      ${!owned()?B('start','Build a team','','sv-main full'):preview===equipped?'<strong>Equipped</strong>':B('wear',unlocked?'Equip '+esc(name):'Buy & equip • '+coins(cost),preview,'sv-main full')}
+      <p>Gear is cosmetic. Unlock once, equip on any of your players. Gear stays in your locker when you sell a card.</p></div></div>`;
+  }
+  function settings(){
+    return `<div class="sv-box"><div class="sv-row">${B('assist','Tap throws • '+(assist()?'ON':'OFF'))+B('sound','Sound • '+(volume()?'ON':'OFF'))}</div>${help()}</div>`;
+  }
+
+  function show(page='home'){
+    if(!root||root.hidden)return;
+    const keepY=page===screen?root.scrollTop:0;
+    match=null;screen=page;animate(null);
+    if(page==='kickoff'&&homeId==='mine'&&!owned())homeId='pink-kangaroos';
+    const body=page==='home'?menu():`<section class="sv-page">
+      <div class="sv-head">${icon(page)}<h1>${titles[page]}</h1></div>
+      ${['season','online','locker'].includes(page)&&!owned()?welcome():
+        ({kickoff:versus,season:seasonPage,online,locker,gear:gearPage,legends:gallery,controls:settings})[page]()}</section>`;
+    root.innerHTML=top()+body;
+    root.scrollTop=keepY;document.title='GFA Sevens • '+(titles[page]||'Main menu');
+    if(page==='home')animate(Stadium.banner($s('.sv-hero canvas'),star()));
+    if(page==='gear'){
+      const c=owned()?L.cards[asset(athleteId).card]:L.cards['I:csn'];
+      const look=Stadium.uniform(owned()?me.kit:c.team,!!me?.away,{...me?.gear?.[athleteId],[slot]:preview},c.num||7);
+      Stadium.portrait($s('.sv-mirror canvas'),look,'idle',0);
+    }
+  }
+  function join(kind){
+    if(kind==='join'&&!$s('#sv-code')?.value.trim())return toast('Enter the room code.');
+    const data={kind,mode:'seven',paid:paid&&!['demo','season','resume'].includes(kind),team:rival,
+      home:homeId,showcase:qb,code:$s('#sv-code')?.value.trim()};
+    animate(null);screen='match';paid=false;
+    match=sevensMatch(root,{button:B,sound,home:()=>show(),help,assist,setAssist,volume,toggleVolume,animate},data);
+  }
+  async function clickMenu(b){
+    const {s:a,v}=b.dataset;
+    if(a!=='sound')sound('menu');
+    if(match?.active())return match.click(a,v,b);
+    switch(a){
+      case 'exit':return go('play');
+      case 'back':paid=false;return show();
+      case 'mode':
+        if(v==='kickoff'){homeId=owned()?'mine':'pink-kangaroos';qb='';paid=false}
+        if(v==='online')paid=false;
+        return show(v);
+      case 'club':return go(v);
+      case 'join':return join(v);
+      case 'start':return starter();
+      case 'login':return signIn('login');
+      case 'pack':return click('pack');
+      case 'sound':toggleVolume();sound('boot');return show(screen);
+      case 'assist':setAssist(!assist());return show(screen);
+      case 'try':homeId='pink-kangaroos';qb='shaq';paid=false;return show('kickoff');
+      case 'slot':slot=v;preview=null;return show('gear');
+      case 'preview':preview=v;return show('gear');
+      case 'wear':{
+        const [name,cost]=L.gear[slot][v],buy=cost>0&&!me.items.includes('gear:'+slot+':'+v);
+        if(buy&&!confirm('Unlock '+name+' for '+cost+' play coins and equip it?'))return;
+        await action('gear',{slot,style:v,asset:athleteId,buy});sound('catch');show('gear');return toast('Equipped • '+name);
+      }
+      case 'fullscreen':
+        if(document.fullscreenElement)await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+    }
+  }
+  function install(){
+    root=document.createElement('section');root.id='sevens';root.setAttribute('aria-label','GFA Sevens');
+    root.hidden=true;document.body.append(root);
+    root.addEventListener('click',e=>{
+      const b=e.target.closest('[data-s]');if(!b)return;
+      clickMenu(b).catch(err=>toast(err.message));
+    });
+    root.addEventListener('change',e=>{
+      const v=e.target.value;
+      switch(e.target.id){
+        case 'sv-fee':paid=e.target.checked;return;
+        case 'sv-player':athleteId=+v;preview=null;break;
+        case 'sv-home':homeId=v;paid=false;break;
+        case 'sv-away':rival=v;break;
+        case 'sv-stars':qb=v;break;
+        default:return;
+      }
+      show(screen);
+    });
+    modal.addEventListener('close',()=>{
+      if(!root.hidden&&!modal.open&&screen!=='match'&&screen!=='loading'){if(screen==='gear')preview=null;show(screen)}
+    });
+  }
+  function open(dest='home'){
+    if(!L.playbook||!L.gear)return toast('Sevens is updating. Reload in a moment.');
+    if(!root)install();
+    if(!root.hidden)return;
+    modal.close();root.hidden=false;document.body.classList.add('sv-open');
+    if(location.hash!=='#sevens')history.pushState(null,'','#sevens');
+    if(dest==='resume')return join('resume');
+    screen='loading';started=performance.now();
+    root.innerHTML=`<div class="sv-loading"><canvas></canvas><div><small>GFA FOOTBALL</small>
+      <h1>SEVENS</h1><progress max="100" value="0" aria-label="Loading stadium"></progress><p>Warming up…</p></div></div>`;
+    const paint=Stadium.banner($s('canvas'),star(),true);
+    L.current.forEach(id=>Stadium.picture(team(id).logo));
+    const progress=$s('progress'),text=$s('p');
+    animate(t=>{
+      paint(t);
+      const f=Math.min(100,(t-started)/12);
+      progress.value=f;text.textContent=f<33?'Lacing up…':f<68?'Loading playbook…':'Taking the field…';
+    });
+    loading=setTimeout(()=>show(dest),1250);
+  }
+  function close(){
+    if(!root||root.hidden)return true;
+    if(match?.active()){toast('Use the pause menu to leave the match.');return false}
+    clearTimeout(loading);animate(null);root.hidden=true;root.replaceChildren();document.body.classList.remove('sv-open');
+    return true;
+  }
+  // Owned editions resolve by key. Refresh live stats between matches without changing a snap in progress.
+  let checked=0;
+  async function sync(){
+    if(!L||document.hidden||match?.active()||modal.open||Date.now()-checked<170000)return;
+    checked=Date.now();
+    try{
+      const fresh=await api('catalog');
+      if(!fresh.playbook||match?.active()||modal.open||fresh.synced===L.synced)return;
+      L=fresh;
+      if(root&&!root.hidden&&['locker','gear','legends'].includes(screen))show(screen);
+      if(!document.body.classList.contains('sv-open')&&['squad','shop','play','market'].includes(route)&&!document.activeElement.matches('input,select'))render();
+    }catch{}
+  }
+  setInterval(sync,180000);
+  document.addEventListener('visibilitychange',sync);
+  return {open,close,foilArt};
+})();

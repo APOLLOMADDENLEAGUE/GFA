@@ -16,6 +16,7 @@ import club_store as s
 from club_store import Problem, require, now, rows, one
 from club_league import League
 from club_games import Arena
+from sevens import BOOK
 
 SITE='https://officialgfa.com'
 SOURCES=[SITE,'https://raw.githubusercontent.com/APOLLOMADDENLEAGUE/GFA/main']
@@ -64,7 +65,7 @@ class Club:
         self.synced=ts
         self.catalog=dict(teams=league.teams,cards=league.cards,alltime=league.alltime,current=league.current,
             board=[{k:v for k,v in g.items() if k!='props'} for g in league.board],
-            futures=league.futures,cosmetics=s.COSMETICS,pack=s.PACK_COST,kit=s.KIT_COST,start=s.START)
+            futures=league.futures,synced=ts,playbook=BOOK,gear=s.GEAR,rare=s.RARE_PERCENT,cosmetics=s.COSMETICS,pack=s.PACK_COST,kit=s.KIT_COST,start=s.START)
         self.events={g['id']:g for g in league.board}
 
     async def refresh(self):
