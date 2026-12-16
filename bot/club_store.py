@@ -29,6 +29,7 @@ GEAR={
     'gloves':{'standard':('Team gloves',0),'lemon':('Volt',65),'candy':('Bubblegum',95),'gold':('24K',160)}}
 PACK_COST=250
 RARE_PERCENT=2
+EVENT_PERCENT=6
 KIT_COST=160
 START=1000
 RNG=random.SystemRandom()
@@ -202,8 +203,10 @@ def lineup_action(db,u,data,league,op):
         require(u['favorite'],'Open your free starter first.')
         move(db,user,-PACK_COST,'Three-card pack')
         drawn=RNG.sample([k for k,c in league.cards.items() if 'edition' not in c],3)
-        if RNG.randrange(100)<RARE_PERCENT:
-            drawn[RNG.randrange(3)]=RNG.choice([k for k,c in league.cards.items() if 'edition' in c])
+        roll=RNG.randrange(100)
+        if roll<RARE_PERCENT+EVENT_PERCENT:
+            series='legend:' if roll<RARE_PERCENT else 'event:'
+            drawn[RNG.randrange(3)]=RNG.choice([k for k in league.cards if k.startswith(series)])
         for key in drawn:add_card(db,user,key)
         return {'cards':drawn}
     if op=='gear':

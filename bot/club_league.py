@@ -182,6 +182,21 @@ def legends(cards):
                               for k in base['stats'] if all(k in c['stats'] for c in history)}
         cards[key]=special
 
+    # Fixed event attributes, separate from the players' live stat lines.
+    for tag,name,edition,pos,ovr,skill,speed,defense,power,source in [
+        ('jbx','JBX','Halloween MVP','QB',96,96,98,92,97,'Halloween tournament MVP'),
+        ('quan','Quan','Minions Edition','QB',94,94,96,94,95,'Minions Edition • Alternate QB'),
+        ('kenny','Kenny','Turkey Bowl','FLEX',94,94,93,96,None,'Turkey Bowl tournament')]:
+        key='event:'+tag
+        cards[key]=dict(id=key,name=name,team='rat-pack',teams=['rat-pack'],num=None,photo=None,
+                        pos=pos,role=role(pos),season='special',edition=edition,foil=tag,source=source,
+                        gp=0,stats={},ovr=ovr,skill=skill,speed=speed,**{'def':defense})
+        if power:cards[key]['power']=power
+    for c in cards.values():
+        if c['role']!='QB' or 'power' in c:continue
+        per_game=c['stats'].get('Pass Yards',0)/max(c['gp'],1)
+        c['power']=99 if c['ovr']==99 else round(.65*c['skill']+.35*clamp(55+per_game/13,55,99))
+
 def squad(cards,preferred=(),randomize=False):
     """Choose seven, preserving both picks even if two QBs are selected."""
     ordered=sorted(cards,key=lambda c:-c['ovr'])
@@ -203,6 +218,32 @@ def arrange(cards):
     rest.remove(qb)
     rest.sort(key=lambda c:(c['role']=='OL',-c['speed']))
     return [qb]+rest
+
+def showcases(cards,alltime):
+    """Build previews and match lineups from the same seven unique players."""
+    pool=sorted((c for c in cards.values() if c['season']=='I'),key=lambda c:-c['ovr'])
+    output={}
+    for tag in ('shaq','mvp','jbx','quan'):
+        stars=(['event:'+tag,'event:kenny'] if tag in ('jbx','quan')
+               else ['legend:'+tag,'legend:mai','legend:dootmean'])
+        output[tag]={}
+        for tid,roster in alltime.items():
+            selected=[cards[key] for key in stars]
+            names={c['name'].casefold() for c in selected}
+            # Fill with teammates first, including reserves if the regular
+            # edition of a featured player would otherwise be on the field.
+            options=[cards[k] for k in roster]+[c for c in pool if c['team']==tid]+pool
+            for position in ('WR','OL'):
+                needed=3-sum(c['role']==position for c in selected)
+                for c in options:
+                    if not needed:break
+                    name=c['name'].casefold()
+                    if c['role']==position and name not in names:
+                        selected.append(c)
+                        names.add(name)
+                        needed-=1
+            output[tag][tid]=[c['id'] for c in arrange(selected)]
+    return output
 
 def price(probability,edge=1.04):
     return round(clamp(1/(edge*probability),1.04,150),2)
@@ -239,6 +280,7 @@ class League:
                                    [self.cards[k] for k in selected])
                 self.alltime[tid]=selected
         legends(self.cards)
+        self.showcases=showcases(self.cards,self.alltime)
         self.book={}
         self.build_lines()
 

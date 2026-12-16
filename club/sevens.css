@@ -207,3 +207,40 @@ body.sv-open>header,body.sv-open>main,body.sv-open>footer{display:none}
  #sevens .sv-controls button{font-size:14px}
  .sv-choice,.sv-actions{gap:3px}
 }
+
+/* Special teams and one-game boosts */
+.sv-score{position:relative}
+.sv-score .sv-tos{font:700 11px/1 system-ui;color:#89fff1;letter-spacing:1px;white-space:nowrap}
+.sv-phase{color:var(--gold);text-align:center;font:italic 900 clamp(19px,3vh,28px)/1 var(--title);text-transform:uppercase}
+.sv-clock-btn,.sv-buffs{position:absolute;z-index:1;bottom:5px}
+.sv-clock-btn{right:6px}
+#sevens .sv-clock-btn button{font-size:16px;min-height:38px;padding:6px 10px;background:#0a163bf2;border-color:#9bc3ef}
+.sv-buffs{left:6px;max-width:calc(100% - 92px);padding:5px 10px;border:1px solid #fff98c;background:#131529f0;color:var(--gold);font:800 clamp(13px,2vw,19px)/1.05 var(--title);text-transform:uppercase;pointer-events:none}
+.sv-summary b.sv-gold{color:var(--gold);margin:0}
+.sv-meter{box-shadow:0 0 0 3px #445475,0 0 0 6px #09152c;background:repeating-linear-gradient(115deg,#963345 0 8px,#862441 8px 15px)}
+.sv-meter b{box-shadow:0 0 14px #ffca3e88}
+.sv-meter i{box-shadow:0 0 0 2px #09152c}
+.sv-meter:after{content:'';position:absolute;left:50%;height:100%;width:2px;background:#69432066}
+.sv-events{grid-template-columns:repeat(3,minmax(0,1fr));max-width:800px;margin:0 auto}
+.sv-events+.sv-row{margin-bottom:34px}
+.card.foil-jbx{--shine:#ffa142;background:radial-gradient(circle at 54% 41%,#fffaca 0 20%,#ff9429 20.5% 23%,transparent 24%),linear-gradient(165deg,#20103d 8%,#8e34eb 52%,#210828 77%)}
+.card.foil-quan{--shine:#ffe345;background:linear-gradient(122deg,#071637 15%,transparent 16% 82%,#ffee2c 82% 86%,#182978 86%),repeating-linear-gradient(125deg,#104dba 0 18px,#1c68e8 18px 28px,#204daa 28px 33px)}
+.card.foil-kenny{--shine:#ffc971;background:radial-gradient(ellipse at 55% 40%,#faac42 0 16%,#d25318 36%,transparent 54%),linear-gradient(#501517,#921f33,#270b19)}
+.card.foil-kenny:before{background:repeating-conic-gradient(from 8deg at 55% 55%,transparent 0 7deg,#ffd97266 8deg 9deg,#72122a77 10deg 15deg)}
+.card.foil-jbx:before{background:repeating-linear-gradient(-34deg,transparent 0 15px,#ffffff1c 15px 17px)}
+.card.foil-quan:before{background:repeating-linear-gradient(118deg,transparent 0 13px,#ffde2e 13px 22px);clip-path:polygon(0 48%,100% 24%,100% 38%,0 62%)}
+.card:is(.foil-jbx,.foil-quan,.foil-kenny) .identity small{font-size:6.6cqw;letter-spacing:.04em}
+.card:is(.foil-jbx,.foil-quan,.foil-kenny) .rating{text-shadow:0 2px 3px #101133}
+@media(max-width:680px){
+ .sv-score .sv-tos{font-size:9px;letter-spacing:0}
+ .sv-score{gap:4px}
+ .sv-events{gap:6px}
+ .sv-events>div>small{display:none}
+ #sevens .sv-clock-btn button{font-size:14px;padding:5px 8px;min-height:33px}
+ .sv-drive .sv-stick{flex-shrink:0}
+}
+@media(max-width:540px) and (orientation:portrait){
+ .sv-events{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .sv-events>div:last-child{grid-column:1/-1;width:calc(50% - 6px);justify-self:center}
+ .sv-buttons{gap:5px}
+}
