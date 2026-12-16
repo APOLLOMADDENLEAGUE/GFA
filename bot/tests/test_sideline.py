@@ -101,7 +101,7 @@ class Sideline(unittest.TestCase):
             self.assertEqual(g.view(1)['weather'],g.view(0)['weather'])
             labels.add(g.conditions['label'])
         self.assertTrue({'Sunny','Blizzard','Downpour','Light rain','Rain','Heavy rain',
-                         'Light snow','Snow','Heavy snow','Mist'}<=labels)
+                         'Light snow','Snow','Heavy snow','Mist','Breezy'}<=labels)
 
     def test_short_field_goal_and_no_power_spoof(self):
         g=self.g

@@ -202,7 +202,7 @@ class Seven:
         u=f/24-n
         def blend(values):
             return values[n]*(1-u)+values[(n+1)%8]*u
-        wet=blend((0,0,.08,1,.63,0,0,0))
+        wet=blend((0,0,0,1,.63,0,0,0))
         snow=blend((.11,0,0,0,0,0,.38,1))
         wind=blend((0,.20,.36,.50,.27,0,-.32,-.18))
         amount=max(wet,snow)
@@ -1151,7 +1151,7 @@ class Seven:
             if self.drill and self.t>=self.play_clock:return self.practice(self.drill)
             if self.solo and self.attack:
                 if self.drill and not self.ready:return
-                if self.t>=min(self.play_clock,1.35 if self.urgent(1) else 3.2) or self.ready and self.t>.75 or self.winding and self.time<4 and self.t>.75:
+                if self.t>=min(self.play_clock,1.8 if self.urgent(1) else 5.5) or self.ready and self.t>.75 or self.winding and self.time<4 and self.t>.75:
                     diff=self.score[0]-self.score[1]
                     need_td=(self.q==5 and self.ot_drives==1 or self.q==4 and self.time<10) and diff>3
                     last=self.q in (2,4) and self.time<=4 or self.q==5 and self.ot_drives>0 and diff<3
@@ -1545,7 +1545,7 @@ class Seven:
             tempo=self.tempo[side],depth=self.depth if side!=self.attack else None,shade=self.shade if side!=self.attack else None,
             heat=round(self.heat(),2) if not ball else 0,approach=self.approach,catch=self.catch_kind,
             catching=self.caught_at is not None and self.stage=='live' and self.t-self.caught_at<.34,
-            target=self.ball[0] if ball else None,ball=ball,land=self.ball[3] if ball else None,origin=self.ball[2] if ball else None,
+            ballStart=round(self.ball[1],3) if ball else None,target=self.ball[0] if ball else None,ball=ball,land=self.ball[3] if ball else None,origin=self.ball[2] if ball else None,
             t=round(self.t,3),note=self.note,boot=self.boot,returning=self.returning,trying=self.trying,
             highlight=self.scoring[-1]['line'] if self.scoring and self.stage=='whistle' and self.note.startswith('Touchdown') else '',
             q=self.q,time=math.ceil(self.time),paused=self.paused,remaining=max(0,math.ceil(self.play_clock-self.t)),

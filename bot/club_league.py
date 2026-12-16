@@ -316,7 +316,7 @@ def legends(cards):
         key='legend:'+tag
         cards[key]=dict(id=key,name=name,team=team,teams=[team],num=None,photo=None,
                         pos=pos,role=role(pos),season='special',
-                        edition=edition,brand=brand,foil=tag,series='Rift',source='Sevens • '+brand,
+                        edition=edition,brand=brand,foil=tag,series='Sideline' if tag in ('scrim','doom','bench','yac') else 'Rift',source='Sevens • '+brand,
                         gp=0,stats={},ovr=ovr,skill=skill,speed=speed,**{'def':defense})
     for c in cards.values():
         key=c['id']
