@@ -91,7 +91,7 @@ async function discord(){
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
   location.assign(API+'discord?challenge='+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''));
 }
-const SEVENS_VERSION=7;
+const SEVENS_VERSION=8;
 function requireRefresh(){
   if(document.querySelector('dialog.sv-reload'))return;
   const notice=document.createElement('dialog');
@@ -178,7 +178,7 @@ function inspect(id,instance){
   const c=L.cards[id],a=instance?asset(instance):null;
   dialog(c.name,`<div class="inspect">${turntable(c)}<div><b>${esc(c.rarity)}${c.ovr===100?(S?.issued?.includes(id)?' · In circulation':' · Available in packs'):''}</b><p>Drag to tilt. Tap or swipe to flip.</p>
   ${id==='event:quan'?'<p>Minions formation • +5 throw power, 5% faster QB. Draw routes for any of the six teammates. A releasing lineman leaves his lane open.</p>':''}<b>${esc(c.brand||team(c.team).name)}</b>
-  <p>${esc(c.source)}${c.gp?' · '+c.gp+' games':''}</p><div class="stats">${Object.entries(c.stats).filter(([k,v])=>v).map(([k,v])=>`<span>${esc(k)} <b>${fmt(v)}</b></span>`).join('')||(c.edition?'Fixed event ratings':'Base ratings')}</div></div></div>
+  <p class="sv-roles">${esc((c.styles||[]).join('  •  '))}</p><p>${esc(c.source)}${c.gp?' · '+c.gp+' games':''}</p><div class="stats">${Object.entries(c.stats).filter(([k,v])=>v).map(([k,v])=>`<span>${esc(k)} <b>${fmt(v)}</b></span>`).join('')||(c.edition?'Fixed event ratings':'Base ratings')}</div></div></div>
   ${c.power?`<p>Throw power <b>${c.power}</b> · ${Math.round(30+(c.power-55)*.68)} yd range · QB skill <b>${c.skill}</b></p>`:''}
   ${c.signature?powerInfo(c):hasAbility(c)?'<p><i class="sv-x" aria-hidden="true"></i> This card can earn abilities in Sevens. The ability depends on the position played.</p>':''}
   <p>${c.edition?(c.ovr>=99&&c.gp?'Limited '+c.ovr+' edition • Stats show the historical basis.':'Event edition • Fixed ratings. This card is separate from the live season.'):'Season totals count for 70% after adjusting for schedule length, per-game performance for 30%. Each game earns up to one sixth of the boost above 55. One game caps at 62 OVR. Role skill counts for 72%, defense for 16% and speed for 12%. Season I updates with official results.'}</p>

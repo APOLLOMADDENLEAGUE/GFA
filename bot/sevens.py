@@ -2,7 +2,8 @@
 import math
 import random
 
-from club_league import arrange, clamp
+from collections import deque
+from club_league import arrange, clamp, football
 from signatures import BY_NAME, signature
 
 R=random.SystemRandom()
@@ -74,7 +75,16 @@ GOALS={'Cannon':3,'Phantom':20,'High Point':2,'Surge':1}
 ABILITY_OVR=96
 GOALS.update({name:p['goal'] for name,p in BY_NAME.items()})
 INTERMISSIONS=('midfield','call','flip','choose','decision','halftime')
-BOOK=dict(version=7,playClock=PLAY_CLOCK,onsideZone=ONSIDE_ZONE,signatures=BY_NAME,forms=FORMATIONS,plays=PLAYS,cover=COVER,goals=GOALS,abilityOvr=ABILITY_OVR)
+DRILLS={
+    'lab':('Playbook','Pick any formation. Draw routes and repeat the play.',0,0,None,35),
+    'duel':('WR vs DB','Isolate receiver 1. Beat man coverage off the line.',0,4,0,38),
+    'pocket':('QB accuracy','Step away from the blitz and lead the target.',0,3,2,30),
+    'hands':('Contested catches','Choose your catch against press near the goal line.',0,0,3,86),
+    'dash':('Dash timing','Sweep and save a burst for the second level.',0,6,1,32),
+    'rush':('Pass rush','Beat the blocker and close on the QB.',1,1,0,40)
+}
+BOOK=dict(version=8,drills={k:v[:2] for k,v in DRILLS.items()},offense=['Balanced','Pass first','Run heavy'],
+          defense=['Balanced','Man','Zone','Blitz','Conservative'],playClock=PLAY_CLOCK,onsideZone=ONSIDE_ZONE,signatures=BY_NAME,forms=FORMATIONS,plays=PLAYS,cover=COVER,goals=GOALS,abilityOvr=ABILITY_OVR)
 
 def abilities_for(card,slot):
     # The actual assignment matters for reserves and out-of-position starters.
@@ -89,6 +99,11 @@ def stats():
     return dict(plays=0,passYds=0,rushYds=0,completions=0,attempts=0,firsts=0,sacks=0,
                 picks=0,td=0,fg=0,pat=0,two=0,returns=0,returnYds=0)
 
+def analysis():
+    return dict(targets=0,separation=0,under=0,underCaught=0,drops=0,yac=0,
+                attemptsDive=0,tacklesDive=0,dashes=0,distance=0,contested=0,won=0,
+                moves=0,sheds=0,dropbacks=0,pressures=0,calls=[[0,0] for _ in COVER])
+
 def pace(card):
     return 7.1+.105*(card['speed']-55)
 
@@ -99,6 +114,15 @@ class Seven:
     def __init__(self,sides,solo):
         self.cards=[arrange(s['players']) for s in sides]
         self.original=self.cards
+        self.grades=[[c.get('attributes') or football(c) for c in team] for team in self.cards]
+        self.analytics=[analysis(),analysis()]
+        self.tape=[deque(maxlen=6),deque(maxlen=6)]
+        self.coaching=(0,0)
+        self.last_play=[None,None]
+        self.tempo=[False,False]
+        self.drill=''
+        self.rep=0
+        self.climate=R.randrange(8)
         self.transform={}
         self.abilities=[[abilities_for(c,i) for i,c in enumerate(team)] for team in self.cards]
         self.powers=[[signature(c,i) for i,c in enumerate(team)] for team in self.cards]
@@ -181,7 +205,18 @@ class Seven:
         self.moves={}
         self.blocks={}
         self.triggered={}
-        self.caught_at=None
+        self.caught_at=self.catch_x=None
+        self.under=self.hurried=self.diving=False
+        self.dash_start={}
+        self.depth=self.shade=0
+        self.support={}
+        self.approach='auto'
+        self.catch_kind=''
+        self.frames=deque(maxlen=18)
+        self.error=self.bias=0
+        self.celebrate=None
+        phase=(self.climate+self.q-1)%8
+        self.conditions={'rain':phase in (3,4,5),'wind':(0,.2,.36,.5,.27,0,-.32,-.18)[phase]}
         self.lane=1
         self.charges=[[2]*7 for _ in range(2)]
         self.last_dash=[[-10.]*7 for _ in range(2)]
@@ -200,11 +235,72 @@ class Seven:
         self.play=R.randrange(8) if self.solo and self.attack else 0
         self.call=R.randrange(4) if self.solo and not self.attack else 0
         self.ai_throw=R.uniform(1.15,2.48)
+        self.bias=self.tendency(self.attack)
+        if self.solo:self.choose_call()
+        last=self.last_play[self.attack]
+        if self.tempo[self.attack] and last and not trying:
+            self.form,self.play,paths=last
+            self.custom={i:[[self.x+x,y] for x,y in pts] for i,pts in paths.items()}
         self.set_lines()
+
+    def grade(self,s,i,key):
+        return self.grades[s][i][key]+(14 if self.cards[s][i] is not self.original[s][i] else 0)
+
+    def style(self,s,i):
+        return self.cards[s][i].get('styles',('',''))[int(s!=self.attack)]
+
+    def practice(self,drill):
+        self.drill=drill
+        self.rep+=1
+        _,_,self.attack,play,call,self.x=DRILLS[drill]
+        self.line,self.down,self.time=sticks(self.x),1,self.period
+        self.tempo=[drill=='lab',False]
+        self.huddle()
+        self.play_clock=90
+        self.conditions={'wind':0,'rain':False}
+        if not self.tempo[0] or not self.last_play[0]:self.play=play
+        if call is not None:self.call=call
+        if drill=='rush':
+            self.selected=5
+            self.ai_throw=3.3
+        if drill=='hands':self.depth=-1
+        self.note=DRILLS[drill][0]
+        self.set_lines()
+
+    def coach(self,settings):
+        def option(key):
+            n=settings.get(key)
+            return n if type(n) is int and 0<=n<len(BOOK[key]) else 0
+        self.coaching=option('offense'),option('defense')
+
+    def urgent(self,s):
+        return self.q in (2,4) and self.time<=min(24,self.period/2) and self.score[s]<=self.score[1-s]
+
+    def tendency(self,s):
+        recent=self.tape[s]
+        if len(recent)<3:return 0
+        return sum(1 if d>=16 else -1 if d<=8 else 0 for d in recent)/len(recent)
+
+    def choose_call(self):
+        attack,defense=self.coaching
+        if not self.attack:
+            if defense:self.call=R.choice({1:(0,0,0,3),2:(1,1,1,0),3:(2,2,2,3),4:(1,1,0,1)}[defense])
+            if defense==4:self.depth=1
+            if self.bias>.45 or self.down>=3 and self.line-self.x>=14:self.call=1
+            elif self.bias<-.45:self.call=R.choice((0,2,3))
+            return
+        if self.urgent(1) or self.down>=3 and self.line-self.x>=10:
+            self.play=R.choice((1,3,5,3,0))
+            self.ai_throw=R.uniform(1.36,1.88 if self.urgent(1) else 2.38)
+        elif self.bias>.52:self.play=R.choice((2,4,6))
+        elif self.bias<-.52:self.play=R.choice((3,5,1))
+        elif attack==1:self.play=R.choice((0,1,2,3,5,1,4))
+        elif attack==2:self.play=R.choice((6,7,6,4,2,6,7))
 
     def kickoff(self,receiver,note):
         # The receiving team travels right, as it will throughout its drive.
         self.reset('kickoff',10)
+        self.tempo=[False,False]
         self.attack=receiver
         self.x,self.line,self.down=25,sticks(25),1
         self.note=note
@@ -301,6 +397,7 @@ class Seven:
         return self.form==5 and self.can_minions()
 
     def receivers(self):
+        if self.drill=='duel':return [1]
         return [1,2,3]+([i for i in range(4,7) if i in self.custom] if self.minions() else [])
 
     def trapped(self,i):
@@ -323,6 +420,9 @@ class Seven:
         if self.play==6 and not self.minions():
             self.o[2]=[x-4,27]
             self.d[2]=[x+6,23]
+        for i in range(4):
+            self.d[i][0]=clamp(self.d[i][0]+self.depth*3,self.x+1,108)
+            self.d[i][1]=clamp(self.d[i][1]+self.shade*3,1,49)
         self.origins=[p[:] for p in self.o]
         self.paths=[]
         choices=list(PLAYS.values())[self.play]+([[],[],[]] if self.minions() else [])
@@ -339,7 +439,31 @@ class Seven:
         last=self.last_dash[self.attack][i]
         remaining=last+DASH_DURATION-self.t
         bonus=self.route_bonus[i]+(self.boost(self.attack,i)-1)*max(0,min(t-self.t,remaining))
-        return route(self.origins[i],self.paths[i-1],self.speed(i)*(t+bonus))
+        # Charge for cuts, not for subdividing straight segments.
+        a=self.grade(self.attack,i,'Routes')
+        release=(100-a)*(.004 if self.call==3 else .0016)
+        agility=a*.75+self.grade(self.attack,i,'Agility')*.25
+        stride=self.speed(i)*max(0,t+bonus-release)
+        path=self.paths[i-1]
+        start=self.origins[i]
+        for j,end in enumerate(path):
+            length=distance(start,end)
+            if stride<length or j==len(path)-1:return route(start,[end],stride)
+            stride-=length
+            nxt=path[j+1]
+            run=distance(end,nxt)
+            if length*run>.0001:
+                cosine=sum((end[k]-start[k])*(nxt[k]-end[k]) for k in (0,1))/(length*run)
+                cost=(1-clamp(cosine,-1,1))**.5*max(0,100-agility)*.068
+                if stride<cost:return end[:]
+                stride-=cost
+            start=end
+        return start[:]
+
+    def heat(self):
+        if self.drill=='duel' or self.returning or self.scramble or self.runner or self.stage!='live':return 0
+        threats=[distance(p,self.o[0]) for i,p in enumerate(self.d) if not self.engaged(i)]
+        return clamp((6.4-min(threats,default=10))/4.9,0,1)
 
     def bursting(self,s,i):
         return self.stage=='live' and self.t-self.last_dash[s][i]<DASH_DURATION
@@ -1089,6 +1213,10 @@ class Seven:
             portal=self.portal if self.stage=='live' and self.ball else None,
             dashes=self.charges[side][controlled],canDash=self.can_dash(side,controlled),attack=self.attack,score=self.score,yards=self.yards,stats=self.stats,
             x=self.x,line=self.line,down=self.down,o=packed(self.o),d=packed(self.d),runner=self.runner,
+            drill=self.drill,rep=self.rep,weather=self.conditions,celebrate=self.celebrate,
+            tempo=self.tempo[side],depth=self.depth if side!=self.attack else None,shade=self.shade if side!=self.attack else None,
+            heat=round(self.heat(),2) if not ball else 0,approach=self.approach,catch=self.catch_kind,
+            catching=self.caught_at is not None and self.stage=='live' and self.t-self.caught_at<.34,
             target=self.ball[0] if ball else None,ball=ball,land=self.ball[3] if ball else None,origin=self.ball[2] if ball else None,
             t=round(self.t,3),note=self.note,boot=self.boot,returning=self.returning,trying=self.trying,
             highlight=self.scoring[-1]['line'] if self.scoring and self.stage=='whistle' and self.note.startswith('Touchdown') else '',
@@ -1103,4 +1231,4 @@ class Seven:
             call=self.call if side!=self.attack else None,form=self.form,ready=self.ready if side!=self.attack else self.queued,
             play=self.play if side==self.attack else None,evade=self.evade>0,
             selected=self.selected if side!=self.attack else None,dive=self.tackle if self.dive else -1,
-            scramble=self.scramble,routes=self.paths if self.stage=='huddle' and self.attack==side and self.play<6 else [])
+            scramble=self.scramble,routes=(self.paths[:1] if self.drill=='duel' else self.paths) if self.stage=='huddle' and self.attack==side and self.play<6 else [])

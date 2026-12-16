@@ -196,6 +196,32 @@ def catalog(season,archive,champions):
     rate_cards(cards,season,archive)
     return teams,cards
 
+def football(c):
+    """Fixed Sevens grades. No game result feeds into the catalog."""
+    h,v,d=c['skill'],c['speed'],c['def']
+    line=c['role']=='OL'
+    per=lambda k:(number(c.get('stats',{}).get(k)) or 0)/max(1,c.get('gp',0))
+    grade=lambda x:round(clamp(x,45,100))
+    iq=grade(.54*c['ovr']+.32*h+.14*d+min(3,per('INTs')))
+    return {'Routes':grade(.82*h+.18*iq+min(4,.5*per('Receptions'))-13*line),
+            'Awareness':iq,'Pocket':grade(.76*h+.24*iq-min(6,per('Pass INTs'))),
+            'Agility':grade(.49*v+.36*h+.15*iq-4*line),'Jump':grade(.44*d+.35*h+.21*v),
+            'Strength':grade(.52*h+.48*d+(4 if line else -4)),
+            'Rush':grade(.68*d+.32*h+min(4,per('Sacks'))-(0 if line else 8))}
+
+def styles(c):
+    a=c['attributes']
+    if c['role']=='OL':
+        return ('Anchor' if a['Strength']>=c['speed'] else 'Puller',
+                'Power rusher' if a['Strength']>c['speed']+5 else 'Speed rusher')
+    if c['role']=='QB':off='Scrambler' if c['speed']>a['Pocket'] else 'Pocket passer'
+    elif c['speed']>a['Routes']+1:off='Deep threat'
+    elif a['Routes']>c['speed']+3:off='Route technician'
+    elif a['Agility']>=a['Strength']+3:off='Slot receiver'
+    else:off='Possession'
+    return off,('Ball hawk' if c['def']>a['Awareness']+2 else
+                'Shutdown corner' if c['speed']>=c['def'] else 'Coverage specialist')
+
 def legends(cards):
     # Keep awards separate from regular editions, CPU rosters and starters.
     for player,edition,era,source,speed,defense in [
@@ -297,6 +323,8 @@ def legends(cards):
         if c['ovr']==100 and key not in UNIQUE:raise ValueError('Missing unique edition')
         if key not in ('legend:chazz','legend:glitch'):c['speed']=min(99,c['speed'])
         if c['role']=='QB' and 'power' not in c:c['power']=c['skill']
+        c['attributes']=football(c)
+        c['styles']=styles(c)
 
 def squad(cards,preferred=(),randomize=False):
     """Choose seven, preserving both picks even if two QBs are selected."""
