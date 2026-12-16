@@ -515,6 +515,10 @@ body.sv-open>header,body.sv-open>main,body.sv-open>footer{display:none}
 .rotor.dragging{transition:none;cursor:grabbing}
 .rotor>button{backface-visibility:hidden;-webkit-backface-visibility:hidden;cursor:grab}
 .rotor .card{transform:translateZ(.2px)}
+dialog.sv-inspect{max-width:min(94vw,746px)}
+.sv-inspect .inspect{grid-template-columns:min(44%,314px) minmax(0,1fr)}
+.sv-inspect .inspect>div{min-width:0}
+.sv-inspect .stats{gap:9px}
 .sv-views,.sv-poses{display:flex;gap:6px;margin-top:8px}
 .sv-views button,.sv-model button{flex:1;min-width:0;font-size:clamp(14px,2vw,17px);padding:7px 3px;min-height:39px}
 .sv-views .sv-change{background:#123d4d;color:#84ffec;border:1px solid #4ee8ce}
@@ -532,7 +536,11 @@ body.sv-open>header,body.sv-open>main,body.sv-open>footer{display:none}
 .ratings-back small{font-size:6cqw;color:#6bffdd;margin:2% 0}
 .ratings-back>span>span{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #ffffff29;font:700 6.2cqw/1.25 var(--title)}
 .ratings-back b{color:#ffda6b}
-@media(max-width:560px){.inspect{grid-template-columns:1fr}.turntable{width:min(72vw,250px);margin:auto}}
+@media(max-width:610px){
+ dialog.sv-inspect{padding:14px}
+ .sv-inspect .inspect{grid-template-columns:1fr;margin:10px 0}
+ .sv-inspect .turntable{width:min(100%,314px);margin:auto}
+}
 @media(prefers-reduced-motion:reduce){.rotor{transition:none}}
 
 .sv-roles{font:800 17px var(--title);color:#43dcca}

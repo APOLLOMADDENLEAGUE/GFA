@@ -228,10 +228,10 @@ const Stadium=(()=>{
     [-5,-25,-25,-35,3],[3,-20,-18,-32,3],[11,-24,-10,-28,3],[18,-30,-3,-24,2],
     [22,-39,9,-22,2],[22,-40,23,-19,1],[21,-34,31,-15,0],[17,-28,30,-9,0]
   ];
-  function sprite(u,f=0,pose='run',held=false){
+  function sprite(u,f=0,pose='run',held=false,mirror=false){
     const {gear,skin:k,look,seed=0,awake,role}=u;
     const fx=u.motif||'';
-    const id=[k,awake,fx,look,role,seed,u.kit,u.band,u.pants,u.accent,u.num,u.blank,gear.shell,gear.visor,gear.gloves,gear.sleeves,gear.cleats,u.goldCleats,pose,f,held].join('|');
+    const id=[k,awake,fx,look,role,seed,u.kit,u.band,u.pants,u.accent,u.num,u.blank,gear.shell,gear.visor,gear.gloves,gear.sleeves,gear.cleats,u.goldCleats,pose,f,held,mirror].join('|');
     const cached=atlas.get(id);
     if(cached){
       // Keep live frames hot while the next team or pack is being drawn.
@@ -267,15 +267,15 @@ const Stadium=(()=>{
     const dash=pose==='juke',sky=pose==='sky'||pose==='catch',run=pose==='run'||dash;
     const press=pose==='block'||pose==='swim'||pose==='spin',cock=pose==='pass',release=pose==='release',boot=pose==='kick',sit=pose==='bench';
     // Ready stances are built around the same planted foot as the stride.
-    const idle=pose==='idle',ready=idle&&!held;
+    const idle=pose==='idle',ready=idle&&!held,listen=pose==='huddle';
     const force=ready&&(big||k==='banned');
     const cocky=ready&&(!big&&(style===1||style===4)||twins||pony||k==='mai'||bon||k==='scrim'||k==='glitch'||k==='jipper');
     const lift=run?[-2,1,2,2,0,-2,-4,-5][f%8]:0;
-    const crouch=sit?15:press?11:dash?6:force?3:0;
+    const crouch=sit?15:press?11:listen?8:dash?6:force?3:0;
     const hipX=run?Math.round(wave*(dash?9:2)):cocky?-4:leanBuild?-2:0,hipY=62+lift+crouch;
-    const lean=press?14:dash?12+2*sway:run?10:sky?7:cock?-5:boot?-4:release?7:sit?5:force?4:cocky?3:leanBuild?2:1;
+    const lean=press?14:listen?9:dash?12+2*sway:run?10:sky?7:cock?-5:boot?-4:release?7:sit?5:force?4:cocky?3:leanBuild?2:1;
     const cx=hipX+lean,cy=hipY-28+(press?4:run?2:0)+(run?0:Math.round(wave));
-    const hx=cx+(press?8:run?6:sky?5:2),hy=cy-19+(press?5:run?3:0);
+    const hx=cx+(press?8:run?6:sky?5:2),hy=cy-19+(press?5:listen?2+Math.max(0,bob):run?3:0);
     const HH=held&&!sky,swish=Math.round(Math.sin(phase-.7)*3);
     const broad=width+12;
     function pin(x,y,stone='#e3343d',s=3){
@@ -331,6 +331,7 @@ const Stadium=(()=>{
         m+=x;n+=105+Math.round(lift*.5);a+=x;z+=105;
         if(dash){m+=dir*3;n+=4;a+=dir*5;z=Math.min(105,z+3)}
       }else if(press){[m,n,a,z]=far?[21,84,17,104]:[-7,87,-25,104];angle=far?0:1}
+      else if(listen){[m,n,a,z]=far?[19,84,14,104]:[-5,85,-17,106]}
       else if(sky){[m,n,a,z,angle]=far?[25,59,18,80,2]:[-11,80,-31,91,2]}
       else if(cock||release){[m,n,a,z]=far?[18,84,23,103]:[-11,82,-18,105]}
       else if(sit){[m,n,a,z]=far?[19,79,21,105]:[-12,78,-14,106]}
@@ -562,6 +563,10 @@ const Stadium=(()=>{
       }
       if(dash&&far){m=x+11;n=y+8;a=m+14;z=n-3+sway}
       if(sit){m=x+dir*6;n=y+17;a=m-dir*4;z=n+13}
+      if(listen){
+        m=x+dir*2;n=y+16;
+        a=far?19:-5;z=far?77:78;
+      }
       if(press){m=x+(far?10:5);n=y+14;a=m+15;z=n-5+(far?-7:1)+sway}
       if(pose==='swim'&&!far){m=x-7+f;n=y-9-Math.round(9*wave);a=m+4+f;z=n-12}
       if(boot){m=x+dir*11;n=y+10;a=m+dir*13;z=n+4}
@@ -585,7 +590,7 @@ const Stadium=(()=>{
         }
         if(k==='creator'||k==='glitch'||spirit||k==='chazz')l(m-2,n,a-2,z,2,k==='chazz'?gold[3]:'#48f8ff');
       }
-      glove(a,z,far,sky||press||release||dash&&far);
+      glove(a,z,far,listen||sky||press||release||dash&&far);
       hands[far?1:0]=[a,z];
       if(held&&sky===far)ball(a+(sky?2:cock?0:7),z-(sky?7:cock?6:4));
       if(far)pad(x,y,true);
@@ -637,7 +642,9 @@ const Stadium=(()=>{
         for(const a of [true,false])for(const [j,ch] of [...u.num].entries()){
           for(const [y,m] of [...(numbers[+ch]||numbers[7])].entries())for(let x=0;x<3;x++){
             if(!(m&(4>>x)))continue;
-            const dx=1-u.num.length*4+j*8+x*2-Math.round(y*lean/26);
+            // Counter the field reflection so the chest still reads left to right.
+            const col=(mirror?u.num.length-1-j:j)*8+(mirror?2-x:x)*2;
+            const dx=1-u.num.length*4+col-Math.round(y*lean/26);
             r(dx-(a?1:0),y*2-(a?1:0),a?4:2,a?4:2,a?kit[0]:light?ink:y===4?trim[3]:paper);
           }
         }
@@ -671,8 +678,9 @@ const Stadium=(()=>{
         r(-13,15,23,5,'#fe97ad');r(-13,14,24,2,white);
       }else if(k==='jipper'){
         p('#ffda67',-10,-4,10,-4,9,5,0,14,-10,5);p('#be1127',-9,-3,9,-3,7,5,0,12,-9,5);
-        for(const j of [0,7])r(-6,j,6,2,glint);
-        r(-4,0,2,9,glint);r(1,0,2,9,glint);r(1,0,6,2,glint);r(2,4,4,2,glint);
+        const glyph=(x,y,w,h)=>r(mirror?-x-w:x,y,w,h,glint);
+        for(const j of [0,7])glyph(-6,j,6,2);
+        glyph(-4,0,2,9);glyph(1,0,2,9);glyph(1,0,6,2);glyph(2,4,4,2);
       }else if(k==='bullfrog'){
         d(0,6,9,'#85c249',12);d(1,6,8,'#e1ee86',10);e('#fffbc4',2,-3,0,2,0,5,3);r(-3,10,7,1,'#b4c267');
       }else if(k==='quan'){
@@ -1601,7 +1609,7 @@ const Stadium=(()=>{
     rune(c,p.fx,-20,-8+Math.sin(t/100)*2,1.3,p.color);
   }
   function drawPlayer(c,u,x,y,h,t,pose,held=false,flip=false,dive=false){
-    const img=sprite(u,((Math.floor(t*2)%16)+16)%16,pose,held),sc=h/HEIGHT;
+    const img=sprite(u,((Math.floor(t*2)%16)+16)%16,pose,held,flip),sc=h/HEIGHT;
     c.save();
     // Filter sub-pixel detail only at distance on the field. Cards and
     // close-ups always keep the hand-drawn pixel edges.
@@ -2329,7 +2337,9 @@ const Stadium=(()=>{
       });
       for(const p of players.sort((a,b)=>a.y-b.y)){
         ellipse(p.x,p.y,size*.34,size*.086,'#062c36b0');
-        drawPlayer(c,p.kit,p.x,p.y,size,now/108+p.i*1.9,t<.36?'run':p.i===0?'idle':'block',!p.i&&g.side===g.attack,p.x>x);
+        const incoming=t<.36;
+        const phase=reduceMotion?0:now/(incoming?108:206)+p.i*1.9;
+        drawPlayer(c,p.kit,p.x,p.y,size,phase,incoming?'run':p.i===0?'idle':'huddle',!p.i&&g.side===g.attack,p.x>x);
       }
       if(!narrow)text(g.bench!=null&&g.side===g.attack?'SIX STRONG':g.side===g.attack?'OFFENSE':'DEFENSE',x,h*.12,Math.min(w*.074,h*.089),white,true);
     }
