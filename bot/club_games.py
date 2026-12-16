@@ -165,10 +165,14 @@ class Match:
         if self.demo and self.mode!='seven':
             return [dict(type='end',mode=self.mode,title='Practice complete',demo=True,
                          detail='',earned=0,**self.recap(0))]
+        if self.demo and self.seven.drill:
+            return [dict(type='end',title='Practice complete',earned=0,mode='seven',demo=True,
+                         detail=BOOK['drills'][self.seven.drill][0]+' • Training only',
+                         stats=self.seven.stats,analytics=self.seven.analytics,scoring=self.seven.scoring)]
         if self.demo:
             title='Exhibition over' if forfeit is not None else 'Victory' if self.winner==0 else 'Defeat' if self.winner==1 else 'Draw'
             return [dict(type='end',title=title,earned=0,mode='seven',detail='Free exhibition',
-                         score=self.seven.score,stats=self.seven.stats,scoring=self.seven.scoring)]
+                         score=self.seven.score,stats=self.seven.stats,scoring=self.seven.scoring,analytics=self.seven.analytics)]
         with store.transaction() as db:
             for i,side in enumerate(self.sides):
                 uid=side['uid']
@@ -209,7 +213,7 @@ class Match:
                 if self.mode=='dash' and self.solo and not value and not refund:title='Time expired'
                 if forfeit is not None:title='Forfeit' if i==forfeit else 'Opponent left'
                 results.append(dict(type='end',title=title,detail=desc,earned=earned,mode=self.mode))
-                if self.mode=='seven':results[-1].update(score=self.seven.score,stats=self.seven.stats,scoring=self.seven.scoring)
+                if self.mode=='seven':results[-1].update(score=self.seven.score,stats=self.seven.stats,scoring=self.seven.scoring,analytics=self.seven.analytics)
                 else:results[-1].update(**self.recap(i))
         return results
 
@@ -243,9 +247,17 @@ class Arena:
             # Guest games have no member, stakes, journal, record or progress.
             require(sum(g.demo for g in self.games.values())<64,'Practice fields are full. Try again soon.')
             tid,opponent=d.get('home'),d.get('team')
-            require(tid in league.alltime and opponent in league.alltime and not d.get('paid'))
+            drill=d.get('drill','')
+            require(isinstance(drill,str) and (not drill or drill in BOOK['drills']))
+            require(isinstance(tid,str) and isinstance(opponent,str) and opponent in league.alltime and not d.get('paid'))
+            require(tid in league.alltime or (drill and tid=='mine'))
             uid='practice-'+mint()
             def exhibition(team,owner):
+                if owner and team=='mine':
+                    with self.club.store.transaction() as db:
+                        user=member(db,token)
+                        return dict(uid=owner,name=user['handle'],team=user['kit'],away=user['away'],
+                                    players=get_lineup(db,user,league))
                 show=str(d.get('showcase','')) if owner else ''
                 roster=league.showcases.get(show,league.alltime)[team]
                 players=arrange([league.cards[k] for k in roster])
@@ -253,8 +265,11 @@ class Arena:
             match=Match(mode,kind,0,exhibition(tid,uid))
             match.sides.append(exhibition(opponent,None))
             match.start()
+            match.seven.coach(d)
+            if drill:match.seven.practice(drill)
             self.games[uid]=match
             return uid
+        if mode=='seven':require(not d.get('drill'))
         with self.club.store.transaction() as db:
             u=member(db,token)
             uid=u['id']
@@ -295,7 +310,9 @@ class Arena:
                 match.sides.pop()
                 raise
             self.initial.add(match.sides[0]['uid'])
-        elif match.solo:match.begin(self.club.store)
+        elif match.solo:
+            match.begin(self.club.store)
+            if mode=='seven' and kind=='solo':match.seven.coach(d)
         self.games[uid]=match
         return uid
 
