@@ -8,6 +8,8 @@ The database is club.sqlite3 beside tournament.sqlite3 on the volume. Back it up
 
 The email address is a login identifier. Email ownership is unverified and never grants roles. Passwords use scrypt. Registration and recovery return a one-use reset code. Save it privately. Sessions expire after 14 days and the browser stores the token in the current tab. Discord uses identify only. A separate cookie and one-use challenge protect the handoff. Only Discord-authenticated sessions matching tournament organizer IDs, guild owner or application owner receive commissioner controls.
 
+Open `/club/#recover` to reset a password. An optional public username in `/club/#recover=Username` fills in the form. Never include a password, recovery code, or email in the link. The member must enter their saved one-use code on the site. They may also replace their sign-in email during the reset. A successful reset rotates the code, revokes sessions, and keeps the same member ID. Save the replacement code privately, then sign in with the updated credentials.
+
 ## League data and controls
 
 The server checks current-season.json, data.json and champions.json on the official site every three minutes, falling back to the main branch. The last valid snapshot is cached on the volume. New picks pause if the snapshot is over 15 minutes old. League statistics are read-only. Review the event IDs, season prefix and card mappings before a new season.
