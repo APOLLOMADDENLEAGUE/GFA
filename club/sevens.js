@@ -18,7 +18,7 @@ const Sevens=(()=>{
   };
   const icon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="${iconPaths[k]}"/></svg>`;
   const B=(a,t,v='',cls='')=>`<button type="button" data-s="${a}" data-v="${esc(v)}" class="${cls}">${t}</button>`;
-  const previews={rift:"The Spot + Double Dash",dev:"Creator + Limit Break",world:"ColeWorld",eclipse:'100 MvP + Death & DongFrog',gunslinger:'Gunslinger + Sparks',jipper:'Jiffer + Sparks',shaq:'Shaq + Mai & Dootmean',
+  const previews={sideline:"Matteh + Sebb + Icczz + BonillaX",rift:"The Spot + Double Dash",dev:"Creator + Limit Break",world:"ColeWorld",eclipse:'100 MvP + Death & DongFrog',gunslinger:'Gunslinger + Sparks',jipper:'Jiffer + Sparks',shaq:'Shaq + Mai & Dootmean',
     mvp:'MvP + Mai & Dootmean',turkey:'Icczz • No Feast No Peace',halloween:'JBX • Samhain Syndicate',
     jbx:'JBX + Kenny',quan:'Quan QB + Kenny'};
   const owned=()=>me?.favorite;
@@ -159,7 +159,7 @@ const Sevens=(()=>{
     }
     return `<p>Signature outfits stay on with any jersey. Tap a card to see its power and how to earn it. An X means the card can earn a power. Every 100 OVR is one of one. Gold cleats start at 99 OVR.</p>
       <div class="sv-row">${B('pack','Browse packs','','sv-main')+B('club','Auctions','market')}</div>
-      ${group('Rift',all.filter(c=>c.series==='Rift'),['rift','dev','world'])}
+      ${group('Rift',all.filter(c=>c.series==='Rift'),['sideline','rift','dev','world'])}
       <div class="sv-debut">${group('Twin Eclipse', ['legend:eclipse','legend:reaper','legend:bullfrog'].map(k=>L.cards[k]).filter(Boolean),['eclipse'])}</div>
       ${group('Spotlight',all.filter(c=>['sparks','gunslinger','jipper','quan'].includes(c.foil)),['gunslinger','jipper','quan'])}
       ${group('99 Club',all.filter(c=>c.ovr===99&&!c.series&&!['sparks','gunslinger','reaper','bullfrog'].includes(c.foil)),['shaq','mvp'])}

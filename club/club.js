@@ -149,7 +149,7 @@ async function discord(){
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
   location.assign(API+'discord?challenge='+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''));
 }
-const SEVENS_VERSION=8;
+const SEVENS_VERSION=9;
 function requireRefresh(){
   if(document.querySelector('dialog.sv-reload'))return;
   const notice=document.createElement('dialog');
@@ -185,6 +185,7 @@ function powerInfo(c,slot){
   const p=L.playbook.signatures?.[c.signature];
   if(!p)return '';
   const role=slot==null?p.role:slot===0?'QB':slot<4?'WR':'OL';
+  if(p.chains||p.bench&&slot!==0||['cat','cut'].includes(p.fx)&&role===p.role)return `<div class="sv-power-info" style="--glow:${p.color}"><b>${esc(p.name)}</b>${esc(p.description)} Once per game.</div>`;
   if(p.cage)return '<div class="sv-power-info" style="--glow:#ffa822"><b>Lockout • Defense only</b>Two tackles or interceptions → '+esc(p.description)+'</div>';
   const alt=role!==p.role;
   const count=alt?(role==='QB'?3:role==='WR'?2:1):p.goal;

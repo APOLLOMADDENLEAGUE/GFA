@@ -308,10 +308,14 @@ def legends(cards):
         ('creator','Icy','FLEX','apollo','Game Dev','Gridiron Creator',100,100,99,100),
         ('confidence','Broly','WR','alien','With Confidence','Limit Break',92,93,94,91),
         ('live','Onkey','OL','ghost','GFA Live','Broadcast Team',97,97,90,98),
+        ('scrim','Matteh','QB','fang','Scrim Edition','Scrim Night',96,97,92,90),
+        ('doom','Sebb','WR','mambas','One Week Peak','Dr Doom',95,96,93,95),
+        ('bench','Icczz','RB','pink-kangaroos','Bench Player','Six Strong',96,97,94,94),
+        ('yac','BonillaX','WR','doomsday','YAC God','Breakaway',99,99,99,97),
         ('banned','AK41','WR','mambas','Banned','Lockout',97,97,97,99)]:
         key='legend:'+tag
         cards[key]=dict(id=key,name=name,team=team,teams=[team],num=None,photo=None,
-                        pos=pos,role='OL' if pos in ('DL','OL') else 'WR',season='special',
+                        pos=pos,role=role(pos),season='special',
                         edition=edition,brand=brand,foil=tag,series='Rift',source='Sevens • '+brand,
                         gp=0,stats={},ovr=ovr,skill=skill,speed=speed,**{'def':defense})
     for c in cards.values():
@@ -353,6 +357,7 @@ def showcases(cards,alltime):
     pool=sorted((c for c in cards.values() if c['season']=='I'),key=lambda c:-c['ovr'])
     output={}
     previews={
+        'sideline':['legend:scrim','legend:doom','legend:bench','legend:yac'],
         'rift':['event:quan','legend:spot','legend:chazz','legend:glitch','legend:sandal','legend:viking','legend:live'],
         'dev':['legend:mvp','legend:creator','legend:confidence','legend:banned'],
         'world':['legend:shaq','legend:world'],

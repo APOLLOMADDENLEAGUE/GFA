@@ -87,6 +87,18 @@ PRINTS={k:{f:p[f] for f in ('role','fx','color')} for k,p in POWERS.items()}
 for tag in ('kenny','death','eden-tb','eden-hh','flows','sushi','deion','vishy','velcarus','rj','stach'):
     del POWERS['event:'+tag]
 POWERS.update({
+    'legend:scrim':power('Cat Eyes','QB',3,
+        'After 3 completions, thread one laser pass through pressure and wind with extra catch reach.',
+        'cat','#ffc05a',focus=True,reach=1.25,velocity=12),
+    'legend:doom':power('Rune Prison','WR',2,
+        'Earn 2 catches, tackles or picks combined. Choose one opponent in the huddle to chain until the whistle, on either side.',
+        'chains','#56ff9f',chains=True),
+    'legend:bench':power('Six Strong','WR',1,
+        'After one catch, sit out the next offensive drive. The other six get +18 to skills, speed and football attributes for that drive.',
+        'spirit','#ff8aca',bench=True),
+    'legend:yac':power('Ankle Eclipse','WR',2,
+        'After 2 receptions, your next catch starts a 3-second untackleable juke streak with a 28% speed burst.',
+        'cut','#ffd552',phase=3,burst=3,speed=1.28),
     'legend:spot':power('Event Horizon','WR',3,
         'Step through a black hole to the landing point. Even in traffic the portal secures 97% of passes.',
         'portal','#ff65ed',portal=True,phase=.42),
@@ -130,7 +142,7 @@ def signature(card,slot):
     p=POWERS.get(card.get('id'))
     if not p:return None
     role=assignment(slot)
-    if role==p['role'] or p.get('cage'):return p
+    if role==p['role'] or p.get('cage') or p.get('chains') or (slot and p.get('bench')):return p
     # Extra quarterbacks and other off-position cards retain the edition's
     # visible power, using a trigger and bonus usable in the assigned slot.
     alternate={'QB':dict(goal=3,range=8,velocity=5),

@@ -28,6 +28,8 @@ class GameRules(unittest.TestCase):
         g=self.g
         self.assertEqual(g.stage,'kickoff')
         g.input(1-g.attack,'meter')
+        g.tick(.85)
+        g.input(g.attack if g.stage=='huddle' else 1-g.attack,'power')
         g.tick(math.pi/5.3)
         g.input(1-g.attack,'kick',100)
         self.assertEqual(g.stage,'flight')
@@ -42,6 +44,8 @@ class GameRules(unittest.TestCase):
         self.assertEqual(g.stage,'kickoff')
         g.input(1,'lane',2)
         g.input(1,'meter')
+        g.tick(.85)
+        g.input(1,'power')
         g.input(1,'kick',0)
         self.assertEqual(g.boot,'kickoff')
         self.assertGreater(g.view(1)['land'][1],38)
@@ -95,6 +99,7 @@ class GameRules(unittest.TestCase):
                 g.end('Incomplete')
             else:
                 g.input(0,'meter')
+                g.input(0,'power')
                 g.input(0,'kick',0)  # client claiming a perfect kick cannot make it
                 g.tick(2)
             g.tick(2)
@@ -111,6 +116,8 @@ class GameRules(unittest.TestCase):
         g.input(0,'cancel')
         self.assertIsNone(g.meter)
         g.input(0,'meter')
+        g.tick(.85)
+        g.input(g.attack if g.stage=='huddle' else 1-g.attack,'power')
         g.tick(math.pi/5.3)
         g.input(0,'kick')
         g.input(1,'ready')
