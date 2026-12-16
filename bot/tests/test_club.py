@@ -209,7 +209,8 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         season,archive,champs=[json.loads((ROOT/k).read_text()) for k in ('current-season.json','data.json','champions.json')]
         stars={k:c['edition'] for k,c in league.cards.items() if c['ovr']==99}
         self.assertEqual(stars,{'legend:shaq':'MVP','legend:mvp':'Champion',
-                               'legend:mai':'Triple Crown','legend:dootmean':'All-Time'})
+                               'legend:mai':'Triple Crown','legend:dootmean':'All-Time',
+                               'legend:gunslinger':'Champion','legend:sparks':'2× Champion'})
         self.assertFalse(any(k in stars for team in league.alltime.values() for k in team))
         me=await self.start()
         first=me['lineup'][0]
@@ -222,6 +223,35 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         self.assertLess(updated_card['ovr'],league.cards['I:csn']['ovr'])
         self.assertTrue(all(updated.cards[k]==v for k,v in league.cards.items() if v['season']!='I'))
 
+    async def test_pack_tiers(self):
+        await self.start()
+        await self.act('pack',tier='fake',status=400)
+        await self.act('pack',tier=[],status=400)
+        await self.act('pack',tier='dynasty',cost=1,status=400)
+        with self.store.transaction() as db:
+            s.move(db,1,3000,'Test coins')
+        balance=4000
+        last=0
+        for tier,pack in s.PACKS.items():
+            self.assertGreater(sum(pack['weights'][:2]),last)
+            last=sum(pack['weights'][:2])
+            start=0
+            for (lo,hi),weight in zip(s.PACK_BANDS,pack['weights']):
+                if not weight:continue
+                for end in (start,start+weight-1):
+                    with patch.object(s.RNG,'randrange',return_value=end):
+                        keys=s.draw_pack(league,pack)
+                    self.assertEqual(len(set(keys)),3)
+                    self.assertTrue(lo<=league.cards[keys[-1]]['ovr']<=hi)
+                    self.assertTrue(all(pack['base'][0]<=league.cards[k]['ovr']<=pack['base'][1]<lo for k in keys[:2]))
+                start+=weight
+            self.assertEqual(start,10000)
+            result=await self.act('pack',tier=tier,cost=1)
+            balance-=pack['cost']
+            self.assertEqual(result['me']['balance'],balance)
+            self.assertEqual(result['result']['tier'],tier)
+            self.assertEqual([x['card'] for x in result['me']['inventory'][-3:]],result['result']['cards'])
+
     async def test_special_packs_and_gear(self):
         me=await self.start()
         a,b=me['lineup'][:2]
@@ -230,7 +260,9 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         drawn=pack['result']['cards']
         self.assertEqual(len(set(drawn)),3)
         self.assertEqual(sum(k.startswith('legend:') for k in drawn),1)
-        special=pack['me']['inventory'][-3]['id']
+        special=pack['me']['inventory'][-1]['id']
+        regular=pack['me']['inventory'][-3]['id']
+        await self.act('gear',slot='shell',style='royal',asset=special,buy=True,status=400)
         await self.act('gear',slot='shell',style='royal',asset=a,status=400)
         await self.act('gear',slot='shell',style='royal',asset=a,buy=True,user=1,status=400)
         await self.act('gear',slot='shell',style='royal',asset=a,buy=True)
@@ -244,14 +276,14 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         home=frame['sides'][0]
         self.assertEqual(home['gear'][home['cards'].index('I:lunar')],{'shell':'royal','visor':'ice'})
         await ws.send_json({'op':'leave'})
-        await self.act('gear',slot='shell',style='royal',asset=special)
-        market=(await self.act('list',asset=special,price=5,buyout=10,hours=1))['market'][0]
+        await self.act('gear',slot='shell',style='royal',asset=regular)
+        market=(await self.act('list',asset=regular,price=5,buyout=10,hours=1))['market'][0]
         buyer=(await self.act('buyout',1,id=market['id']))['me']
-        self.assertNotIn(str(special),buyer['gear'])
+        self.assertNotIn(str(regular),buyer['gear'])
         self.assertNotIn('gear:shell:royal',buyer['items'])
         seller=(await self.call(path='state'))['me']
         self.assertIn('gear:shell:royal',seller['items'])
-        self.assertNotIn(str(special),seller['gear'])
+        self.assertNotIn(str(regular),seller['gear'])
 
     async def test_event_cards_in_packs_and_exhibition(self):
         expected={'jbx':(96,'QB','Halloween MVP'),'quan':(94,'QB','Minions Edition'),
@@ -265,9 +297,16 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
             for roster in squads.values():
                 self.assertEqual(len({league.cards[k]['name'].casefold() for k in roster}),7)
         await self.start()
-        with patch.object(s.RNG,'randrange',side_effect=[s.RARE_PERCENT,1]):
+        with patch.object(s.RNG,'randrange',return_value=10), patch.object(s.RNG,'choice',return_value='event:icczz'):
             pack=await self.act('pack')
-        self.assertIn(pack['result']['cards'][1],['event:'+name for name in expected])
+        self.assertEqual(pack['result']['cards'][-1],'event:icczz')
+        for tag,team in [('turkey','no-feast-no-peace'),('halloween','samhain-syndicate')]:
+            roster=league.showcases[tag]['rat-pack']
+            self.assertEqual(len(roster),7)
+            self.assertTrue(all(league.cards[key]['team']==team for key in roster))
+        for tag,ovr in [('event:icczz',96),('event:jipper',97),('legend:gunslinger',99),('legend:sparks',99)]:
+            self.assertEqual(league.cards[tag]['ovr'],ovr)
+            self.assertTrue(any(tag in v['rat-pack'] for v in league.showcases.values()))
         for qb in ('jbx','quan'):
             d=dict(mode='seven',sevens=4,kind='demo',home='rat-pack',team='fang',showcase=qb)
             uid=self.club.arena.enter('',d)

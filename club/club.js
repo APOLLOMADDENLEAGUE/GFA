@@ -91,20 +91,25 @@ async function discord(){
   location.assign(API+'discord?challenge='+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''));
 }
 const hasAbility=c=>c.ovr>=L.playbook?.abilityOvr;
+function cardBadge(c){
+  if(c.foil==='sparks')return `<span class="stamp split-crest" role="img" aria-label="Tidal and Road Runners">${logo('tidal','wave')}${logo('toronto-road-runners','runner')}</span>`;
+  const asset={'samhain-syndicate':'halloween-tournament-winners','no-feast-no-peace':'turkey-bowl-winners-2026'}[c.team];
+  return asset?`<span class="stamp team-art ${c.team}"><img loading="lazy" src="/assets/${asset}.jpg" alt="${esc(c.brand)}"></span>`:logo(c.team,'stamp');
+}
 function card(id,a='card',v=id,extra=''){
   const c=L.cards[id];if(!c)return '';
   const t=team(c.team);
   const portrait=c.foil&&!c.photo?Sevens.foilArt(c):'';
   return `<button type="button" data-a="${a}" data-v="${esc(v)}" class="card ${c.foil?"foil foil-"+c.foil:""} ${extra}" style="--team:${esc(t.color)};--accent:${esc(t.trim)}" aria-label="${esc(c.name)} · ${c.ovr} · ${c.edition||(c.season==='I'?'Season I • Live':'Archive '+c.season)}${hasAbility(c)?' · Ability eligible':''}">
   <span class="face">${c.photo?`<img loading="lazy" src="${esc(c.photo)}" alt="">`:portrait||logo(c.team,'emblem')}</span>
-  <span class="rating">${c.ovr}<small>${esc(c.pos)}</small>${hasAbility(c)?'<i class="sv-x" aria-hidden="true"></i>':''}</span>${logo(c.team,'stamp')}
+  <span class="rating">${c.ovr}<small>${esc(c.pos)}</small>${hasAbility(c)?'<i class="sv-x" aria-hidden="true"></i>':''}</span>${cardBadge(c)}
   <span class="identity"><small>${c.edition||(c.season==='I'?'Season I • Live':'Archive '+c.season)}</small><b>${esc(c.name)}</b></span>
   <span class="traits">${(c.power?['power','speed','def']:['skill','speed','def']).map(k=>`<span><b>${c[k]}</b> ${k==='power'?'THP':k.toUpperCase()}</span>`).join('')}</span></button>`;
 }
 const asset=id=>me.inventory.find(x=>x.id===id);
 function inspect(id,instance){
   const c=L.cards[id],a=instance?asset(instance):null;
-  dialog(c.name,`<div class="inspect">${card(id)}<div><b>${esc(team(c.team).name)}</b>
+  dialog(c.name,`<div class="inspect">${card(id)}<div><b>${esc(c.brand||team(c.team).name)}</b>
   <p>${esc(c.source)}${c.gp?' · '+c.gp+' games':''}</p><div class="stats">${Object.entries(c.stats).filter(([k,v])=>v).map(([k,v])=>`<span>${esc(k)} <b>${fmt(v)}</b></span>`).join('')||(c.edition?'Fixed event ratings':'Base ratings')}</div></div></div>
   ${c.power?`<p>Throw power <b>${c.power}</b> · ${Math.round(30+(c.power-55)*.68)} yd range · QB skill <b>${c.skill}</b></p>`:''}
   ${hasAbility(c)?'<p><i class="sv-x" aria-hidden="true"></i> This card can earn abilities in Sevens. The ability depends on the position played.</p>':''}
@@ -161,8 +166,8 @@ function lineup(){
   return `<div class="row"><div><h2>Starting seven</h2><p>Tap a card to swap. Your highest skill QB starts.</p></div>
     ${btn('go',jersey(me.kit,me.away)+'Change kit','kits','change')}</div>
     <div class="cards sevenGrid">${me.lineup.map(i=>card(asset(i).card,'asset',i)).join('')}</div>
-    <div class="row"><h2>Bench · ${bench.length}</h2>${btn('pack','Open pack '+coins(L.pack),'','quiet')}</div>
-    <p>Each pack gives three random, tradable editions. ${packOdds()}</p>
+    <div class="row"><h2>Bench · ${bench.length}</h2>${btn('go','View packs','shopPacks','quiet')}</div>
+    <p>${packOdds()}</p>
     <div class="cards">${bench.map(x=>`<div>${card(x.card,'asset',x.id)}${x.listing?'<small>Listed</small>':''}</div>`).join('')}</div>`;
 }
 function season(){
@@ -178,15 +183,57 @@ function library(){
 }
 function results(){
   const cards=Object.values(L.cards).filter(c=>(!edition||c.season===edition)&&
-    (c.name+' '+team(c.team).name).toLowerCase().includes(filter.toLowerCase().trim())).sort((a,b)=>b.ovr-a.ovr);
+    [c.name,c.brand||team(c.team).name,c.edition,c.source].join(' ').toLowerCase().includes(filter.toLowerCase().trim())).sort((a,b)=>b.ovr-a.ovr);
   return `<p>${cards.length} player editions · Ranked by overall</p><div class="cards">${cards.slice(0,limit).map(c=>card(c.id)).join('')}</div>${limit<cards.length?btn('more','Show more','','full'):''}`;
 }
 function packOdds(){
-  return L.rare?L.rare+'% chance of one limited 99 per pack (0.5% each). '+(L.eventRare?L.eventRare+'% for one event card (2% each). ':'')+'Other slots draw evenly from base editions.':'Base editions have equal chances.';
+  return 'Each pack has two base cards and one featured card. Higher tiers improve the featured draw.';
+}
+const percentage=points=>(points/100)+'%';
+function wrapper(tier){
+  const pack=L.packs[tier],floor=L.packBands[pack.weights.findLastIndex(n=>n>0)][0];
+  return `<div class="foil-wrap ${tier}" aria-hidden="true"><strong>GFA</strong><b>7</b><span>${esc(pack.name)}</span><small>${floor}+ FEATURED</small></div>`;
+}
+function packShop(){
+  if(!L.packs)return '<p>Pack shop is refreshing. Please reload in a moment.</p>';
+  return `<div class="row"><h2>Sevens packs</h2>${me?coins(me.balance):btn('signin','Sign in','login')}</div>
+  <p>${packOdds()} All three editions are different and tradable. Use play coins only.</p>
+  <div class="pack-shop">${Object.entries(L.packs).map(([tier,p])=>{
+    const floor=L.packBands[p.weights.findLastIndex(n=>n>0)][0];
+    return `<section class="pack-box ${tier}"><div class="pack-art">${wrapper(tier)}</div>
+      <div class="pack-copy"><h3>${esc(p.name)}</h3><strong>1 × ${floor}+ OVR</strong><small>2 × ${p.base.join('–')} OVR</small>
+      <div class="pack-chance"><span>96+ OVR</span><b>${percentage(p.weights[0]+p.weights[1])}</b></div>
+      <div class="pack-chance"><span>99 OVR</span><b>${percentage(p.weights[0])}</b></div>
+      <details><summary>Full odds</summary>${L.packBands.map(([low,high],i)=>p.weights[i]?`<div class="pack-chance"><span>${low===high?low:low+'–'+high}</span><b>${percentage(p.weights[i])}</b></div>`:'').join('')}</details>
+      ${btn('pack','Open '+coins(p.cost),tier,'full',!!me?.favorite&&me.balance<p.cost)}</div></section>`;
+  }).join('')}</div>
+  <p>96+ includes 99s. Full odds show the featured card’s rating at opening. Each edition within a rating band has equal odds. Live ratings can change later.</p>
+  ${btn('game','Back to Sevens','seven','quiet')}`;
+}
+function openPack(tier){
+  if(!L.packs||!Object.hasOwn(L.packs,tier))return go('shopPacks');
+  const p=L.packs[tier];
+  if(!me)return signIn();
+  if(!me.favorite)return starter();
+  dialog(p.name+' pack',`<div class="pack-confirm">${wrapper(tier)}<div>Open for ${coins(p.cost)}?
+    <p>${coins(me.balance)} available<br>${coins(me.balance-p.cost)} after opening</p>
+    ${btn('close','Cancel','','quiet')} <button id="confirm" class="primary">Open pack</button></div></div>`);
+  const button=$('#confirm');
+  button.onclick=async()=>{
+    if(button.disabled||busy)return;
+    button.disabled=true;
+    try{
+      const {cards}=await action('pack',{tier});
+      dialog(p.name+' • Pack opened',`<div class="unseal ${tier}">
+        <div class="pack-burst" aria-hidden="true">${wrapper(tier)}</div>
+        <div class="cards pack-pulls">${cards.map(key=>card(key)).join('')}</div></div>
+        <div class="row"><span>Added to your collection</span>${btn('go','View my team','squad','primary')}</div>`,'wide');
+    }catch(e){button.disabled=false;toast(e.message)}
+  };
 }
 function shop(){
   return `<h1>Shop</h1>${tabs('shop',{Background:'Backgrounds',Nameplate:'Nameplates',kits:'Uniforms',packs:'Packs'},shopTab)}
-    ${shopTab==='packs'?`<section class="panel"><h2>Three-card pack</h2><p>Three different editions per pack. ${packOdds()} You can auction duplicates.</p>${btn('pack','Open for '+coins(L.pack),'','primary')}</section>`:
+    ${shopTab==='packs'?packShop():
     `<div class="shop">${(shopTab==='kits'?Object.keys(L.teams).map(k=>['kit:'+k,[team(k).name,'',L.kit]]):Object.entries(L.cosmetics).filter(([,x])=>x[1]===shopTab)).map(([k,[name,,cost]])=>{
       const kit=k.startsWith('kit:'),t=k.slice(4),own=me?.items.includes(k)||cost===0;
       const preview={handle:me?.handle||'GFA',kit:me?.kit||'pink-kangaroos',plate:me?.plate||'plate:base',banner:me?.banner||'bg:night'};
@@ -198,7 +245,7 @@ function shop(){
 function market(){
   return `<div class="row"><h1>Auctions</h1>${btn('reload','Refresh')}</div>
     <p>Winning bids are held until the timer ends. An outbid returns your coins immediately. Sellers keep the entire winning bid.</p>
-    <div class="actions">${btn('sell','List a card','','primary')+btn('pack','Get cards '+coins(L.pack))}</div>
+    <div class="actions">${btn('sell','List a card','','primary')+btn('go','View packs','shopPacks')}</div>
     <div class="shop market">${S.market.map(x=>{
       const own=x.seller===me?.id;
       return `<article class="panel">${card(x.card)}<div><b>${esc(L.cards[x.card]?.name)}</b>
@@ -237,7 +284,8 @@ function go(dest){
   else if(dest==='squad')tab='team';
   else if(dest==='shop')shopTab='Background';
   if(!Object.hasOwn(pages,dest))dest='play';
-  if(location.hash.slice(1)!==dest)history.pushState(null,'','#'+dest);
+  const hash=dest==='shop'&&shopTab==='packs'?'packs':dest;
+  if(location.hash.slice(1)!==hash)history.pushState(null,'','#'+hash);
   route=dest;render();window.scrollTo(0,0);
 }
 function render(){
@@ -255,7 +303,7 @@ function rules(){
   <h3>Privacy</h3><p>GFA stores your login, game activity, picks and transaction history. Your username, lineup, equipped style and high scores are public. Sign out on shared devices. Email sign-in uses a recovery code and does not verify mailbox ownership.</p>`);
 }
 function confirmBuy(op,label,d){
-  if(!me)return signIn();if(op==='pack'&&!me.favorite)return starter();
+  if(!me)return signIn();
   dialog(label,`<p>Available balance &nbsp; ${coins(me.balance)}</p><button id="confirm" class="primary full">Confirm</button>`);
   $('#confirm').onclick=async()=>{try{const r=await action(op,d);if(r?.cards)reveal(r.cards);else toast('Done')}catch(e){toast(e.message)}};
 }
@@ -290,9 +338,9 @@ async function click(a,v,b){
         '<p>No available bench cards yet.</p>'+btn('go','View packs','shopPacks','primary'),'wide')}
     case 'replace':await action('lineup',{cards:me.lineup.map(i=>i===swapping?+v:i)});return toast('Lineup saved');
     case 'tab':tab=v;render();return;
-    case 'shop':shopTab=v;render();return;
+    case 'shop':shopTab=v;history.replaceState(null,'',v==='packs'?'#packs':'#shop');render();return;
     case 'more':limit+=40;$('#catalog').innerHTML=results();return;
-    case 'pack':return confirmBuy('pack','Open 3 cards for '+L.pack+' coins?',{});
+    case 'pack':return openPack(v);
     case 'buy':return confirmBuy('buy','Buy for '+(L.cosmetics[v]?.[2]??L.kit)+' coins?',{item:v});
     case 'equip':case 'kit':{const [item,away]=v.split('|');await action('equip',{item,away:away==='1'});return toast('Equipped')}
     case 'sell':return sell();
@@ -332,6 +380,7 @@ document.addEventListener('input',e=>{
 });
 window.addEventListener('popstate',()=>{if(L&&S){
   if(!Arcade.close())return history.pushState(null,'','#'+Arcade.current());
+  if(location.hash==='#packs')return go('shopPacks');
   if(location.hash==='#sevens')return Sevens.open();
   if(!Sevens.close())return history.pushState(null,'','#sevens');
   if(Arcade.valid(location.hash.slice(1)))return Arcade.open(location.hash.slice(1));
@@ -348,6 +397,7 @@ async function boot(){
     route=Object.hasOwn(pages,hash)?hash:'play';render();
     if(oauth)await auth({op:'discord'}).catch(e=>toast(e.message));
     else if(me&&sessionStorage.getItem('gfa-active'))resumeGame();
+    else if(hash==='packs')go('shopPacks');
     else if(hash==='sevens')Sevens.open();
     else if(Arcade.valid(hash))Arcade.open(hash);
   }catch(e){main.innerHTML=`<section class="load"><h2>Club connection paused</h2><p>${esc(e.message)}</p>${btn('retry','Try again','','primary')}</section>`}

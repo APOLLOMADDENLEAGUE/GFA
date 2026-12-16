@@ -170,11 +170,16 @@ def legends(cards):
         ('Shaq','MVP','2','Back-to-back MVP • Archive 2 stats',99,96),
         ('Dootmean','All-Time','2','Career • Archives 1–4',98,99),
         ('MvP','Champion','4','Two-time champion • Archive 4 stats',98,99),
-        ('Mai','Triple Crown','2','Led REC, YDS and TD • Archive 2',99,98)]:
+        ('Mai','Triple Crown','2','Led REC, YDS and TD • Archive 2',99,98),
+        ('Gunslinger','Champion','1','Goat Factory • Archive 1 champion',98,96),
+        ('Spxrks','2× Champion','3','Tidal × Road Runners • Archive 3 stats',99,98)]:
         base=cards[era+':'+uid(player)]
-        key='legend:'+player.lower()
-        special=dict(base,id=key,season='special',edition=edition,foil=player.lower(),
+        tag='sparks' if player=='Spxrks' else player.lower()
+        key='legend:'+tag
+        special=dict(base,id=key,season='special',edition=edition,foil=tag,photo=None,
                      skill=99,speed=speed,ovr=99,source=source,**{'def':defense})
+        if tag=='sparks':
+            special.update(name='Sparks',teams=['tidal','toronto-road-runners'],brand='Tidal × Road Runners')
         if player=='Dootmean':
             history=[cards[n+':'+uid(player)] for n in '1234']
             special['gp']=sum(c['gp'] for c in history)
@@ -182,14 +187,38 @@ def legends(cards):
                               for k in base['stats'] if all(k in c['stats'] for c in history)}
         cards[key]=special
 
-    # Fixed event attributes, separate from the players' live stat lines.
-    for tag,name,edition,pos,ovr,skill,speed,defense,power,source in [
-        ('jbx','JBX','Halloween MVP','QB',96,96,98,92,97,'Halloween tournament MVP'),
-        ('quan','Quan','Minions Edition','QB',94,94,96,94,95,'Minions Edition • Alternate QB'),
-        ('kenny','Kenny','Turkey Bowl','FLEX',94,94,93,96,None,'Turkey Bowl tournament')]:
+    # These are fixed game ratings, never inputs to league stats or CPU squads.
+    # Keep the original edition IDs for cards already in inventories and auctions.
+    events=[
+        ('jbx','JBX','QB',96,96,98,92,97,'Halloween MVP'),
+        ('dongfrog','DongFrog','WR',95,95,96,94,None,'Halloween'),
+        ('eden-hh','Eden','WR',93,93,94,92,None,'Halloween'),
+        ('flows','Flows','WR',94,95,95,93,None,'Halloween'),
+        ('sushi','Sushi','OL',94,96,85,95,None,'Halloween'),
+        ('deion','Deion','OL',93,94,84,94,None,'Halloween'),
+        ('vishy','Vishy','OL',95,96,86,97,None,'Halloween'),
+        ('icczz','Icczz','QB',96,96,98,91,97,'Turkey Bowl'),
+        ('kenny','Kenny','FLEX',94,94,93,96,None,'Turkey Bowl'),
+        ('death','Death','WR',95,95,95,97,None,'Turkey Bowl'),
+        ('eden-tb','Eden','WR',94,94,96,93,None,'Turkey Bowl'),
+        ('velcarus','Velcarus','OL',93,93,92,94,None,'Turkey Bowl'),
+        ('rj','RJ','OL',95,98,84,95,None,'Turkey Bowl'),
+        ('stach','Stach','OL',94,97,83,95,None,'Turkey Bowl'),
+        ('quan','Quan','QB',94,94,96,94,95,'Minions Edition'),
+        ('jipper','Jipper','QB',97,97,96,95,99,'IF Man • Jiffer')]
+    for tag,name,pos,ovr,skill,speed,defense,power,edition in events:
         key='event:'+tag
-        cards[key]=dict(id=key,name=name,team='rat-pack',teams=['rat-pack'],num=None,photo=None,
-                        pos=pos,role=role(pos),season='special',edition=edition,foil=tag,source=source,
+        if edition.startswith('Halloween'):
+            team,brand,skin='samhain-syndicate','Samhain Syndicate','halloween'
+        elif edition=='Turkey Bowl':
+            team,brand,skin='no-feast-no-peace','No Feast No Peace','turkey'
+        else:
+            team,brand,skin=('mambas','Mambas',tag) if tag=='jipper' else ('rat-pack','Rat Pack',tag)
+        source={'jbx':'Halloween tournament MVP','quan':'Alternate quarterback',
+                'jipper':'Jiffer • IF Man','icczz':'Turkey Bowl champion • QB'}.get(tag,edition+' champion')
+        cards[key]=dict(id=key,name=name,team=team,teams=[team],num=None,photo=None,brand=brand,
+                        pos=pos,role=role(pos),season='special',edition=edition,
+                        foil=tag if tag in ('jbx','kenny','icczz') else skin,source=source,
                         gp=0,stats={},ovr=ovr,skill=skill,speed=speed,**{'def':defense})
         if power:cards[key]['power']=power
     for c in cards.values():
@@ -223,9 +252,16 @@ def showcases(cards,alltime):
     """Build previews and match lineups from the same seven unique players."""
     pool=sorted((c for c in cards.values() if c['season']=='I'),key=lambda c:-c['ovr'])
     output={}
-    for tag in ('shaq','mvp','jbx','quan'):
-        stars=(['event:'+tag,'event:kenny'] if tag in ('jbx','quan')
-               else ['legend:'+tag,'legend:mai','legend:dootmean'])
+    previews={
+        'shaq':['legend:shaq','legend:mai','legend:dootmean'],
+        'mvp':['legend:mvp','legend:mai','legend:dootmean'],
+        'gunslinger':['legend:gunslinger','legend:sparks'],
+        'jipper':['event:jipper','legend:sparks'],
+        'jbx':['event:jbx','event:kenny'],
+        'quan':['event:quan','event:kenny'],
+        'halloween':[k for k,c in cards.items() if c['team']=='samhain-syndicate'],
+        'turkey':[k for k,c in cards.items() if c['team']=='no-feast-no-peace']}
+    for tag,stars in previews.items():
         output[tag]={}
         for tid,roster in alltime.items():
             selected=[cards[key] for key in stars]
@@ -236,7 +272,7 @@ def showcases(cards,alltime):
             for position in ('WR','OL'):
                 needed=3-sum(c['role']==position for c in selected)
                 for c in options:
-                    if not needed:break
+                    if needed<=0 or len(selected)>=7:break
                     name=c['name'].casefold()
                     if c['role']==position and name not in names:
                         selected.append(c)

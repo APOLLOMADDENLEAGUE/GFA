@@ -17,7 +17,9 @@ const Sevens=(()=>{
   };
   const icon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="${iconPaths[k]}"/></svg>`;
   const B=(a,t,v='',cls='')=>`<button type="button" data-s="${a}" data-v="${esc(v)}" class="${cls}">${t}</button>`;
-  const editions=prefix=>Object.values(L.cards).filter(c=>c.id.startsWith(prefix+':'));
+  const previews={gunslinger:'Gunslinger + Sparks',jipper:'Jiffer + Sparks',shaq:'Shaq + Mai & Dootmean',
+    mvp:'MvP + Mai & Dootmean',turkey:'Icczz • No Feast No Peace',halloween:'JBX • Samhain Syndicate',
+    jbx:'JBX + Kenny',quan:'Quan QB + Kenny'};
   const owned=()=>me?.favorite;
   const squadCards=()=>me.lineup.map(id=>L.cards[asset(id)?.card]);
   const optionList=id=>Object.keys(L.alltime).sort((a,b)=>Number(team(b).current)-Number(team(a).current)||team(a).name.localeCompare(team(b).name))
@@ -47,16 +49,8 @@ const Sevens=(()=>{
   function foilArt(c){
     if(!foilCache[c.id]){
       const canvas=document.createElement('canvas');canvas.width=canvas.height=120;
-      const theme={
-        jbx:['#411875','#ff6b13','#21182d','carbon','flare'],
-        quan:['#1b54be','#ffda1a','#1459ad',null,'ice'],
-        kenny:['#871e24','#ffbc4c','#e7ba84','glacier','black']
-      }[c.foil];
-      const gear={shell:theme?theme[3]:({shaq:'royal',mai:'nova',dootmean:'glacier'})[c.foil],
-        visor:theme?theme[4]:c.foil==='shaq'?'flare':'ice',gloves:'gold'};
-      const kit=Stadium.uniform(c.team,false,gear,c.num||c.ovr,c.ovr);
-      if(theme)[kit.kit,kit.band,kit.pants,kit.accent]=[...theme.slice(0,3),theme[1]];
-      Stadium.portrait(canvas,kit,c.role==='QB'?'pass':['mai','kenny'].includes(c.foil)?'catch':'run');
+      const kit=Stadium.uniform(c.team,false,{},c.num||c.ovr,c.ovr,c.foil);
+      Stadium.portrait(canvas,kit,c.role==='QB'?'pass':c.role==='OL'?'block':c.foil==='mai'?'catch':'run');
       foilCache[c.id]=canvas.toDataURL();
     }
     return `<img class="sv-pixel" alt="" src="${foilCache[c.id]}">`;
@@ -65,7 +59,7 @@ const Sevens=(()=>{
     if(owned()){
       const cards=squadCards();
       const index=cards.reduce((best,c,i,a)=>c.role==='QB'&&(a[best].role!=='QB'||c.skill>a[best].skill)?i:best,0);
-      return Stadium.uniform(me.kit,me.away,me.gear?.[me.lineup[index]],cards[index].num||7,cards[index].ovr);
+      return Stadium.uniform(me.kit,me.away,me.gear?.[me.lineup[index]],cards[index].num||7,cards[index].ovr,cards[index].foil);
     }
     return Stadium.uniform(homeId,false,{visor:'ice',gloves:'lemon'},11);
   }
@@ -87,7 +81,7 @@ const Sevens=(()=>{
   function top(){
     return `<div class="sv-bar">${B(screen==='home'?'exit':'back',screen==='home'?'← Club':'← Menu','','sv-plain')}
       <span class="sv-brand"><img src="/assets/logo.png" alt="">GFA &nbsp;/&nbsp; SEVENS</span>
-      <div class="sv-tools">${me?coins(me.balance):B('login','Sign in','','sv-plain')}
+      <div class="sv-tools">${B('pack','Packs','','sv-plain')}${me?coins(me.balance):B('login','Sign in','','sv-plain')}
       ${document.fullscreenEnabled?B('fullscreen',icon('fullscreen')+'<span class="sv-sr">Full screen</span>','','sv-plain'):''}
       ${B('mode',icon('controls')+'<span class="sv-sr">Controls</span>','controls','sv-plain')}</div></div>`;
   }
@@ -111,7 +105,7 @@ const Sevens=(()=>{
         <div class="sv-names">${cards.map(c=>`<span>${esc(c.name)} <b>${hasAbility(c)?'<i class="sv-x" role="img" aria-label="Ability eligible"></i> ':''}${c.ovr}</b></span>`).join('')}</div></div>`;
     };
     return `<div class="sv-pair">${panel(homeId,user,'YOU')}${panel(rival,false,'CPU')}</div>
-      ${user?coinSwitch():`<label>Exhibition stars<select id="sv-stars">${opt('','Use all-time roster',!qb)+opt('jbx','96 JBX + 94 Kenny',qb==='jbx')+opt('quan','94 Quan QB + 94 Kenny',qb==='quan')+opt('shaq','99 Shaq + Mai & Dootmean',qb==='shaq')+opt('mvp','99 MvP + Mai & Dootmean',qb==='mvp')}</select></label>
+      ${user?coinSwitch():`<label>Exhibition stars<select id="sv-stars">${opt('','Use all-time roster',!qb)+Object.entries(previews).filter(([key])=>L.showcases[key]).map(([key,label])=>opt(key,label,qb===key)).join('')}</select></label>
       <p>Free exhibition • Try the stars without spending or earning coins. Short all-time squads use reserves.</p>`}
       <div class="sv-row">${B('mode','How to play','controls')+B('join',user?'Kick off →':'Start exhibition →',user?'solo':'demo','sv-main')}</div>`;
   }
@@ -132,19 +126,25 @@ const Sevens=(()=>{
       <label>Room code<input id="sv-code" maxlength="6" autocapitalize="characters" placeholder="ABC123" autocomplete="off"></label>${B('join','Join room','join')}</div>`;
   }
   function locker(){
-    return `<div class="sv-row">${B('mode','Equip gear','gear','sv-main')+B('club','Uniforms','kits')+B('club','Auctions','market')+B('pack','3 cards • '+coins(L.pack))}</div>
+    return `<div class="sv-row">${B('mode','Equip gear','gear','sv-main')+B('club','Uniforms','kits')+B('club','Auctions','market')+B('pack','Browse packs')}</div>
       <p>Tap a starter to swap them with a bench player. Season I cards update with official game results. ${packOdds()}</p>
       <h2>Starters</h2><div class="cards">${me.lineup.map(id=>card(asset(id).card,'asset',id)).join('')}</div>
       <h2>Bench</h2><div class="cards">${me.inventory.filter(a=>!me.lineup.includes(a.id)).map(a=>card(a.card,'asset',a.id)).join('')||'<p>No bench cards yet.</p>'}</div>`;
   }
   function gallery(){
-    const row=series=>`<div class="sv-gallery ${series==='event'?'sv-events':''}">${editions(series).map(c=>
-      `<div>${card(c.id)}<small>${esc(c.source)}</small></div>`).join('')}</div>`;
-    return `<div class="sv-gold">Event series &nbsp; / &nbsp; 01</div>${row('event')}
-      <div class="sv-row">${B('try','Try JBX + Kenny','jbx','sv-main')+B('try','Try Quan + Kenny','quan')}</div>
-      <div class="sv-gold">99 club &nbsp; / &nbsp; Legends</div>${row('legend')}
-      <p>${packOdds()} The X marks cards rated ${L.playbook.abilityOvr}+ that can earn abilities. Only 99s wear gold cleats. Try special editions free in exhibition or trade them at auction.</p>
-      <div class="sv-row">${B('try','Try the 99s','shaq')+B('pack','Open pack • '+coins(L.pack),'','sv-main')+B('club','Auctions','market')}</div>`;
+    const all=Object.values(L.cards).filter(c=>c.foil);
+    function group(title,cards,tries){
+      if(!cards.length)return '';
+      return `<section class="sv-series"><h2>${title}</h2>
+        <div class="sv-gallery">${cards.map(c=>card(c.id)).join('')}</div>
+        <div class="sv-row">${tries.filter(k=>L.showcases[k]).map(k=>B('try','Try '+previews[k],k)).join('')}</div></section>`;
+    }
+    return `<p>Signature outfits stay on with any jersey. The X marks ${L.playbook.abilityOvr}+ OVR cards. Only 99s wear gold cleats.</p>
+      <div class="sv-row">${B('pack','Browse packs','','sv-main')+B('club','Auctions','market')}</div>
+      ${group('Spotlight',all.filter(c=>['sparks','gunslinger','jipper','quan'].includes(c.foil)),['gunslinger','jipper','quan'])}
+      ${group('99 Club',all.filter(c=>c.ovr===99&&!['sparks','gunslinger'].includes(c.foil)),['shaq','mvp'])}
+      ${group('Turkey Bowl • No Feast No Peace',all.filter(c=>c.team==='no-feast-no-peace'),['turkey'])}
+      ${group('Halloween • Samhain Syndicate',all.filter(c=>c.team==='samhain-syndicate'),['halloween','jbx'])}`;
   }
   function gearPage(){
     if(owned()&&(!athleteId||!asset(athleteId)||asset(athleteId).listing))athleteId=me.lineup[0];
@@ -155,10 +155,11 @@ const Sevens=(()=>{
     return `<div class="sv-shop"><div class="sv-mirror"><canvas width="260" height="260"></canvas>
       <strong>${esc(c.name)}</strong><small>${c.ovr} OVR &nbsp; / &nbsp; ${esc(c.pos)}</small></div><div class="sv-box">
       ${owned()?`<label>Player<select id="sv-player">${me.inventory.filter(a=>!a.listing).map(a=>opt(a.id,L.cards[a.card].name+' • '+(L.cards[a.card].edition||'S'+L.cards[a.card].season)+' • #'+a.id,a.id===athleteId)).join('')}</select></label>`:''}
+      ${c.foil?'<h3>Signature outfit</h3><p>This edition keeps its custom look with any jersey. Choose a standard card to customize gear.</p>':`
       <div class="sv-row">${Object.keys(L.gear).map(k=>B('slot',k==='shell'?'Helmets':k,k,k===slot?'is-chosen':'')).join('')}</div>
       <div class="sv-styles">${Object.entries(items).map(([key,[title,price]])=>B('preview',esc(title)+'<span>'+(equipped===key?'On':!price||me?.items.includes('gear:'+slot+':'+key)?'Owned':coins(price))+'</span>',key,key===preview?'is-chosen':'')).join('')}</div>
       ${!owned()?B('start','Build a team','','sv-main full'):preview===equipped?'<strong>Equipped</strong>':B('wear',unlocked?'Equip '+esc(name):'Buy & equip • '+coins(cost),preview,'sv-main full')}
-      <p>Gear is cosmetic. Unlock once, equip on any of your players. Gear stays in your locker when you sell a card.</p></div></div>`;
+      <p>Gear is cosmetic. Unlock once, equip on any of your players. Gear stays in your locker when you sell a card.</p>`}</div></div>`;
   }
   function settings(){
     return `<div class="sv-box"><div class="sv-row">${B('assist','Tap throws • '+(assist()?'ON':'OFF'))+B('sound','Sound • '+(volume()?'ON':'OFF'))}</div>${help()}</div>`;
@@ -178,7 +179,7 @@ const Sevens=(()=>{
     if(page==='home')animate(Stadium.banner($s('.sv-hero canvas'),star()));
     if(page==='gear'){
       const c=owned()?L.cards[asset(athleteId).card]:L.cards['I:csn'];
-      const look=Stadium.uniform(owned()?me.kit:c.team,!!me?.away,{...me?.gear?.[athleteId],[slot]:preview},c.num||7,c.ovr);
+      const look=Stadium.uniform(owned()?me.kit:c.team,!!me?.away,{...me?.gear?.[athleteId],[slot]:preview},c.num||(c.foil?c.ovr:7),c.ovr,c.foil);
       Stadium.portrait($s('.sv-mirror canvas'),look,'idle',0);
     }
   }
@@ -204,7 +205,7 @@ const Sevens=(()=>{
       case 'join':return join(v);
       case 'start':return starter();
       case 'login':return signIn('login');
-      case 'pack':return click('pack');
+      case 'pack':return go('shopPacks');
       case 'sound':toggleVolume();sound('boot');return show(screen);
       case 'assist':setAssist(!assist());return show(screen);
       case 'try':homeId=v==='shaq'?'pink-kangaroos':'rat-pack';qb=v;paid=false;return show('kickoff');
