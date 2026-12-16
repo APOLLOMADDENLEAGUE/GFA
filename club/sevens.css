@@ -517,7 +517,41 @@ body.sv-open>header,body.sv-open>main,body.sv-open>footer{display:none}
 .ratings-back,.ratings-back:hover{position:absolute;inset:0;transform:rotateY(180deg);display:flex;flex-direction:column;justify-content:center;align-items:stretch;text-align:left;padding:6%;background:linear-gradient(135deg,#243d67,#111630 60%,#0e4355);border:2px solid #8bfff2;container-type:inline-size}
 .ratings-back strong{font:900 11cqw/1 var(--title);overflow-wrap:anywhere}
 .ratings-back small{font-size:6cqw;color:#6bffdd;margin:2% 0}
-.ratings-back>span>span{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #ffffff29;font:700 6.5cqw/1.4 var(--title)}
+.ratings-back>span>span{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #ffffff29;font:700 6.2cqw/1.25 var(--title)}
 .ratings-back b{color:#ffda6b}
 @media(max-width:560px){.inspect{grid-template-columns:1fr}.turntable{width:min(72vw,250px);margin:auto}}
 @media(prefers-reduced-motion:reduce){.rotor{transition:none}}
+
+.sv-roles{font:800 17px var(--title);color:#43dcca}
+.sv-actions{flex-wrap:wrap}
+#sevens .sv-actions button{min-width:42px}
+#sevens .sv-drive .sv-buttons button{padding:7px 10px;min-width:53px}
+@media(max-width:560px){#sevens .sv-drive .sv-buttons button{font-size:15px;min-height:42px;padding:5px 7px}}
+#sevens .sv-lab{padding:4px 13px;border-radius:5px;font-size:17px;color:var(--gold);background:#111b38;border:1px solid #e6ac3777;box-shadow:none}
+.sv-drills{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+#sevens .sv-drills button{text-align:left;padding:12px;line-height:1.15;font-size:19px}
+.sv-drills small{color:var(--ice);margin-right:7px;font-size:13px}
+.sv-drills .is-chosen small{color:inherit}
+.sv-training{background:linear-gradient(110deg,#12476a,#191b41);margin:16px 0;padding:14px 18px;border-left:4px solid var(--ice)}
+.sv-training span{color:var(--ice);font:800 15px var(--title);letter-spacing:.1em}
+.sv-training h2{margin:6px 0}
+.sv-training p{margin:0}
+@media(max-width:600px){
+ .sv-drills{grid-template-columns:1fr 1fr;gap:7px}
+ #sevens .sv-drills button{padding:10px 7px;font-size:17px}
+ #sevens .sv-lab{font-size:14px;padding:3px 8px}
+ .sv-strip{flex-wrap:wrap;letter-spacing:0}
+ .sv-strip span:last-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:38%}
+}
+
+.sv-film{display:grid;gap:8px;padding:10px 0 6px;margin:12px auto;max-width:min(520px,100%);border-top:1px solid #476180}
+.sv-film strong{font:800 19px/1.15 var(--title);text-align:left;color:var(--ice)}
+.sv-film canvas{width:100%;height:auto;aspect-ratio:16/9;border:1px solid #4283ab;background:#0a1929;border-radius:6px}
+.sv-film input[type=range]{width:100%;padding:0;min-height:22px;cursor:pointer;accent-color:#51fbd2}
+.sv-film .sv-row{margin:0;gap:4px}
+#sevens .sv-film button{font-size:16px;padding:6px;min-height:38px}
+.sv-pause .sv-box{width:min(100%,570px)}
+.sv-analysis{margin:18px 0;text-align:left}
+.sv-analysis summary{font:900 22px var(--title);text-transform:uppercase;color:var(--gold);cursor:pointer}
+.sv-analysis .sv-summary>div{grid-template-columns:1fr 1.4fr 1fr;align-items:center;font-size:clamp(12px,3.2vw,15px)}
+.sv-analysis p{color:#bfcee8;font-size:13px;line-height:1.45}

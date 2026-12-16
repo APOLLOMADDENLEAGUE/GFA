@@ -6,6 +6,7 @@ const Sevens=(()=>{
   const setAssist=on=>localStorage.setItem('sv-assist',on?'1':'0');
   const toggleVolume=()=>localStorage.setItem('sv-muted',volume()?'1':'0');
   const iconPaths={
+    practice:'M3 4V20H21V4ZM3 12H21M12 4V20M6 8H9M15 16H18',
     kickoff:'M3 18Q1 3 17 2L21 3Q23 19 7 21L3 20Z M3 12L11 20M13 3L21 11M9 15L15 9M9 12L12 15M12 9L15 12',
     online:'M2 16V12L6 8H18L22 12V19L19 20L15 16H9L5 20L2 19ZM6 12H10M8 10V14M15 12H16M18 11H19M12 8V4H16',
     season:'M6 3H18V9Q18 15 12 15Q6 15 6 9ZM6 5H2Q2 12 7 12M18 5H22Q22 12 17 12M12 15V20M7 21H17',
@@ -68,8 +69,10 @@ const Sevens=(()=>{
       <h3>Call the play</h3><p>Attack to the right. Pick a formation and a passing play, then drag from any receiver to redraw their route. Tap a pencil to start away from the player. Pick the play again to reset. Save keeps one custom play on this device.</p>
       <h3>Throw or run</h3><p>Hold and drag toward the spot where you want the ball to land. Release to throw. Lead your receiver into open grass. A red target is out of range. Solo aiming briefly slows play. Enable tap throws to lead the nearest receiver automatically.</p>
       <p>Steer with the thumbstick or WASD. Cross the blue line to scramble. Sweep hands off to receiver 2 and Draw runs the QB. Every player has two dashes each snap. Tap Dash or press Shift for a short burst. Dashes follow your direction and do not prevent tackles. You can dash the target while the ball is in the air. Higher-rated teammates read chances to get open or chase a pass more often.</p>
+      <h3>Read the pressure</h3><p>A free rusher reduces accuracy. V throws the ball away for an incompletion. On a pass, choose Secure (J) to protect the ball, Attack (K) to reach for it or Run (L) for a faster turn upfield. Leave it on auto for a situational catch, including dives and toe taps.</p>
+      <h3>Change the call</h3><p>Switch plays or formations before the snap. Hurry shortens the break and reuses your routes at the next spot. On defense, cycle Even to shade the upper or lower sideline and Depth to play shallow or deep.</p>
       <h3>Play defense</h3><p>Choose coverage, tap a defender and set. Steer to take over. Release the stick for pursuit help. Switch to the closest teammate or dive to tackle. A missed dive costs a second.</p>
-      <p>Tap a lineman before the snap. Swim early (Z) or spin just after contact (X). Each rusher gets one move per play. A missed move costs time. Once free, dash to close on the QB. Switching players keeps each defender’s remaining dashes.</p>
+      <p>Tap a lineman before the snap. Speed rush (C) off the edge or swim early (Z). Bull through the middle (B) or spin after contact (X). Each rusher gets one move per play. A missed move costs time. Once free, dash to close on the QB. Switching players keeps each defender’s remaining dashes.</p>
       <h3>Kicks and scoring</h3><p>Pick a kickoff lane, start the meter, then kick near the center for distance. Steer right to return a short kick. A touchback starts at the 25. In regulation, select Onside before the meter starts. Only a kick in the gold zone can be recovered, with at most a 12% chance. A miss gives away a short field. Punt on fourth down or attempt a field goal from the opposing 43 or closer. Stop the meter in gold for three.</p>
       <p>A touchdown scores six. Take a 33-yard PAT for one, or call a single play from the two. Conversion plays are untimed.</p>
       <h3>Clock and overtime</h3><p>Four downs to gain 20 yards. Online quarters last one minute, solo quarters 45 seconds. The clock keeps running after an in-bounds tackle. Get out of bounds or use T/O to stop it. You have three timeouts per half. Snap within 12 seconds online or 16 solo. Delay costs five yards or half the distance. After a delay the next expiry snaps automatically. In OT both teams receive a kickoff and get a possession. If still tied, next score wins. Two timeouts each in OT.</p>
@@ -78,7 +81,7 @@ const Sevens=(()=>{
       <p><b>Cannon</b> • Three completions give the next pass 12 more yards of range and faster flight.<br><b>Phantom</b> • Rush for 20 yards at QB to burst through the next scramble with an afterimage.<br><b>High Point</b> • Two catches give that receiver more reach and a better shot in traffic on their next target.<br><b>Surge</b> • Get a sack with a lineman to shed faster next snap.</p>
       <h3>Keyboard</h3><p>Space snaps, sets defense, starts or stops a kick, runs, dashes with the ball or dives. Shift dashes on either side. Use 1–3 for a lead pass, Q to switch, arrows to steer, T for timeout and Esc for the menu. Online games keep running.</p></div>`;
   }
-  const titles={kickoff:'Kick off',season:'Season',online:'Head to head',locker:'My team',gear:'Gear shop',legends:'Special editions',controls:'Controls'};
+  const titles={practice:'Practice',kickoff:'Kick off',season:'Season',online:'Head to head',locker:'My team',gear:'Gear shop',legends:'Special editions',controls:'Controls'};
   function top(){
     return `<div class="sv-bar">${B(screen==='home'?'exit':'back',screen==='home'?'← Club':'← Menu','','sv-plain')}
       <span class="sv-brand"><img src="/assets/logo.png" alt="">GFA &nbsp;/&nbsp; SEVENS</span>
@@ -91,8 +94,21 @@ const Sevens=(()=>{
     return `<section class="sv-home"><div class="sv-hero"><canvas aria-hidden="true"></canvas>
       <div class="sv-title"><div><i></i> GFA FOOTBALL</div><h1>SEVENS</h1><small>7 ON 7 &nbsp; / &nbsp; SEASON I</small></div></div>
       <div class="sv-strip"><span>${owned()?logo(me.kit)+esc(team(me.kit).name):'<em>★</em> Exhibition open'}</span>
+      ${B('mode','Practice','practice','sv-lab')}
       <span>${owned()?esc(me.handle)+' • '+Math.round(squadCards().reduce((sum,c)=>sum+c.ovr,0)/7)+' OVR':'Play as a guest'}</span></div>
       <div class="sv-tiles">${tiles.map(([key,name,sub])=>B('mode','<canvas width="36" height="32" aria-hidden="true"></canvas>'+`<span><b>${name}</b><small>${sub}</small></span>`,key,'tile-'+key)).join('')}</div></section>`;
+  }
+  let drill='lab',offense=0,defense=0;
+  function coachPanel(){
+    const select=(key,label,current)=>'<label>'+label+'<select id="sv-'+key+'">'+L.playbook[key].map((n,i)=>opt(i,n,i===current)).join('')+'</select></label>';
+    return '<div class="sv-pair">'+select('offense','CPU offense',offense)+select('defense','CPU defense',defense)+'</div>';
+  }
+  function practice(){
+    const [name,tip]=L.playbook.drills[drill];
+    return `<div class="sv-drills">${Object.entries(L.playbook.drills).map(([key,[title]],i)=>
+      B('drill','<small>0'+(i+1)+'</small> '+esc(title),key,key===drill?'is-chosen':'')).join('')}</div>
+      <div class="sv-training"><span>UNLIMITED REPS</span><h2>${esc(name)}</h2><p>${esc(tip)} Finish anytime to review your plays. No coins or records.</p></div>
+      ${versus()}`;
   }
   function versus(){
     const user=owned()&&homeId==='mine';
@@ -106,9 +122,10 @@ const Sevens=(()=>{
         <div class="sv-names">${cards.map(c=>`<span>${esc(c.name)} <b>${hasAbility(c)?'<i class="sv-x" role="img" aria-label="Ability eligible"></i> ':''}${c.ovr}</b></span>`).join('')}</div></div>`;
     };
     return `<div class="sv-pair">${panel(homeId,user,'YOU')}${panel(rival,false,'CPU')}</div>
-      ${user?coinSwitch():`<label>Exhibition stars<select id="sv-stars">${opt('','Use all-time roster',!qb)+Object.entries(previews).filter(([key])=>L.showcases[key]).map(([key,label])=>opt(key,label,qb===key)).join('')}</select></label>
-      <p>Free exhibition • Try the stars without spending or earning coins. Short all-time squads use reserves.</p>`}
-      <div class="sv-row">${B('mode','How to play','controls')+B('join',user?'Kick off →':'Start exhibition →',user?'solo':'demo','sv-main')}</div>`;
+      ${screen==='practice'&&drill!=='lab'?'':coachPanel()}
+      ${user?screen==='practice'?'':coinSwitch():`<label>Exhibition stars<select id="sv-stars">${opt('','Use all-time roster',!qb)+Object.entries(previews).filter(([key])=>L.showcases[key]).map(([key,label])=>opt(key,label,qb===key)).join('')}</select></label>
+      ${screen==='practice'?'':'<p>Free exhibition • Try the stars without spending or earning coins. Short all-time squads use reserves.</p>'}`}
+      <div class="sv-row"> ${B('mode','How to play','controls')+(screen==='practice'?B('join','Start drill →','demo','sv-main'):B('mode','Practice','practice')+B('join',user?'Kick off →':'Start exhibition →',user?'solo':'demo','sv-main'))}</div>`;
   }
   function welcome(){
     return `<div class="sv-box"><h2>Build your seven</h2><p>Choose a Season I team and two stars. Your free starter includes five more players and home and away uniforms.</p>
@@ -219,11 +236,11 @@ const Sevens=(()=>{
     const focus=page==='gear'&&screen==='gear'?document.activeElement:null;
     if(page==='gear'&&screen!=='gear'){road=!!me?.away;preview=null}
     match=null;screen=page;animate(null);
-    if(page==='kickoff'&&homeId==='mine'&&!owned())homeId='pink-kangaroos';
+    if((page==='kickoff'||page==='practice')&&homeId==='mine'&&!owned())homeId='pink-kangaroos';
     const body=page==='home'?menu():`<section class="sv-page">
       <div class="sv-head">${icon(page)}<h1>${titles[page]}</h1></div>
       ${['season','online','locker'].includes(page)&&!owned()?welcome():
-        ({kickoff:versus,season:seasonPage,online,locker,gear:gearPage,legends:gallery,controls:settings})[page]()}</section>`;
+        ({practice,kickoff:versus,season:seasonPage,online,locker,gear:gearPage,legends:gallery,controls:settings})[page]()}</section>`;
     root.innerHTML=top()+body;
     root.scrollTop=keepY;document.title='GFA Sevens • '+(titles[page]||'Main menu');
     if(page==='home'){
@@ -244,7 +261,7 @@ const Sevens=(()=>{
   function join(kind){
     if(kind==='join'&&!$s('#sv-code')?.value.trim())return toast('Enter the room code.');
     const data={kind,mode:'seven',paid:paid&&!['demo','season','resume'].includes(kind),team:rival,
-      home:homeId,showcase:qb,code:$s('#sv-code')?.value.trim()};
+      drill:screen==='practice'?drill:'',offense,defense,home:homeId,showcase:qb,code:$s('#sv-code')?.value.trim()};
     animate(null);screen='match';paid=false;
     match=sevensMatch(root,{button:B,sound,home:()=>show(),help,assist,setAssist,volume,toggleVolume,animate},data);
   }
@@ -255,7 +272,9 @@ const Sevens=(()=>{
     switch(a){
       case 'exit':return go('play');
       case 'back':paid=false;return show();
+      case 'drill':drill=v;return show('practice');
       case 'mode':
+        if(v==='practice'&&screen==='home'){homeId=owned()?'mine':'pink-kangaroos';qb='';paid=false}
         if(v==='kickoff'){homeId=owned()?'mine':'pink-kangaroos';qb='';paid=false}
         if(v==='online')paid=false;
         return show(v);
@@ -296,6 +315,8 @@ const Sevens=(()=>{
         case 'sv-player':athleteId=+v;preview=null;break;
         case 'sv-home':homeId=v;paid=false;break;
         case 'sv-away':rival=v;break;
+        case 'sv-offense':offense=+v;return;
+        case 'sv-defense':defense=+v;return;
         case 'sv-stars':qb=v;break;
         default:return;
       }
