@@ -1,27 +1,20 @@
 'use strict';
 let ws,mode,game,sides,anim,frame,arena,ctx,lastRec,previous,expected,lastKey=0;
 const instructions={
-  seven:'Two possessions each. Drive 65 yards, with four downs per 15 and a 10-play clock. Snap and tap a receiver to lead the pass. Scramble or cut upfield. Choose coverages on defense. Total yards break a tie.',
   dash:'Type the 40 characters in order, including spaces. Wrong keys cost time. The timer starts at GO. Race a rival or beat your own best. Solo 25-coin challenges require a finish within 15 seconds.',
   kick:'Kick when the moving ball lines up with the yellow uprights. Wind shifts it in the arrow direction. Make three of five to win.',
   read:'Wait for the coverage to break, then tap the uncovered receiver. Faster reads score more. Earn 225 points in five snaps to win.'
 };
 function gameOptions(k){
   if(!me)return signIn();
-  if(k==='seven'&&!me.favorite)return starter();
   mode=k;
   dialog(modes[k],`<p>${instructions[k]}</p>
-    ${k==='seven'?`<label>All-time opponent<select id="opponent">${Object.keys(L.alltime).sort((a,b)=>team(a).name.localeCompare(team(b).name)).map(t=>opt(t,team(t).name+(team(t).eligible<7?' + reserves':''))).join('')}</select></label><div class="players" id="scout"></div>`:''}
     <label class="check"><input id="paid" type="checkbox"> 25-coin challenge · Win 50 total</label>
-    ${btn('solo',k==='seven'?'Play all-time team':'Play solo','','primary full')}
-    ${k==='seven'?btn('goSeason','Season mode · Free','','full'):''}
-    ${['seven','dash'].includes(k)?`<h3>Online head-to-head</h3><div class="actions">${btn('quick','Find match')+btn('private','Create room')}</div>
+    ${btn('solo','Play solo','','primary full')}
+    ${k==='dash'?`<h3>Online head-to-head</h3><div class="actions">${btn('quick','Find match')+btn('private','Create room')}</div>
     <div class="row"><input id="invite" placeholder="Room code" maxlength="6" aria-label="Room code" autocapitalize="characters">${btn('joinRoom','Join')}</div>`:''}
     <small>Entry is taken at kickoff. Use the same entry setting as your opponent. Leaving forfeits a started game.</small>`);
-  if(k==='seven'){
-    const scout=()=>$('#scout').innerHTML=L.alltime[$('#opponent').value].map(id=>esc(L.cards[id].name)).join(' · ');
-    $('#opponent').onchange=scout;scout();
-  }
+
 }
 function arcadeClick(a,v){
   if(['solo','quick','private','joinRoom'].includes(a)){
@@ -39,7 +32,11 @@ function arcadeClick(a,v){
 function send(op,n=0,extra={}){
   if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({op,n,...extra}));
 }
-function resumeGame(){launch({mode:sessionStorage.getItem('gfa-active'),kind:'resume'})}
+function resumeGame(){
+  const mode=sessionStorage.getItem('gfa-active');
+  if(mode==='seven')return Sevens.open('resume');
+  launch({mode,kind:'resume'});
+}
 function launch(d){
   if(!me)return signIn();
   if(ws)return;
@@ -81,45 +78,17 @@ function endGame(keep=false){
   refresh().then(render).catch(e=>toast(e.message));
 }
 function setupCanvas(){
-  const h=mode==='seven'?528:mode==='dash'?220:320;
+  const h=mode==='dash'?220:320;
   $('#surface').innerHTML=`<div id="score"></div><canvas id="pitch" width="1100" height="${h}" aria-label="${modes[mode]} field"></canvas>
   <div id="cue" class="cue"></div><div id="pad"></div><p class="hint"></p>`;
   ctx=$('#pitch').getContext('2d');
-  $('#pitch').onclick=e=>{
-    if(mode!=='seven'||game.side!==game.attack||game.stage!=='live')return;
-    const rect=e.target.getBoundingClientRect(),factor=Math.min(rect.width/1100,rect.height/528);
-    const x=(e.clientX-rect.left-rect.width/2)/factor+550,y=(e.clientY-rect.top-rect.height/2)/factor+264;
-    const dist=i=>Math.hypot(X(game.o[i][0])-x,Y(game.o[i][1])-y);
-    send('throw',[1,2,3].sort((a,b)=>dist(a)-dist(b))[0]);
-  };
   draw();
 }
 const cmd=(caption,op,n,active=false)=>btn('cmd',caption,op+'|'+n,active?'primary':'');
 function controls(){
   const g=game,side=g.side;
   let hud='',cue='',signature='',keys='',hint='';
-  if(mode==='seven'){
-    const atk=g.attack===side,cards=sides[g.attack].cards;
-    hud=`<div class="matchScore">${sides.map((s,i)=>`<span class="${g.attack===i?'hasball':''}">${logo(s.team)}${esc(s.name)}${i===side?' (you)':''} <b>${g.score[i]}</b></span>`).join('')}<small>Drive ${g.drive}/4 · ${['1st','2nd','3rd','4th'][g.down-1]} &amp; ${g.line===100?'goal':g.line-g.x}</small></div>`;
-    signature=[g.stage,g.attack,g.play,g.call,g.runner,g.scramble,!!g.ball,g.cut].join('/');
-    if(g.stage==='huddle'){
-      cue=(atk?'Call a play':'Set coverage')+' · Auto snap in '+Math.ceil((g.solo&&!atk?3:7)-g.t);
-      keys=(atk?['Streak','Cross','Seams']:['Man','Zone','Blitz']).map((name,i)=>cmd(name,atk?'play':'defend',i,(atk?g.play:g.call)===i)).join('');
-      if(atk)keys+=cmd('Snap','snap',0,true);
-      hint=atk?'Three routes · Attack toward the right.':g.note+' · Pick man, zone or an extra rusher.';
-    }else if(g.stage==='whistle')cue=g.note;
-    else if(!atk){
-      cue=g.ball?'Pass in the air':g.runner||g.scramble?'Chasing the runner':'Defense · '+['Man','Zone','Blitz'][g.call];
-      hint='Coverage and card ratings control the defense.';
-    }else if(g.ball)cue='In flight';
-    else{
-      const running=g.runner||g.scramble;
-      cue=running?esc(L.cards[cards[g.runner]]?.name)+' · Run right':esc(L.cards[cards[0]]?.name)+' · Choose a target';
-      keys=running?`<button data-move="-1">↑ Up</button>${g.cut?'':cmd('Cut','cut',0,true)}<button data-move="1">↓ Down</button>`:
-        [1,2,3].map(i=>cmd(i+' · '+esc(L.cards[cards[i]]?.name),'throw',i)).join('')+cmd('Run','run',0,true);
-      hint=running?'Hold ↑ or ↓ to steer. Cut once for a burst.':'Tap a receiver or use 1, 2, 3 to lead a throw. Space to run.';
-    }
-  }else if(mode==='dash'){
+  if(mode==='dash'){
     hud=`<b>${g.time<0?'On your mark':g.time.toFixed(2)+' s'}</b> &nbsp; · &nbsp; ${g.progress[side]} / 40 yards`;
     signature='dash';
     cue=g.text?`<span class="phrase"><em>${g.text.slice(0,g.progress[side])}</em><mark>${g.text[g.progress[side]]||''}</mark>${g.text.slice(g.progress[side]+1)}</span>`:'Ready in '+Math.ceil(-g.time);
@@ -138,10 +107,6 @@ function controls(){
   if(signature!==frame){
     frame=signature;$('#pad').innerHTML=keys;$('.arena .hint').textContent=hint;
     if(mode==='dash')wireTyping();
-    document.querySelectorAll('[data-move]').forEach(b=>{
-      b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);send('move',+b.dataset.move)};
-      b.onlostpointercapture=()=>send('move',0);
-    });
   }
 }
 function wireTyping(){
@@ -161,9 +126,4 @@ document.addEventListener('keydown',e=>{
   if(['ArrowUp','ArrowDown',' '].includes(e.key))e.preventDefault();
   if(mode==='kick'&&e.key===' ')send('tap');
   if(mode==='read'&&n>=1&&n<=3)send('tap',n-1);
-  if(mode!=='seven')return;
-  if(n>=1&&n<=3)send(game.stage==='huddle'?game.side===game.attack?'play':'defend':'throw',game.stage==='huddle'?n-1:n);
-  if(e.key===' ')send(game.stage==='huddle'?'snap':game.runner||game.scramble?'cut':'run');
-  if(e.key==='ArrowUp'||e.key==='ArrowDown')send('move',e.key==='ArrowUp'?-1:1);
 });
-document.addEventListener('keyup',e=>{if(game&&mode==='seven'&&e.key.startsWith('Arrow'))send('move',0)});

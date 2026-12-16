@@ -93,10 +93,11 @@ async function discord(){
 function card(id,a='card',v=id,extra=''){
   const c=L.cards[id];if(!c)return '';
   const t=team(c.team);
-  return `<button type="button" data-a="${a}" data-v="${esc(v)}" class="card ${extra}" style="--team:${esc(t.color)};--accent:${esc(t.trim)}" aria-label="${esc(c.name)} · ${c.ovr} · ${c.season==='I'?'Season I':'Archive '+c.season}">
-  <span class="face">${c.photo?`<img loading="lazy" src="${esc(c.photo)}" alt="">`:logo(c.team,'emblem')}</span>
+  const portrait=c.foil&&!c.photo?Sevens.foilArt(c):'';
+  return `<button type="button" data-a="${a}" data-v="${esc(v)}" class="card ${c.foil?"foil foil-"+c.foil:""} ${extra}" style="--team:${esc(t.color)};--accent:${esc(t.trim)}" aria-label="${esc(c.name)} · ${c.ovr} · ${c.edition||(c.season==='I'?'Season I • Live':'Archive '+c.season)}">
+  <span class="face">${c.photo?`<img loading="lazy" src="${esc(c.photo)}" alt="">`:portrait||logo(c.team,'emblem')}</span>
   <span class="rating">${c.ovr}<small>${esc(c.pos)}</small></span>${logo(c.team,'stamp')}
-  <span class="identity"><small>${c.season==='I'?'Season I':'Archive '+c.season}</small><b>${esc(c.name)}</b></span>
+  <span class="identity"><small>${c.edition||(c.season==='I'?'Season I • Live':'Archive '+c.season)}</small><b>${esc(c.name)}</b></span>
   <span class="traits">${['skill','speed','def'].map(k=>`<span><b>${c[k]}</b> ${k.toUpperCase()}</span>`).join('')}</span></button>`;
 }
 const asset=id=>me.inventory.find(x=>x.id===id);
@@ -104,7 +105,7 @@ function inspect(id,instance){
   const c=L.cards[id],a=instance?asset(instance):null;
   dialog(c.name,`<div class="inspect">${card(id)}<div><b>${esc(team(c.team).name)}</b>
   <p>${esc(c.source)} · ${c.gp} games</p><div class="stats">${Object.entries(c.stats).filter(([k,v])=>v).map(([k,v])=>`<span>${esc(k)} <b>${fmt(v)}</b></span>`).join('')||'Base ratings'}</div></div></div>
-  <p>Ratings compare production per game with the same role and season. Small samples get less weight. Roster-only cards start at 55.</p>
+  <p>${c.edition?'Limited 99 edition • Stats show the historical basis.':'Season I ratings update with the official results. Role production counts for 72%, defense for 16% and speed for 12%. The same archive benchmarks apply across seasons. Samples under six games carry less weight.'}</p>
   ${a?(me.lineup.includes(a.id)?btn('swap','Swap this player',a.id,'primary full'):a.listing?'On the auction block':a.bound?'Starter · Stays in your collection':btn('list','List for auction',a.id,'primary full')):''}`);
 }
 function jersey(id,away){
@@ -141,7 +142,7 @@ function lobby(){
   const hero=have?me.lineup.map(i=>asset(i)?.card).sort((a,b)=>L.cards[b].ovr-L.cards[a].ovr).slice(0,3):['I:csn','I:pulzy','I:mvp'];
   return `<section class="hero"><div class="intro"><div class="eyebrow">7 on 7 &nbsp; / &nbsp; GFA originals</div><h1>GFA <i>Sevens</i></h1>
   <p>${have?'Take your seven through a full season, challenge an all-time team or play another coach online.':'Pick two stars from your favorite Season I roster. Open your free pack and take the field.'}</p>
-  <div class="actions">${btn(have?'game':'start',have?'Play Sevens →':'Build my seven →','seven','primary')+btn('go','Browse cards','collection','glass')}</div></div>
+  <div class="actions">${btn('game','Play Sevens →','seven','primary')+(have?btn('go','Browse cards','collection','glass'):btn('start','Free starter pack','','glass'))}</div></div>
   <div class="fan">${hero.map(id=>card(id)).join('')}</div></section>
   <div class="row"><h2>Arcade</h2>${me?.daily?btn('daily','Claim daily '+coins(100),'','quiet'):''}</div>
   <div class="minis">${Object.entries(modes).slice(1).map(([k,t],i)=>btn('game',`<span class="eyebrow">${i===0?'Solo + online':'Solo challenge'}</span><strong>${t}</strong><span>${['Type to sprint','Beat the wind','Find the open man'][i]} &nbsp; →</span><span class="art">${art(k)}</span>`,k,'mini '+k)).join('')}</div>
@@ -163,7 +164,7 @@ function lineup(){
     ${btn('go',jersey(me.kit,me.away)+'Change kit','kits','change')}</div>
     <div class="cards sevenGrid">${me.lineup.map(i=>card(asset(i).card,'asset',i)).join('')}</div>
     <div class="row"><h2>Bench · ${bench.length}</h2>${btn('pack','Open pack '+coins(L.pack),'','quiet')}</div>
-    <p>Each pack gives three random, tradable editions. All editions have the same chance.</p>
+    <p>Each pack gives three random, tradable editions. ${packOdds()}</p>
     <div class="cards">${bench.map(x=>`<div>${card(x.card,'asset',x.id)}${x.listing?'<small>Listed</small>':''}</div>`).join('')}</div>`;
 }
 function season(){
@@ -175,16 +176,19 @@ function season(){
     ${c?c.teams.map((k,i)=>`<div class="rank"><b>${i<15?i+1:['QF','SF','Bowl'][i-15]}</b>${logo(k)}<span>${esc(team(k).name)}</span><strong>${c.results[i]?.join(' – ')||(i===c.results.length&&!c.final?'Next':'')}</strong></div>`).join(''):''}</section>`;
 }
 function library(){
-  return `<div class="row"><input id="search" value="${esc(filter)}" placeholder="Find player or team" aria-label="Search editions"><select id="edition" aria-label="Season">${['','I','1','2','3','4'].map(k=>opt(k,!k?'All seasons':k==='I'?'Season I':'Archive '+k,edition===k)).join('')}</select></div><div id="catalog">${results()}</div>`;
+  return `<div class="row"><input id="search" value="${esc(filter)}" placeholder="Find player or team" aria-label="Search editions"><select id="edition" aria-label="Season">${['','special','I','1','2','3','4'].map(k=>opt(k,k==='special'?'99 Editions':!k?'All seasons':k==='I'?'Season I':'Archive '+k,edition===k)).join('')}</select></div><div id="catalog">${results()}</div>`;
 }
 function results(){
   const cards=Object.values(L.cards).filter(c=>(!edition||c.season===edition)&&
     (c.name+' '+team(c.team).name).toLowerCase().includes(filter.toLowerCase().trim())).sort((a,b)=>b.ovr-a.ovr);
   return `<p>${cards.length} player editions · Ranked by overall</p><div class="cards">${cards.slice(0,limit).map(c=>card(c.id)).join('')}</div>${limit<cards.length?btn('more','Show more','','full'):''}`;
 }
+function packOdds(){
+  return L.rare?L.rare+'% chance of one limited 99 per pack (0.5% each). Other slots draw evenly from base editions.':'Base editions have equal chances.';
+}
 function shop(){
   return `<h1>Shop</h1>${tabs('shop',{Background:'Backgrounds',Nameplate:'Nameplates',kits:'Uniforms',packs:'Packs'},shopTab)}
-    ${shopTab==='packs'?`<section class="panel"><h2>Three-card pack</h2><p>Three different player editions per pack, equally likely across all ${Object.keys(L.cards).length} editions. You can auction duplicates.</p>${btn('pack','Open for '+coins(L.pack),'','primary')}</section>`:
+    ${shopTab==='packs'?`<section class="panel"><h2>Three-card pack</h2><p>Three different editions per pack. ${packOdds()} You can auction duplicates.</p>${btn('pack','Open for '+coins(L.pack),'','primary')}</section>`:
     `<div class="shop">${(shopTab==='kits'?Object.keys(L.teams).map(k=>['kit:'+k,[team(k).name,'',L.kit]]):Object.entries(L.cosmetics).filter(([,x])=>x[1]===shopTab)).map(([k,[name,,cost]])=>{
       const kit=k.startsWith('kit:'),t=k.slice(4),own=me?.items.includes(k)||cost===0;
       const preview={handle:me?.handle||'GFA',kit:me?.kit||'pink-kangaroos',plate:me?.plate||'plate:base',banner:me?.banner||'bg:night'};
@@ -228,6 +232,7 @@ async function showPublic(name){
     Object.entries(m.best).map(([k,n])=>`<div class="row ruled"><b>${modes[k]}</b>${k==='dash'?((90000-n)/1000).toFixed(3)+' s':n}</div>`).join(''),'wide');
 }
 function go(dest){
+  if(!Sevens.close())return;
   modal.close();
   if(dest==='shopPacks'){shopTab='packs';dest='shop'}else if(dest==='kits'){shopTab='kits';dest='shop'}
   else if(dest==='collection'){tab='collection';dest='squad'}
@@ -299,8 +304,8 @@ async function click(a,v,b){
     case 'buyout':return confirmBuy('buyout','Buy now for '+S.market.find(x=>x.id===+v).buyout+' coins?',{id:+v});
     case 'cancel':return action('cancel',{id:+v});
     case 'public':return showPublic(v);
-    case 'game':return gameOptions(v);
-    case 'season':return launch({mode:'seven',kind:'season'});
+    case 'game':return v==='seven'?Sevens.open():gameOptions(v);
+    case 'season':return Sevens.open('season');
     default:if(!arcadeClick(a,v,b))return picksClick(a,v,b);
   }
 }
@@ -326,7 +331,10 @@ document.addEventListener('change',e=>{
 document.addEventListener('input',e=>{
   if(e.target.id==='search'){filter=e.target.value;limit=30;$('#catalog').innerHTML=results()}
 });
-window.addEventListener('popstate',()=>{if(L&&S){modal.close();route=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'play';render()}});
+window.addEventListener('popstate',()=>{if(L&&S){
+  if(location.hash==='#sevens')return Sevens.open();
+  if(!Sevens.close())return history.pushState(null,'','#sevens');
+  modal.close();route=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'play';render()}});
 async function boot(){
   try{
     const hash=location.hash.slice(1);
@@ -339,6 +347,7 @@ async function boot(){
     route=Object.hasOwn(pages,hash)?hash:'play';render();
     if(oauth)await auth({op:'discord'}).catch(e=>toast(e.message));
     else if(me&&sessionStorage.getItem('gfa-active'))resumeGame();
+    else if(hash==='sevens')Sevens.open();
   }catch(e){main.innerHTML=`<section class="load"><h2>Club connection paused</h2><p>${esc(e.message)}</p>${btn('retry','Try again','','primary')}</section>`}
 }
 window.addEventListener('DOMContentLoaded',boot);

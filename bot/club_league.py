@@ -149,15 +149,38 @@ def catalog(season,archive,champions):
                 for pos,name in champ['roster']:old(name,pos,team(champ['team']))
     pools=defaultdict(list)
     for c in cards.values():
-        if c['gp']:pools[c['season'],c['role']].append(c['raw'])
+        if c['season']!='I' and c['source']=='Regular season':
+            pools[c['role']].append(c['raw'])
+    # One historical reference per position. Active games never move old cards.
+    ceilings={'WR':(19,16,10),'QB':(13,11,11),'OL':(10,15,4)}
     for c in cards.values():
         raw=c.pop('raw')
-        pool=pools[c['season'],c['role']]
+        pool=pools[c['role']]
+        sample=.76+.24*min(c['gp']/6,1)
         for i,k in enumerate(['skill','def','speed']):
             pct=sum((x[i]<raw[i])+.5*(x[i]==raw[i]) for x in pool)/max(1,len(pool))
-            c[k]=round(55+(43*pct+1)*min(1,.68+.08*c['gp'])) if c['gp'] else 55
-        c['ovr']=round(.59*c['skill']+.27*c['def']+.14*c['speed'])
+            production=clamp(raw[i]/ceilings[c['role']][i],0,1)
+            c[k]=round(55+44*(.65*pct+.35*production)*sample) if c['gp'] else 55
+        c['ovr']=min(98,round(.72*c['skill']+.16*c['def']+.12*c['speed']))
     return teams,cards
+
+def legends(cards):
+    # Keep awards separate from regular editions, CPU rosters and starters.
+    for player,edition,era,source,speed,defense in [
+        ('Shaq','MVP','2','Back-to-back MVP • Archive 2 stats',99,96),
+        ('Dootmean','All-Time','2','Career • Archives 1–4',98,99),
+        ('MvP','Champion','4','Two-time champion • Archive 4 stats',98,99),
+        ('Mai','Triple Crown','2','Led REC, YDS and TD • Archive 2',99,98)]:
+        base=cards[era+':'+uid(player)]
+        key='legend:'+player.lower()
+        special=dict(base,id=key,season='special',edition=edition,foil=player.lower(),
+                     skill=99,speed=speed,ovr=99,source=source,**{'def':defense})
+        if player=='Dootmean':
+            history=[cards[n+':'+uid(player)] for n in '1234']
+            special['gp']=sum(c['gp'] for c in history)
+            special['stats']={k:sum(c['stats'][k] for c in history)
+                              for k in base['stats'] if all(k in c['stats'] for c in history)}
+        cards[key]=special
 
 def squad(cards,preferred=(),randomize=False):
     """Choose seven, preserving both picks even if two QBs are selected."""
@@ -215,6 +238,7 @@ class League:
                     selected=squad([c for c in self.cards.values() if 58<=c['ovr']<=70],
                                    [self.cards[k] for k in selected])
                 self.alltime[tid]=selected
+        legends(self.cards)
         self.book={}
         self.build_lines()
 

@@ -22,7 +22,13 @@ COSMETICS = {
     'plate:lock':('Lockdown','Nameplate',230),'plate:allpro':('All-Pro','Nameplate',400),
     'plate:legend':('Legend','Nameplate',900),'plate:speed':('Speedster','Nameplate',180)}
 DEFAULTS=['bg:night','plate:base']
+GEAR={
+    'shell':{'team':('Team shell',0),'glacier':('Glacier white',90),'carbon':('Carbon stripe',150),
+             'royal':('Gilded crown',330),'nova':('Supernova',420)},
+    'visor':{'clear':('Clear',0),'black':('Smoke',75),'ice':('Blue mirror',140),'flare':('Solar flare',170)},
+    'gloves':{'standard':('Team gloves',0),'lemon':('Volt',65),'candy':('Bubblegum',95),'gold':('24K',160)}}
 PACK_COST=250
+RARE_PERCENT=2
 KIT_COST=160
 START=1000
 RNG=random.SystemRandom()
@@ -42,6 +48,9 @@ CREATE INDEX IF NOT EXISTS journal_owner ON journal(owner,id);
 CREATE TABLE IF NOT EXISTS items(owner INTEGER NOT NULL REFERENCES members,item TEXT NOT NULL, PRIMARY KEY(owner,item));
 CREATE TABLE IF NOT EXISTS inventory(id INTEGER PRIMARY KEY,owner INTEGER NOT NULL REFERENCES members,
  card TEXT NOT NULL,bound INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS equipment(owner INTEGER NOT NULL REFERENCES members,
+ asset INTEGER NOT NULL REFERENCES inventory, slot TEXT NOT NULL, style TEXT NOT NULL,
+ PRIMARY KEY(owner,asset,slot));
 CREATE INDEX IF NOT EXISTS inventory_owner ON inventory(owner);
 CREATE TABLE IF NOT EXISTS listings(id INTEGER PRIMARY KEY,seller INTEGER NOT NULL REFERENCES members,
  asset INTEGER NOT NULL REFERENCES inventory,bid INTEGER NOT NULL,buyer INTEGER REFERENCES members,
@@ -126,6 +135,7 @@ def settle_market(db):
 
 def sale(db,item,buyer,amount):
     if buyer:
+        db.execute('DELETE FROM equipment WHERE asset=?',(item['asset'],))
         db.execute('UPDATE inventory SET owner=? WHERE id=?',(buyer,item['asset']))
         move(db,item['seller'],amount,'Auction sale',f"sale:{item['id']}")
     db.execute("UPDATE listings SET buyer=?,bid=?,status=? WHERE id=?",(buyer,amount,'sold' if buyer else 'expired',item['id']))
@@ -160,7 +170,14 @@ def get_lineup(db,u,league,lineup=None):
     cards=[league.cards[available[i]] for i in ids if available.get(i) in league.cards]
     require(len({c['id'] for c in cards})==7,'Select seven different player editions from your collection.')
     require(any(c['role']=='QB' for c in cards),'Your seven need a quarterback.')
-    return cards
+    worn=equipment(db,u['id'])
+    return [dict(c,gear=worn.get(str(i),{})) for c,i in zip(cards,ids)]
+
+def equipment(db,user):
+    worn={}
+    for i,slot,style in db.execute('SELECT asset,slot,style FROM equipment WHERE owner=?',(user,)):
+        worn.setdefault(str(i),{})[slot]=style
+    return worn
 
 def lineup_action(db,u,data,league,op):
     user=u['id']
@@ -184,10 +201,23 @@ def lineup_action(db,u,data,league,op):
     if op=='pack':
         require(u['favorite'],'Open your free starter first.')
         move(db,user,-PACK_COST,'Three-card pack')
-        pool=list(league.cards)
-        drawn=RNG.sample(pool,3)
+        drawn=RNG.sample([k for k,c in league.cards.items() if 'edition' not in c],3)
+        if RNG.randrange(100)<RARE_PERCENT:
+            drawn[RNG.randrange(3)]=RNG.choice([k for k,c in league.cards.items() if 'edition' in c])
         for key in drawn:add_card(db,user,key)
         return {'cards':drawn}
+    if op=='gear':
+        asset=integer(data.get('asset'))
+        slot,style=data.get('slot'),data.get('style')
+        require(isinstance(slot,str) and isinstance(style,str) and style in GEAR.get(slot,{}))
+        require(any(i['id']==asset and not i['listing'] for i in inventory(db,user)),'Choose a card in your locker.')
+        title,cost=GEAR[slot][style]
+        key='gear:'+slot+':'+style
+        if cost and not one(db,'SELECT 1 FROM items WHERE owner=? AND item=?',user,key):
+            require(data.get('buy') is True,'Unlock this gear first.')
+            move(db,user,-cost,'Gear · '+title,key)
+            db.execute('INSERT INTO items VALUES(?,?)',(user,key))
+        db.execute('INSERT OR REPLACE INTO equipment VALUES(?,?,?,?)',(user,asset,slot,style))
     if op in ('buy','equip'):
         key=data.get('item')
         require(isinstance(key,str) and (key in COSMETICS or (key.startswith('kit:') and key[4:] in league.teams)))
@@ -316,7 +346,7 @@ class Store:
         op=data.get('op')
         if op=='daily':
             require(move(db,user,100,'Daily bonus','daily:'+today()),'Bonus already collected today.')
-        elif op in ('pack','starter','buy','equip','lineup','list'):
+        elif op in ('pack','starter','gear','buy','equip','lineup','list'):
             return lineup_action(db,u,data,league,op)
         elif op in ('bid','buyout','cancel'):bid(db,user,data,op)
         elif op in ('ticket','pick'):place(db,user,league,data,op)
@@ -328,7 +358,7 @@ class Store:
     def profile(self,db,user,admin=False):
         u=dict(one(db,'SELECT id,handle,balance,favorite,lineup,banner,plate,kit,away,campaign,discord IS NOT NULL AS linked FROM members WHERE id=?',user))
         for key in ('lineup','campaign'):u[key]=json.loads(u[key] or 'null')
-        u.update(admin=admin,inventory=inventory(db,user),items=DEFAULTS+[r[0] for r in db.execute('SELECT item FROM items WHERE owner=?',(user,))],
+        u.update(admin=admin,gear=equipment(db,user),inventory=inventory(db,user),items=DEFAULTS+[r[0] for r in db.execute('SELECT item FROM items WHERE owner=?',(user,))],
             journal=rows(db,'SELECT amount,reason,ts FROM journal WHERE owner=? ORDER BY id DESC LIMIT 35',user),
             daily=not one(db,'SELECT 1 FROM journal WHERE owner=? AND ref=?',user,'daily:'+today()),
             history=rows(db,'SELECT mode,score,ts,detail FROM records WHERE owner=? ORDER BY id DESC LIMIT 15',user),
