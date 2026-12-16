@@ -90,13 +90,14 @@ async function discord(){
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
   location.assign(API+'discord?challenge='+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''));
 }
+const hasAbility=c=>c.ovr>=L.playbook?.abilityOvr;
 function card(id,a='card',v=id,extra=''){
   const c=L.cards[id];if(!c)return '';
   const t=team(c.team);
   const portrait=c.foil&&!c.photo?Sevens.foilArt(c):'';
-  return `<button type="button" data-a="${a}" data-v="${esc(v)}" class="card ${c.foil?"foil foil-"+c.foil:""} ${extra}" style="--team:${esc(t.color)};--accent:${esc(t.trim)}" aria-label="${esc(c.name)} · ${c.ovr} · ${c.edition||(c.season==='I'?'Season I • Live':'Archive '+c.season)}">
+  return `<button type="button" data-a="${a}" data-v="${esc(v)}" class="card ${c.foil?"foil foil-"+c.foil:""} ${extra}" style="--team:${esc(t.color)};--accent:${esc(t.trim)}" aria-label="${esc(c.name)} · ${c.ovr} · ${c.edition||(c.season==='I'?'Season I • Live':'Archive '+c.season)}${hasAbility(c)?' · Ability eligible':''}">
   <span class="face">${c.photo?`<img loading="lazy" src="${esc(c.photo)}" alt="">`:portrait||logo(c.team,'emblem')}</span>
-  <span class="rating">${c.ovr}<small>${esc(c.pos)}</small></span>${logo(c.team,'stamp')}
+  <span class="rating">${c.ovr}<small>${esc(c.pos)}</small>${hasAbility(c)?'<i class="sv-x" aria-hidden="true"></i>':''}</span>${logo(c.team,'stamp')}
   <span class="identity"><small>${c.edition||(c.season==='I'?'Season I • Live':'Archive '+c.season)}</small><b>${esc(c.name)}</b></span>
   <span class="traits">${(c.power?['power','speed','def']:['skill','speed','def']).map(k=>`<span><b>${c[k]}</b> ${k==='power'?'THP':k.toUpperCase()}</span>`).join('')}</span></button>`;
 }
@@ -106,6 +107,7 @@ function inspect(id,instance){
   dialog(c.name,`<div class="inspect">${card(id)}<div><b>${esc(team(c.team).name)}</b>
   <p>${esc(c.source)}${c.gp?' · '+c.gp+' games':''}</p><div class="stats">${Object.entries(c.stats).filter(([k,v])=>v).map(([k,v])=>`<span>${esc(k)} <b>${fmt(v)}</b></span>`).join('')||(c.edition?'Fixed event ratings':'Base ratings')}</div></div></div>
   ${c.power?`<p>Throw power <b>${c.power}</b> · ${Math.round(30+(c.power-55)*.68)} yd range · QB skill <b>${c.skill}</b></p>`:''}
+  ${hasAbility(c)?'<p><i class="sv-x" aria-hidden="true"></i> This card can earn abilities in Sevens. The ability depends on the position played.</p>':''}
   <p>${c.edition?(c.ovr===99?'Limited 99 edition • Stats show the historical basis.':'Event edition • Fixed ratings. This card is separate from the live season.'):'Season I ratings update with the official results. Role production counts for 72%, defense for 16% and speed for 12%. The same archive benchmarks apply across seasons. Samples under six games carry less weight.'}</p>
   ${a?(me.lineup.includes(a.id)?btn('swap','Swap this player',a.id,'primary full'):a.listing?'On the auction block':a.bound?'Starter · Stays in your collection':btn('list','List for auction',a.id,'primary full')):''}`);
 }

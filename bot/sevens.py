@@ -51,7 +51,14 @@ def route(point,vertices,length):
 
 # All clocks, charge counters, scores and block contests live on the match server.
 GOALS={'Cannon':3,'Phantom':20,'High Point':2,'Surge':1}
-BOOK=dict(version=4,forms=FORMATIONS,plays=PLAYS,cover=COVER,goals=GOALS)
+ABILITY_OVR=96
+BOOK=dict(version=4,forms=FORMATIONS,plays=PLAYS,cover=COVER,goals=GOALS,abilityOvr=ABILITY_OVR)
+
+def abilities_for(card,slot):
+    # The actual assignment matters for reserves and out-of-position starters.
+    if card.get('ovr',0)<ABILITY_OVR:return ()
+    if slot==0:return ('Cannon','Phantom')
+    return ('High Point',) if slot<4 else ('Surge',)
 
 def stats():
     return dict(plays=0,passYds=0,rushYds=0,completions=0,attempts=0,firsts=0,sacks=0,
@@ -66,6 +73,7 @@ def window(x):
 class Seven:
     def __init__(self,sides,solo):
         self.cards=[arrange(s['players']) for s in sides]
+        self.abilities=[[abilities_for(c,i) for i,c in enumerate(team)] for team in self.cards]
         self.solo=solo
         self.score=[0,0]
         self.yards=[0,0]
@@ -97,7 +105,7 @@ class Seven:
         self.tackle=self.timeout_by=-1
         self.moves={}
         self.blocks={}
-        self.effects=[]
+        self.triggered={}
         self.lane=1
         self.phantom_until=0
         self.launch=0
@@ -140,19 +148,39 @@ class Seven:
         return self.progress[s][i].get(name,0)
 
     def charged(self,s,i,name):
-        return (not self.trying and not self.returning and (s,i,name) not in self.used and
+        return (name in self.abilities[s][i] and not self.trying and not self.returning and (s,i,name) not in self.used and
                 self.progress_for(s,i,name)>=GOALS[name])
 
     def earn(self,s,i,name,count=1):
-        if self.trying or self.returning:return
+        if self.trying or self.returning or name not in self.abilities[s][i]:return
         p=self.progress[s][i]
         p[name]=min(GOALS[name],p.get(name,0)+count)
 
     def activate(self,s,i,name):
         if not self.charged(s,i,name):return False
         self.used.add((s,i,name))
-        self.effects.append(name)
+        self.triggered[s,i]=name
         return True
+
+    def active(self,s,i):
+        if self.stage!='live':return False
+        name=self.triggered.get((s,i))
+        if name=='Phantom':return self.t<self.phantom_until
+        if name=='Surge':return self.engaged(i)
+        return name in ('Cannon','High Point') and self.ball is not None
+
+    @property
+    def effects(self):
+        return [name for (s,i),name in self.triggered.items() if self.active(s,i)]
+
+    def marker(self,s,i):
+        # Both teams see 0 none, 1 eligible, 2 ready, 3 active. Progress is private.
+        names=self.abilities[s][i]
+        if not names:return 0
+        if self.active(s,i):return 3
+        if (self.stage in ('huddle','live') and (s==self.attack)==(i<4)
+                and any(self.charged(s,i,name) for name in names)):return 2
+        return 1
 
     def power(self):
         qb=self.cards[self.attack][0]
@@ -729,9 +757,10 @@ class Seven:
             ball=[round(x+(y-x)*f,2) for x,y in zip(p,q)]+[round(4*f*(1-f),3)]
         def packed(arr):return [[round(x,2),round(y,2)] for x,y in arr]
         abilities=[]
-        for i in range(7):
-            for name in (('Cannon','Phantom') if not i else ('High Point',) if i<4 else ('Surge',)):
+        for i,names in enumerate(self.abilities[side]):
+            for name in names:
                 abilities.append([i,name,self.progress_for(side,i,name),(side,i,name) in self.used])
+        markers=[[self.marker(s,i) for i in range(7)] for s in range(2)]
         moves={i:[m,round(self.t-t,2),won] for i,(m,t,won) in self.moves.items()
                if self.stage=='live' and self.t-t<.62}
         return dict(stage=self.stage,attack=self.attack,score=self.score,yards=self.yards,stats=self.stats,
@@ -741,7 +770,7 @@ class Seven:
             highlight=self.scoring[-1]['line'] if self.scoring and self.stage=='whistle' and self.note.startswith('Touchdown') else '',
             q=self.q,time=math.ceil(self.time),paused=self.paused,remaining=max(0,math.ceil(self.play_clock-self.t)),
             timeouts=self.timeouts,timeoutBy=self.timeout_by,canTimeout=self.can_timeout() and self.timeouts[side]>0,
-            runoff=math.ceil(self.runoff),ot=self.ot_drives,reach=self.reach(),abilities=abilities,effects=self.effects,
+            runoff=math.ceil(self.runoff),ot=self.ot_drives,reach=self.reach(),abilities=abilities,effects=self.effects,markers=markers,
             lane=self.lane,meter=self.meter,window=window(self.x),moves=moves,
             phantom=self.t<self.phantom_until and self.stage=='live',phase=round(clamp(self.t/self.ball[4],0,1),3) if self.stage=='flight' else 0,
             engaged=self.engaged(self.selected) and self.stage=='live',spent=self.selected in self.moves,

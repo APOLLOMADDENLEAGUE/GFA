@@ -79,9 +79,11 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
   function boosts(){
     const rows=(g.abilities||[]).map(([i,name,count,spent])=>{
       const player=L.cards[sides[g.side].cards[i]]?.name||'Player',goal=book.goals[name];
-      const status=spent?'Used':count===goal?'Ready':count+' / '+goal;
-      return `<div><b>${esc(player)}</b>${name}<b class="${status==='Ready'?'sv-gold':''}">${status}</b></div>`;
+      const active=g.markers?.[g.side][i]===3&&g.effects.includes(name);
+      const status=active?'Active':spent?'Used':count===goal?'Ready':count+' / '+goal;
+      return `<div><b>${esc(player)}</b>${name}<b class="${active||status==='Ready'?'sv-gold':''}">${status}</b></div>`;
     });
+    if(!rows.length)return `<h3>Game abilities</h3><p>Start a ${book.abilityOvr}+ OVR card to earn an ability.</p>`;
     return '<h3>Game abilities</h3><div class="sv-summary">'+rows.join('')+'</div>';
   }
   function summary(stats,i){

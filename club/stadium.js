@@ -226,7 +226,38 @@ const Stadium=(()=>{
     };
   }
 
+  // Cache the three X sprites so the bloom costs one draw per player on mobile.
+  const crosses=[];
+  function crossSprite(state){
+    if(crosses[state])return crosses[state];
+    const img=bitmap(112,80),c=img.getContext('2d');
+    c.translate(56,40);
+    if(state>1){
+      const glow=c.createRadialGradient(0,0,5,0,0,40);
+      glow.addColorStop(0,state===3?'#fff68e':'#ffdd52db');
+      glow.addColorStop(.55,state===3?'#ff7a13ed':'#ffae245e');
+      glow.addColorStop(1,'#ff631200');
+      c.save();c.scale(1.4,1);c.fillStyle=glow;c.fillRect(-40,-40,80,80);c.restore();
+    }
+    c.beginPath();
+    c.moveTo(-25,-16);c.lineTo(-9,-16);c.lineTo(0,-7);c.lineTo(10,-16);c.lineTo(25,-16);
+    c.lineTo(9,0);c.lineTo(25,16);c.lineTo(9,16);c.lineTo(0,7);
+    c.lineTo(-10,16);c.lineTo(-25,16);c.lineTo(-9,0);c.closePath();
+    c.lineJoin='round';c.strokeStyle=ink;c.lineWidth=7;c.stroke();
+    if(state>1){c.strokeStyle=state===3?'#ff7917':'#a85a12';c.lineWidth=4;c.stroke()}
+    c.fillStyle=state===3?'#ffffdc':state===2?'#ffdf39':'#d5e6ff';c.fill();
+    if(state===3){
+      c.fillStyle=white;
+      for(const sign of [-1,1]){
+        c.fillRect(sign*35-5,-1,10,2);
+        c.fillRect(sign*35-1,-5,2,10);
+      }
+    }
+    return crosses[state]=img;
+  }
+
   function field(canvas,sides){
+    const reduceMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
     const c=canvas.getContext('2d',{alpha:false});
     const kits=sides.map((s,i)=>s.cards.map((key,j)=>{
       const card=L.cards[key];
@@ -251,6 +282,13 @@ const Stadium=(()=>{
     function ellipse(x,y,w,h,t,outline=0){
       c.beginPath();c.ellipse(x,y,w,h,0,0,7);
       if(outline){c.lineWidth=outline;c.strokeStyle=t;c.stroke()}else{c.fillStyle=t;c.fill()}
+    }
+    function mark(state,x,y,size,now){
+      if(!state)return;
+      const pulse=reduceMotion?0:Math.sin(now*.009);
+      const scale=Math.max(18,size*.44)/50*(state===3?1.32+.08*pulse:state===2?1.12+.04*pulse:1);
+      const cx=Math.round(x),cy=Math.round(Math.min(H-20*scale,y+size*.24));
+      c.drawImage(crossSprite(state),cx-56*scale,cy-40*scale,112*scale,80*scale);
     }
     function turf(g){
       r(0,0,W,H,'#12253d');
@@ -303,7 +341,7 @@ const Stadium=(()=>{
       }
     }
     let endzone;
-    function placeKick(g,f){
+    function placeKick(g,f,now){
       const frameWidth=Math.round(288*W/H);
       if(!endzone||endzone.width!==frameWidth){
         endzone=bitmap(frameWidth,288);skyline(endzone.getContext('2d'),frameWidth,288);
@@ -329,6 +367,7 @@ const Stadium=(()=>{
       const y=H*(.915-.52*flight-.27*Math.sin(flight*Math.PI));
       const player=mid-height*(.53-.20*kick),kit=kits[g.attack][0];
       ellipse(player,H*.944,height*.42,height*.06,'#0e182890');
+      mark(g.markers?.[g.attack][0],player,H*.945,height*.56,now);
       drawPlayer(c,kit,player,H*.945,height,kicking?kick*7:0,kicking?'kick':'idle');
       const size=bound(height/41,2.3,6)*(1-.63*flight);
       c.save();c.translate(x,y);c.rotate(-1.29+flight*20);c.scale(size,size);football(c,0,0);c.restore();
@@ -349,7 +388,7 @@ const Stadium=(()=>{
       const ball=g.ball&&smooth(g.ball,prev?.ball);
       const tee=g.stage==='kickoff',flying=g.stage==='flight',place=g.stage==='try'||pre&&g.meter!=null;
       if(place||flying&&['pat','kick'].includes(g.boot)){
-        placeKick(g,f);return;
+        placeKick(g,f,now);return;
       }
       const focus=ball||o[g.runner],passing=!ball&&!g.runner&&!g.scramble;
       const range=bound(45+(ratio-1)*9,43,65);
@@ -405,7 +444,8 @@ const Stadium=(()=>{
       const objects=[...o.map((p,i)=>({p,i,off:true})),...d.map((p,i)=>({p,i,off:false}))].sort((a,b)=>a.p[1]-b.p[1]);
       for(const {p,i,off} of objects){
         const x=X(p[0]),y=Y(p[1]),active=off===atk&&selected===i;
-        const kit=kits[off?g.attack:1-g.attack][i],held=off&&i===g.runner&&!ball&&!tee&&!place&&!g.boot;
+        const teamId=off?g.attack:1-g.attack;
+        const kit=kits[teamId][i],held=off&&i===g.runner&&!ball&&!tee&&!place&&!g.boot;
         const old=(off?prev?.o:prev?.d)?.[i];
         const moving=(live||flying&&g.returning)&&(!old||Math.hypot(p[0]-old[0],p[1]-old[1])>.025);
         const catchBall=live&&ball&&Math.hypot(ball[0]-p[0],ball[1]-p[1])<3;
@@ -418,6 +458,11 @@ const Stadium=(()=>{
         if(off&&g.effects?.includes('High Point')&&i===g.target)ring(p,'#ffbd45');
         if(held&&g.evade)for(let j=0;j<5;j++)r(x-j*7-10,y-j*3,7,2,'#ffef8d');
         const size=pre&&i>=4?Math.min(unit,5.9*v):unit;
+        // Stacked helmets cover the next pair of feet on a shallow field.
+        // Keep the X by the outside heel in those crowded blocking lanes.
+        const tight=i>=4&&!g.returning&&5*v<1.27*size;
+        const shift=tight?.5*size:i>=4&&!g.returning?.13*size:0;
+        mark(g.markers?.[teamId][i],x+(off?-shift:shift),y-(tight?size*.17:0),size,now);
         const frameNo=kicker?Math.min(7,g.t*24):effort?Math.min(7,effort[1]*15):now/83+i*1.32;
         if(held&&g.phantom){
           c.save();
