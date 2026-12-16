@@ -29,6 +29,9 @@ const Stadium=(()=>{
   const numbers=['75557','26227','71747','71717','55711','74717','74757','71111','75757','75717'];
   // Edition colours belong to the player. They never inherit the home or road kit.
   const skins={
+    eclipse:['#ffb917','#fff98c','#d88810','#ffc32e','#ff6414'],
+    reaper:['#221436','#9e75fd','#14132d','#443763','#74faff'],
+    bullfrog:['#16ae54','#daff69','#0c6c45','#84ec41','#d0ff87'],
     shaq:['#008bb2','#77fffa','#084571','#12cfea','#003451'],
     sparks:['#159ac6','#75ffff','#284579','#039fc8','#081d5a'],
     mvp:['#ffb216','#ffed76','#ea9213','#ffd02b','#9d5006'],
@@ -46,11 +49,73 @@ const Stadium=(()=>{
   function uniform(tid,away,gear={},number=7,ovr,skin){
     const t=team(tid),custom=skins[skin];
     const [kit,band,pants,accent,glass]=custom||[away?'#f0f7ff':t.color,away?t.color:(t.trim||'#ffffff'),away?t.color:'#edf6ff',t.color];
-    return {team:tid,kit,band,pants,accent,glass,skin,gear:custom?{}:gear,num:String(number||7).slice(-2),goldCleats:ovr===99};
+    return {team:tid,kit,band,pants,accent,glass,skin,gear:custom?{}:gear,num:String(number===100?1:number||7).slice(-2),goldCleats:ovr>=99};
   }
 
   // Original pixel masks are anchored to the moving helmet joint. A dot is clear.
   const masks={
+    reaper:[
+      '.........kkkkkk........',
+      '.......kkPPppppkk......',
+      '......kPVppppppppk.....',
+      '.....kVPppppppppppk....',
+      '....kVpppppkkkkkpppk...',
+      '...kPppppkkwwWWWkkpk...',
+      '...kPpppkwWWWWWWWWkk...',
+      '..kPpppkwWWWWWWWWWWk...',
+      '..kppppkwWWWWWWWWWWk...',
+      '..kpppkkwkkkkWWWkkkk...',
+      '.kPpppkkwkCCkkWkkCCk...',
+      '.kPpppkkwkkkkWWWkkwk...',
+      '.kpppppkwWWWkkWkWWWk...',
+      'kppppppkkwwWkkWkWwk....',
+      'kpppppppkkwWWWWWWk.....',
+      'kpppkppppkwWkWkWkk.....',
+      'kppkkkpppkkwwwwwkpk....',
+      'kpk..kppppkkkkkkpppk...',
+      'kk..kVpppppkkkppppppk..',
+      '...kkPPpppppppPPkkkkk..',
+      '...kpppkkkkkkkkk.......'],
+    bullfrog:[
+      '....kkkkk......kkkkk....',
+      '...kBBLLLk....kBLLLLk...',
+      '..kBLWWWLBkkkkBLWWWLLk..',
+      '..kLWWkkWWLBBBLWWkkWWLk.',
+      '..kLWWkWkWLBBBLWWkWkWLk.',
+      '..kLLWkkWLLBBBLWWkkWLLk.',
+      '.kBLBLLLBBLLLLLBLLLLBBk.',
+      '.kBLBBBBBLLLLLLLBBBBBBk.',
+      'kBBBBBBBBBBBBBkBBBkBBBBk',
+      'kBBBBBLBBBBBBBBBBBBBLLBk',
+      'kBBBgggBBBBBBBBBBBBBBBBk',
+      'kgggBBkkkkkkkkkkkkkkkkk.',
+      '.kggBBBBBkkkkkRRRRRRkk..',
+      '..kggBLLLBBBBBkkkkkkk...',
+      '...kgBLLLYYYYYYYYYYk....',
+      '....kgBBLLLYYYYYYkk.....',
+      '.....kkgBBBBBBBkk.......',
+      '.......kkkkkkkk.........'],
+    eclipse:[
+      '..kk.............kkk.......',
+      '..kYk..........kkYYk.......',
+      '..kYYk........kYYOk........',
+      '..kYOOk.....kkYOOkkkkkk....',
+      '...kYOOkk.kkYYYOOOYYYk.....',
+      '...kYOrOOkkWYOYYYYOOk......',
+      '....kOOOOkYWYOOOkkkk.......',
+      '....krrOOkkWOOOOOYYYkk.....',
+      '...krOOrrkYWOYYYYYOOOOk....',
+      '...kOYYOrrkWYOkWWWWkkk.....',
+      '...krOOkOOkkYOkWWkkWWk.....',
+      '..krOOkkRROkWOkWWkkWWkk....',
+      '..kOOrrkkRkkWYOkWWWkYYYkk..',
+      '..kOrOOrrrkkWOOYYYYYYYYOOk.',
+      '..krrrOOrrkYWOOOkkkkkkkkkk.',
+      '...krkYkkkkkYOOOOOOOOk.....',
+      '...krkYYkYkkWOOOkkkkk......',
+      '....krkkrkkkYOOOk..........',
+      '.....krOOrrkWOOkk..........',
+      '......kkkkkkkkk............'],
     jbx:[
       '.........kkgkk.......',
       '........kgGGk........',
@@ -115,7 +180,7 @@ const Stadium=(()=>{
       '...kkkhhhkk.........',
       '......kkk...........']
   };
-  const palette={k:ink,W:'#fffbee',w:'#acbbce',H:'#e6b276',h:'#916049',b:'#246894',C:'#62d6eb',
+  const palette={P:'#613997',p:'#291748',V:'#ac89ff',B:'#1fbb50',L:'#92ee51',k:ink,W:'#fffbee',w:'#acbbce',H:'#e6b276',h:'#916049',b:'#246894',C:'#62d6eb',
     Y:'#fff375',O:'#ffa018',o:'#ed5809',r:'#922425',R:'#ff3342',g:'#4e6b28',G:'#8cc543'};
   function costume(c,skin,f){
     const {box:r,beam:l,disk}=toolbox(c);
@@ -206,8 +271,9 @@ const Stadium=(()=>{
     if(atlas.size>1000)atlas.clear();
     const b=bitmap(60,58),c=b.getContext('2d'),{box:r,beam:l,disk}=toolbox(c);
     const {kit,band,pants,gear}=u,trim=shade(band,.22);
-    const shine=u.skin==='mvp'?'#fff091':white;
-    const gl=u.skin==='mvp'?'#ffd34d':u.skin==='quan'?ink:({lemon:'#deff18',candy:'#ff4b9d',gold:'#ffc734'})[gear.gloves]||white;
+    const gold=u.skin==='mvp'||u.skin==='eclipse';
+    const shine=gold?'#fff091':white;
+    const gl=gold?'#ffd34d':u.skin==='quan'?ink:({lemon:'#deff18',candy:'#ff4b9d',gold:'#ffc734'})[gear.gloves]||white;
     const shell=({glacier:'#ecf4ff',carbon:'#2a3449',royal:'#ffb619',nova:'#7028f5'})[gear.shell]||u.accent;
     const line=gear.shell==='nova'?'#ff64c8':gear.shell==='royal'?'#fffa95':gear.shell==='glacier'?u.accent:trim;
     const glass=u.glass||({black:'#283451',ice:'#00d4ff',flare:'#ff5e12'})[gear.visor]||'#7ca1b9';
@@ -215,6 +281,19 @@ const Stadium=(()=>{
     const rise=sprint?Math.round(Math.abs(swing)*2):0;
     c.translate(27,54-rise);
     const skin=u.skin;
+    if(skin==='reaper'){
+      for(let j=0;j<16;j++){
+        const y=-26+Math.round(j*.37+Math.sin(phase-j*.35)*2),len=Math.round(22-j*.9-j%4);
+        r(-4-j,y,1,len,ink);r(-4-j,y+1,1,len-3,j%5?'#281444':'#503288');
+        r(-4-j,y+len-3,1,2,j%3?'#5935a0':'#aa80fa');
+      }
+    }
+    if(skin==='eclipse'){
+      for(let j=0;j<3;j++){
+        l(-3,-25,-19-j*2,-25+j*4,4,'#893019');
+        l(-4,-26,-19-j*2,-26+j*4,3,j%2?'#ffc52c':'#fff288');
+      }
+    }
     if(skin==='jipper'){
       for(let j=0;j<20;j++){
         const y=-26+Math.round(j*(sprint?.17:.47)+Math.sin(phase-j*.42)*2);
@@ -274,7 +353,7 @@ const Stadium=(()=>{
       if(pose==='block'||pose==='spin'||pose==='swim'&&far){ex=x+6;ey=-23;hx=far?14:11;hy=far?-27:-24}
       if(pose==='pass'&&!far){ex=-11;ey=-24;hx=-9;hy=-32}
       l(x,-24,ex,ey,6,ink);l(ex,ey,hx,hy,5,ink);
-      l(x,-24,ex,ey,4,shade(kit,far?-.42:-.13));l(ex,ey,hx,hy,3,skin==='mvp'?'#ffce39':skin==='quan'?'#ffda15':far?'#556078':'#d8e1ed');
+      l(x,-24,ex,ey,4,shade(kit,far?-.42:-.13));l(ex,ey,hx,hy,3,gold?'#ffce39':skin==='quan'?'#ffda15':far?'#556078':'#d8e1ed');
       r(ex-2,ey-2,4,3,trim);disk(hx,hy,3,ink);disk(hx,hy,2,gl);r(hx-1,hy-1,3,1,shine);
       if(held&&!far)football(c,hx+2,hy-2);
     }
@@ -290,6 +369,15 @@ const Stadium=(()=>{
         for(let x=0;x<3;x++)if(+mask&(4>>x))r(3-u.num.length*2+j*4+x,y-23,1,1,bright?ink:white);
       });
     });
+    if(skin==='reaper'){
+      for(let j=0;j<3;j++){r(-3,-24+j*3,9-j,1,'#d1c8ec');r(0,-24+j*3,2,3,'#8362ac')}
+      r(0,-25,2,2,'#5cfcff');
+    }
+    if(skin==='bullfrog'){r(-4,-24,10,8,'#bafb64');r(-2,-23,7,6,'#fffdb5');r(-4,-16,8,1,'#60bd27')}
+    if(skin==='eclipse'){
+      r(-5,-25,6,10,'#c8680e');r(0,-25,1,11,'#fffbc1');r(1,-25,6,10,'#ffda26');
+      l(-3,-23,0,-19,2,'#95125a');l(1,-19,6,-24,2,'#fffac8');r(0,-21,2,3,white);
+    }
     if(skin==='sparks'){
       r(0,-25,7,10,'#612acd');r(0,-24,1,9,white);r(1,-18,6,2,'#ff1943');
       r(2,-24,4,2,'#ff1943');r(0,-15,6,2,'#32105b');
@@ -326,9 +414,102 @@ const Stadium=(()=>{
     if(skin)costume(c,skin,f);
     atlas.set(id,b);return b;
   }
+  // Pixel motifs use the same coordinate grid as the player. Draw only on
+  // authoritative activations, apart from the 100 edition's ambient halo.
+  const sigils={
+    eclipse:['...#..','.##..#','###.#.','.###..','..###.','.#.###','#..##.','..#...'],
+    wraith:['.###.','#####','#.#.#','##.##','.###.','.#.#.'],
+    leap:['..#..','.###.','##.##','..#..','.###.','##.##'],
+    wave:['..####.','.##..##','.###...','#####.#','#######'],
+    gild:['..#..','.###.','##.##','.###.','..#..'],
+    bolt:['...##','..##.','.##..','####.','..#..','.#...'],
+    crowns:['#..#..#','##.#.##','.#####.','.#####.','.#####.'],
+    frost:['#..#..#','.#.#.#.','..###..','#######','..###..','.#.#.#.','#..#..#'],
+    stream:['##..##.','.##..##','##..##.'],cape:['####.','.#.##','.###.','.#...','###..'],
+    ember:['..#..','..##.','.#.##','##.##','#...#','.###.'],
+    gear:['..#..','#.#.#','.###.','##.##','.###.','#.#.#','..#..'],
+    feast:['#.#.#','#.#.#','#####','..#..','..#..'],
+    feather:['...##','..###','.##.#','####.','.##..','#....'],
+    orbit:['..##..','.#..#.','#.##.#','.#..#.','..##..'],
+    moon:['.###.','##...','##...','##..#','.###.'],
+    mist:['..#..','.###.','#####','.###.'],
+    bats:['#.....#','##.#.##','#######','..###..','...#...'],
+    ghost:['.###.','#####','#.#.#','#####','#.#.#'],
+    slice:['....#','...##','..##.','.##..','##...'],
+    claw:['..#.#.#','.##.#.#','.#.#.#.','#.#.#..'],
+    shock:['..##..','.#..#.','#.##.#','#.##.#','.#..#.','..##..'],
+    rush:['#.#.','.###','..##','.###','#.#.'],
+    slash:['..#','#.#','.#.','#.#','#..'],
+    vortex:['.####.','#....#','#.##.#','#..#.#','.###.#','.....#']
+  };
+  function rune(c,fx,x,y,s,color){
+    const rows=sigils[fx];if(!rows)return;
+    const n=Math.max(1,Math.round(s));
+    c.fillStyle=color;
+    const l=Math.round(x-rows[0].length*n/2),t=Math.round(y-rows.length*n/2);
+    for(let i=0;i<rows.length;i++)for(let j=0;j<rows[i].length;j++)if(rows[i][j]==='#')c.fillRect(l+j*n,t+i*n,n,n);
+  }
+  function aura(c,x,y,h,t){
+    c.save();c.translate(x,y-h*.49);c.scale(h/48,h/48);
+    const gradient=c.createRadialGradient(0,0,5,0,0,28);
+    gradient.addColorStop(0,'#fffa86bb');gradient.addColorStop(.64,'#ffb11399');gradient.addColorStop(1,'#ffad0c00');
+    c.fillStyle=gradient;c.fillRect(-28,-28,56,56);
+    for(let j=0;j<2;j++){
+      const dir=j?1:-1;
+      c.beginPath();c.strokeStyle=j?'#fffdb3':'#ff9238';c.lineWidth=1.6;
+      for(let i=0;i<=12;i++){
+        const a=i*Math.PI/12,r=19+i%2*2+Math.sin(3*a+t)*1.3;
+        c.lineTo(dir*Math.sin(a)*r,Math.cos(a)*r*1.17);
+      }
+      c.stroke();
+      for(let i=0;i<7;i++){
+        const d=(i*17+t*4)%41;
+        c.fillStyle=i%2?'#fffeb1':j?'#faed53':'#ff6636';
+        c.fillRect(Math.round(dir*(12+i%3*4+Math.sin(d)*2)),Math.round(19-d),1+i%2,2+i%3);
+      }
+    }
+    c.restore();
+  }
+  function magic(c,p,x,y,h,t,dir){
+    c.save();c.translate(x,y);c.scale(dir,1);
+    const k=t/240,fx=p.fx,color=p.color;
+    const wave=fx==='vortex'||fx==='frost'||fx==='shock'||fx==='mist';
+    c.lineWidth=Math.max(2,h*.055);
+    for(let i=0;i<2;i++){
+      const f=(k*.38+i*.5)%1;
+      c.strokeStyle=i?color:'#ffffea';c.globalAlpha=.94*(1-f);
+      c.beginPath();c.ellipse(0,0,h*(.37+f*(wave?1.42:.4)),h*(.15+f*(wave?.58:.17)),0,0,2*Math.PI);c.stroke();
+    }
+    c.globalAlpha=1;
+    for(let j=0;j<3;j++){
+      const a=k+j*2.094;
+      const rx=fx==='crowns'?(j-1)*.42:Math.cos(a)*.64,ry=fx==='crowns'?-1.1+(j===1?-.16:0):-.53+Math.sin(a)*.54;
+      rune(c,fx,h*rx,h*ry,h/31,j===1?'#fff9ec':color);
+    }
+    for(let j=0;j<11;j++){
+      const f=(j*.41+k*.33)%1;
+      c.fillStyle=j%3===1?(fx==='stream'?'#ff4b90':'#fffbd4'):color;
+      c.globalAlpha=1-f;
+      c.fillRect(-f*h*1.48,-h*(.14+(j%6)*.13),h*(fx==='stream'?.37:.1),h*.048);
+    }
+    c.restore();
+  }
+  function tracer(c,p,t){
+    const dual=p.fx==='eclipse';
+    for(const dir of dual?[-1,1]:[0]){
+      for(let j=12;j>0;j--){
+        const offset=dir*(6+j*.5)*Math.sin(t/95-j*.32);
+        c.globalAlpha=1-j/14;c.fillStyle=j%4===0?'#fffdea':dir<0?'#ff4e2f':p.color;
+        c.fillRect(-j*3-4,offset-1.9,5,3.8);
+      }
+    }
+    c.globalAlpha=1;
+    rune(c,p.fx,-20,-8+Math.sin(t/100)*2,1.3,p.color);
+  }
   function drawPlayer(c,u,x,y,h,t,pose,held=false,flip=false,dive=false){
     const img=sprite(u,Math.floor(t)%8,pose,held),sc=h/43;
     c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(x),Math.round(y));c.scale(flip?-1:1,1);
+    if(u.skin==='eclipse')aura(c,0,0,h,t);
     if(pose==='spin'){
       const angle=t/7*Math.PI*2;
       c.translate(0,-Math.abs(Math.sin(angle))*h*.08);
@@ -440,9 +621,9 @@ const Stadium=(()=>{
       const card=L.cards[key];
       return uniform(s.team,i?!sides[0].away:!!s.away,s.gear[j],card?.num||[7,11,88,81,72,55,74][j],card?.ovr,card?.foil);
     }));
-    // Show base eligibility even on a v4 frame without marker data. Only the
+    // Show base eligibility before marker data is available. Only the
     // match server can advance an X to ready or active.
-    const baseMarkers=sides.map(s=>s.cards.map(key=>Number(L.cards[key]?.ovr>=L.playbook?.abilityOvr)));
+    const baseMarkers=sides.map(s=>s.cards.map(key=>Number(!!L.cards[key]?.signature||L.cards[key]?.ovr>=L.playbook?.abilityOvr)));
     const fieldLabel=canvas.ariaLabel||'Football field.';
     let markers=baseMarkers,markerKey;
     function updateMarkers(g){
@@ -601,7 +782,7 @@ const Stadium=(()=>{
       c.save();c.translate(0,shake>0?Math.sin(shake*2)*3:0);
       turf(g);
       if(tee){
-        const goal=[4,9+g.lane*16];
+        const goal=g.onside?[54,10+g.lane*15]:[4,9+g.lane*16];
         path([[65,25],goal],'#ffe762',4,[8,10],true);
         ellipse(X(goal[0]),Y(goal[1]),k*3,v*3,'#ffea6c77');
         c.save();c.translate(X(65),Y(25)-6);c.rotate(-1.1);c.scale(1.6,1.6);football(c,0,0);c.restore();
@@ -635,7 +816,8 @@ const Stadium=(()=>{
         text('+',X(ax),Y(ay)-1,unit*.58,color,true);
         text(Math.round(len)+' YD'+(len>reach?' • SHORT':''),X(ax),Y(ay)-unit*.52,unit*.39,white,true);
       }
-      const selected=atk?g.runner:g.selected;
+      const powers=g.fx||[];
+      const selected=atk?(live&&ball?g.target:g.runner):g.selected;
       const objects=[...o.map((p,i)=>({p,i,off:true})),...d.map((p,i)=>({p,i,off:false}))].sort((a,b)=>a.p[1]-b.p[1]);
       for(const {p,i,off} of objects){
         const x=X(p[0]),y=Y(p[1]),active=off===atk&&selected===i;
@@ -651,6 +833,15 @@ const Stadium=(()=>{
         if(active)ring(p,'#63ffed');
         if(effort)ring(p,effort[2]?'#ffdc54':'#ff7373');
         if(off&&g.effects?.includes('High Point')&&i===g.target)ring(p,'#ffbd45');
+        if(g.burst?.some(([s,j])=>s===teamId&&j===i)){
+          const dx=old?X(old[0])-x:0,dy=old?Y(old[1])-y:0;
+          c.save();c.translate(x,y-unit*.36);c.rotate(dx||dy?Math.atan2(dy,dx):off?Math.PI:0);
+          for(let j=0;j<3;j++){
+            const len=unit*(.4+.16*((Math.floor(now/55)+j)%3));
+            r(unit*.27,(j-1)*unit*.13,len,3,j===1?'#fffacf':off?'#65f8ff':'#ffab62');
+          }
+          c.restore();
+        }
         if(held&&g.evade)for(let j=0;j<5;j++)r(x-j*7-10,y-j*3,7,2,'#ffef8d');
         const size=pre&&i>=4?Math.min(unit,5.9*v):unit;
         // Stacked helmets cover the next pair of feet on a shallow field.
@@ -667,7 +858,17 @@ const Stadium=(()=>{
           }
           c.restore();
         }
-        drawPlayer(c,kit,x,y,size,frameNo,pose,held,!off&&(!live||!old||old[0]>=p[0]),dive);
+        const effect=powers.find(([s,j])=>s===teamId&&j===i);
+        const power=effect&&L.playbook.signatures[effect[2]];
+        const leap=power?.fx==='leap'&&g.ball?size*.68*ball[2]:0;
+        if(power)magic(c,power,x,y,size,now,off?1:-1);
+        if(power&&['wraith','ghost'].includes(power.fx)){
+          c.save();c.globalAlpha=.33;
+          drawPlayer(c,kit,x-size*.52,y,size,frameNo-1,pose,held);
+          c.globalAlpha=.78;
+        }
+        drawPlayer(c,kit,x,y-leap,size,frameNo,leap?'catch':pose,held,!off&&(!live||!old||old[0]>=p[0]),dive);
+        if(power&&['wraith','ghost'].includes(power.fx))c.restore();
         if(atk&&off&&i>0&&i<=3&&passing&&(!pre||g.play<6)){
           const tag=pre?i+'  '+(L.cards[sides[g.attack].cards[i]]?.name||'').slice(0,11):String(i);
           const side=pre&&g.form!==3&&x>unit*1.5;
@@ -684,7 +885,7 @@ const Stadium=(()=>{
         const [x,y,z]=ball;
         ellipse(X(x),Y(y),11,4,'#0b304080');
         c.save();
-        const rise=flying?.25+z*2.16:.62+.64*z;
+        const rise=g.boot==='onside'?.12+Math.abs(Math.sin(g.phase*9))*.32:flying?.25+z*2.16:.62+.64*z;
         c.translate(X(x),Math.max(12,Y(y)-unit*rise));
         if(flying){
           c.rotate(now/104);c.scale(unit/24,unit/24);football(c,0,0);
@@ -693,7 +894,10 @@ const Stadium=(()=>{
           const angle=Math.atan2((ey-sy)*v,(ex-sx)*k);
           c.rotate(angle+Math.sin(now*.019)*.04);
           const sc=bound(unit/35,1.08,2);
-          c.scale(sc,sc);spiral(c,now*.028,g.effects.includes('Cannon'));
+          c.scale(sc,sc);
+          const spell=powers.find(([s,i])=>s===g.attack&&i===0);
+          if(spell)tracer(c,L.playbook.signatures[spell[2]],now);
+          spiral(c,now*.028,g.effects.includes('Cannon'));
         }
         c.restore();
       }

@@ -1,4 +1,5 @@
 """GFA catalog, odds and settlement from official regular-season data only."""
+from signatures import POWERS
 import hashlib
 import math
 import random
@@ -92,6 +93,50 @@ def traits(s,pos):
     skill={'QB':passing,'OL':line,'WR':receiving}[role(pos)]
     return skill,coverage,speed
 
+def sample_weight(gp):
+    # Each appearance unlocks at most one sixth of the 44 points above base.
+    return clamp(gp/6,0,1)
+
+def rate_cards(cards,season,archive):
+    # Make a full six-game archive comparable to a full fourteen-game
+    # archive. For live cards, use completed games to date, never projected
+    # production for the remainder of the season.
+    lengths={era:max([1]+[int(r['w'])+int(r['l']) for r in rows])
+             for era,rows in archive['standings'].items()}
+    played=Counter(t for g in season['games'] if valid(g) for t in (g['homeTeamId'],g['awayTeamId']))
+    lengths['I']=max(6,max(played.values(),default=0))
+    def evidence(c):
+        per=c['raw']
+        total=tuple(v*c['gp']/lengths[c['season']] for v in per)
+        return total,per
+
+    # Freeze the comparison pool to historical regular seasons. Low-volume
+    # players still contribute to the distribution of season totals.
+    pools=defaultdict(list)
+    for c in cards.values():
+        if c['season']!='I' and c['source']=='Regular season':
+            pools[c['role']].append(evidence(c))
+    ceilings={'WR':(19,16,10),'QB':(13,11,11),'OL':(10,15,4)}
+    for c in cards.values():
+        group=c['role']
+        pool=pools[group]
+        values=evidence(c)
+        del c['raw']
+        for i,k in enumerate(['skill','def','speed']):
+            grade=0
+            for j,weight in enumerate((.70,.30)):
+                raw=values[j][i]
+                if raw<=0:continue
+                pct=sum((x[j][i]<raw)+.5*(x[j][i]==raw) for x in pool)/max(1,len(pool))
+                grade+=weight*(.65*pct+.35*min(1,raw/ceilings[group][i]))
+            c[k]=round(55+44*grade*sample_weight(c['gp']))
+        c['ovr']=min(98,round(.72*c['skill']+.16*c['def']+.12*c['speed']))
+        if group=='QB':
+            yards=c['stats'].get('Pass Yards',0)
+            volume=.7*yards/lengths[c['season']]+.3*yards/max(c['gp'],1)
+            arm=55+clamp(volume/13,0,44)*sample_weight(c['gp'])
+            c['power']=round(.65*c['skill']+.35*arm)
+
 def catalog(season,archive,champions):
     teams={t['id']:dict(id=t['id'],name=t['name'],logo='/'+t['logo'].lstrip('/'),
                         color=t['colors']['primary'],trim=t['colors']['secondary'],current=True)
@@ -147,21 +192,7 @@ def catalog(season,archive,champions):
         for champ in champions:
             if str(champ['season'])==era:
                 for pos,name in champ['roster']:old(name,pos,team(champ['team']))
-    pools=defaultdict(list)
-    for c in cards.values():
-        if c['season']!='I' and c['source']=='Regular season':
-            pools[c['role']].append(c['raw'])
-    # One historical reference per position. Active games never move old cards.
-    ceilings={'WR':(19,16,10),'QB':(13,11,11),'OL':(10,15,4)}
-    for c in cards.values():
-        raw=c.pop('raw')
-        pool=pools[c['role']]
-        sample=.76+.24*min(c['gp']/6,1)
-        for i,k in enumerate(['skill','def','speed']):
-            pct=sum((x[i]<raw[i])+.5*(x[i]==raw[i]) for x in pool)/max(1,len(pool))
-            production=clamp(raw[i]/ceilings[c['role']][i],0,1)
-            c[k]=round(55+44*(.65*pct+.35*production)*sample) if c['gp'] else 55
-        c['ovr']=min(98,round(.72*c['skill']+.16*c['def']+.12*c['speed']))
+    rate_cards(cards,season,archive)
     return teams,cards
 
 def legends(cards):
@@ -178,6 +209,7 @@ def legends(cards):
         key='legend:'+tag
         special=dict(base,id=key,season='special',edition=edition,foil=tag,photo=None,
                      skill=99,speed=speed,ovr=99,source=source,**{'def':defense})
+        if special['role']=='QB':special['power']=99
         if tag=='sparks':
             special.update(name='Sparks',teams=['tidal','toronto-road-runners'],brand='Tidal × Road Runners')
         if player=='Dootmean':
@@ -187,6 +219,19 @@ def legends(cards):
                               for k in base['stats'] if all(k in c['stats'] for c in history)}
         cards[key]=special
 
+    # Commissioner editions do not change season rosters, stats or awards.
+    for tag,name,team,edition,speed,defense in [
+            ('reaper','Death','apollo','Rookie of the Year',99,98),
+            ('bullfrog','DongFrog','hexxed','PubSmasher',98,99)]:
+        key='legend:'+tag
+        cards[key]=dict(id=key,name=name,team=team,teams=[team],num=None,photo=None,
+                        pos='WR',role='WR',season='special',edition=edition,foil=tag,
+                        source='Sevens • '+edition,gp=0,stats={},ovr=99,skill=99,speed=speed,
+                        **{'def':defense})
+    cards['legend:eclipse']=dict(cards['legend:mvp'],id='legend:eclipse',foil='eclipse',
+        edition='2× Champion',brand='Shinigami × Road Runners',team='shinigami',
+        teams=['shinigami','toronto-road-runners'],source='Two-time champion • Archive 4 stats',
+        ovr=100,skill=100,speed=99,power=100)
     # These are fixed game ratings, never inputs to league stats or CPU squads.
     # Keep the original edition IDs for cards already in inventories and auctions.
     events=[
@@ -222,9 +267,8 @@ def legends(cards):
                         gp=0,stats={},ovr=ovr,skill=skill,speed=speed,**{'def':defense})
         if power:cards[key]['power']=power
     for c in cards.values():
-        if c['role']!='QB' or 'power' in c:continue
-        per_game=c['stats'].get('Pass Yards',0)/max(c['gp'],1)
-        c['power']=99 if c['ovr']==99 else round(.65*c['skill']+.35*clamp(55+per_game/13,55,99))
+        if c.get('foil'):c['signature']=POWERS[c['id']]['name']
+        if c['role']=='QB' and 'power' not in c:c['power']=c['skill']
 
 def squad(cards,preferred=(),randomize=False):
     """Choose seven, preserving both picks even if two QBs are selected."""
@@ -253,6 +297,7 @@ def showcases(cards,alltime):
     pool=sorted((c for c in cards.values() if c['season']=='I'),key=lambda c:-c['ovr'])
     output={}
     previews={
+        'eclipse':['legend:eclipse','legend:reaper','legend:bullfrog'],
         'shaq':['legend:shaq','legend:mai','legend:dootmean'],
         'mvp':['legend:mvp','legend:mai','legend:dootmean'],
         'gunslinger':['legend:gunslinger','legend:sparks'],

@@ -38,6 +38,7 @@ async function api(path,data){
   const out=await response.json().catch(()=>({error:'Could not reach GFA Club. Try again.'}));
   if(!response.ok){
     if(response.status===401){sessionStorage.removeItem(key);me=null;if(L&&S)render()}
+    if(response.status===409&&out.error?.startsWith('Refresh this page'))requireRefresh();
     throw new Error(out.error||'Could not complete this request.');
   }
   return out;
@@ -90,8 +91,21 @@ async function discord(){
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
   location.assign(API+'discord?challenge='+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''));
 }
-const hasAbility=c=>c.ovr>=L.playbook?.abilityOvr;
+const SEVENS_VERSION=5;
+function requireRefresh(){
+  if(document.querySelector('dialog.sv-reload'))return;
+  const notice=document.createElement('dialog');
+  notice.className='sv-reload';
+  notice.innerHTML='<h2>Game update ready</h2><p>Refresh GFA Club for the latest cards, powers and game controls.</p><button class="primary full">Refresh now</button>';
+  notice.oncancel=e=>e.preventDefault();
+  notice.querySelector('button').onclick=()=>{
+    const url=new URL(location.href);url.searchParams.set('v',Date.now());location.replace(url.href);
+  };
+  document.body.append(notice);notice.showModal();
+}
+const hasAbility=c=>!!c.signature||c.ovr>=L.playbook?.abilityOvr;
 function cardBadge(c){
+  if(c.foil==='eclipse')return `<span class="stamp split-crest" role="img" aria-label="Shinigami and Road Runners">${logo('shinigami','demon')}${logo('toronto-road-runners','runner')}</span>`;
   if(c.foil==='sparks')return `<span class="stamp split-crest" role="img" aria-label="Tidal and Road Runners">${logo('tidal','wave')}${logo('toronto-road-runners','runner')}</span>`;
   const asset={'samhain-syndicate':'halloween-tournament-winners','no-feast-no-peace':'turkey-bowl-winners-2026'}[c.team];
   return asset?`<span class="stamp team-art ${c.team}"><img loading="lazy" src="/assets/${asset}.jpg" alt="${esc(c.brand)}"></span>`:logo(c.team,'stamp');
@@ -107,13 +121,24 @@ function card(id,a='card',v=id,extra=''){
   <span class="traits">${(c.power?['power','speed','def']:['skill','speed','def']).map(k=>`<span><b>${c[k]}</b> ${k==='power'?'THP':k.toUpperCase()}</span>`).join('')}</span></button>`;
 }
 const asset=id=>me.inventory.find(x=>x.id===id);
+function powerInfo(c,slot){
+  const p=L.playbook.signatures?.[c.signature];
+  if(!p)return '';
+  const role=slot==null?p.role:slot===0?'QB':slot<4?'WR':'OL';
+  const alt=role!==p.role;
+  const count=alt?(role==='QB'?3:role==='WR'?2:1):p.goal;
+  const stat=role==='QB'?'completion':role==='WR'?'catch':'sack or tackle';
+  const goal=count+' '+stat+(count===1?'':role==='WR'?'es':'s');
+  const effect=alt?{QB:'Throw 8 yards farther with extra velocity.',WR:'Extra reach and a short burst on the catch.',OL:'Break off the block earlier and pursue faster.'}[role]:p.description;
+  return `<div class="sv-power-info" style="--glow:${p.color}"><b>✦ ${esc(p.name)}</b>${goal} → next ${role==='QB'?'pass':role==='WR'?'target':'defensive snap'}. ${esc(effect)}${slot==null?' Once per game in the listed role.':''}</div>`;
+}
 function inspect(id,instance){
   const c=L.cards[id],a=instance?asset(instance):null;
   dialog(c.name,`<div class="inspect">${card(id)}<div><b>${esc(c.brand||team(c.team).name)}</b>
   <p>${esc(c.source)}${c.gp?' · '+c.gp+' games':''}</p><div class="stats">${Object.entries(c.stats).filter(([k,v])=>v).map(([k,v])=>`<span>${esc(k)} <b>${fmt(v)}</b></span>`).join('')||(c.edition?'Fixed event ratings':'Base ratings')}</div></div></div>
   ${c.power?`<p>Throw power <b>${c.power}</b> · ${Math.round(30+(c.power-55)*.68)} yd range · QB skill <b>${c.skill}</b></p>`:''}
-  ${hasAbility(c)?'<p><i class="sv-x" aria-hidden="true"></i> This card can earn abilities in Sevens. The ability depends on the position played.</p>':''}
-  <p>${c.edition?(c.ovr===99?'Limited 99 edition • Stats show the historical basis.':'Event edition • Fixed ratings. This card is separate from the live season.'):'Season I ratings update with the official results. Role production counts for 72%, defense for 16% and speed for 12%. The same archive benchmarks apply across seasons. Samples under six games carry less weight.'}</p>
+  ${c.signature?powerInfo(c):hasAbility(c)?'<p><i class="sv-x" aria-hidden="true"></i> This card can earn abilities in Sevens. The ability depends on the position played.</p>':''}
+  <p>${c.edition?(c.ovr>=99&&c.gp?'Limited '+c.ovr+' edition • Stats show the historical basis.':'Event edition • Fixed ratings. This card is separate from the live season.'):'Season totals count for 70% after adjusting for schedule length, per-game performance for 30%. Each game earns up to one sixth of the boost above 55. One game caps at 62 OVR. Role skill counts for 72%, defense for 16% and speed for 12%. Season I updates with official results.'}</p>
   ${a?(me.lineup.includes(a.id)?btn('swap','Swap this player',a.id,'primary full'):a.listing?'On the auction block':a.bound?'Starter · Stays in your collection':btn('list','List for auction',a.id,'primary full')):''}`);
 }
 function jersey(id,away){
@@ -202,12 +227,13 @@ function packShop(){
     const floor=L.packBands[p.weights.findLastIndex(n=>n>0)][0];
     return `<section class="pack-box ${tier}"><div class="pack-art">${wrapper(tier)}</div>
       <div class="pack-copy"><h3>${esc(p.name)}</h3><strong>1 × ${floor}+ OVR</strong><small>2 × ${p.base.join('–')} OVR</small>
-      <div class="pack-chance"><span>96+ OVR</span><b>${percentage(p.weights[0]+p.weights[1])}</b></div>
-      <div class="pack-chance"><span>99 OVR</span><b>${percentage(p.weights[0])}</b></div>
+      <div class="pack-chance"><span>96+ OVR</span><b>${percentage(p.weights[0]+p.weights[1]+p.weights[2])}</b></div>
+      <div class="pack-chance"><span>99 OVR</span><b>${percentage(p.weights[1])}</b></div>
+      <div class="pack-chance"><span>100 OVR</span><b>${percentage(p.weights[0])}</b></div>
       <details><summary>Full odds</summary>${L.packBands.map(([low,high],i)=>p.weights[i]?`<div class="pack-chance"><span>${low===high?low:low+'–'+high}</span><b>${percentage(p.weights[i])}</b></div>`:'').join('')}</details>
       ${btn('pack','Open '+coins(p.cost),tier,'full',!!me?.favorite&&me.balance<p.cost)}</div></section>`;
   }).join('')}</div>
-  <p>96+ includes 99s. Full odds show the featured card’s rating at opening. Each edition within a rating band has equal odds. Live ratings can change later.</p>
+  <p>96+ includes 99s and 100s. Full odds show the featured card’s rating at opening. Each edition within a rating band has equal odds. Live ratings can change later.</p>
   ${btn('game','Back to Sevens','seven','quiet')}`;
 }
 function openPack(tier){
@@ -223,7 +249,7 @@ function openPack(tier){
     if(button.disabled||busy)return;
     button.disabled=true;
     try{
-      const {cards}=await action('pack',{tier});
+      const {cards}=await action('pack',{tier,sevens:SEVENS_VERSION});
       dialog(p.name+' • Pack opened',`<div class="unseal ${tier}">
         <div class="pack-burst" aria-hidden="true">${wrapper(tier)}</div>
         <div class="cards pack-pulls">${cards.map(key=>card(key)).join('')}</div></div>
@@ -393,6 +419,7 @@ async function boot(){
       history.replaceState(null,'','#play');sessionStorage.removeItem('club-verifier');
     }
     L=await api('catalog');
+    if(L.playbook?.version!==SEVENS_VERSION)return requireRefresh();
     await refresh();
     route=Object.hasOwn(pages,hash)?hash:'play';render();
     if(oauth)await auth({op:'discord'}).catch(e=>toast(e.message));
