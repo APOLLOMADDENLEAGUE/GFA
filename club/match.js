@@ -75,12 +75,13 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
     pick('.sv-pause').innerHTML=`<div class="sv-box"><h2>${g.solo?'Game paused':'Online • Clock running'}</h2>
       <div class="sv-row">${B('resume','Resume','','sv-main')+B('assist','Tap throws • '+(assist()?'ON':'OFF'))+B('sound','Sound • '+(volume()?'ON':'OFF'))}</div>
       ${g.drill?B('finish','Finish practice','','sv-main'):''}
-      ${boosts()}${summary(g.stats,g.side)}${help()}${B('quit',g.drill?'Quit without recap':request.kind==='demo'?'End exhibition':'Forfeit match','','sv-danger')}</div>`;
+      ${g.solo&&lastClip?player():''}${boosts()}${summary(g.stats,g.side)}${help()}${B('quit',g.drill?'Quit without recap':request.kind==='demo'?'End exhibition':'Forfeit match','','sv-danger')}</div>`;
     pick('.sv-pause').hidden=false;
+    if(g.solo&&lastClip)watch([lastClip]);
   }
   function resume(){
     if(g.solo)press('pause',0);
-    paused=false;pick('.sv-pause').hidden=true;signature=null;
+    filmTick=null;paused=false;pick('.sv-pause').hidden=true;signature=null;
   }
   function boosts(){
     const rows=(g.abilities||[]).map(([i,name,count,spent,target])=>{
@@ -103,14 +104,99 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
     return '<details class="sv-log"><summary>Scoring plays</summary>'+rows.map(r=>
       '<div><b>'+quarter(r.q)+' • '+r.score[i]+' – '+r.score[1-i]+'</b> '+(i===r.side?'You':'Rival')+' • '+esc(r.line)+'</div>').join('')+'</details>';
   }
+  function breakdown(rows,i){
+    if(!rows)return '';
+    const rate=(n,d)=>d?Math.round(100*n/d)+'% ('+n+'/'+d+')':'—';
+    const avg=(x,n)=>n?(x/n).toFixed(1)+' yd':'—';
+    const lines=[
+      ['Target separation',r=>avg(r.separation,r.targets)],
+      ['Passing under pressure',r=>rate(r.underCaught,r.under)],
+      ['Drops',r=>r.drops],['After catch',r=>r.yac+' yd'],
+      ['Contested catches',r=>rate(r.won,r.contested)],
+      ['Dashes used',r=>r.dashes],['Per dash',r=>avg(r.distance,r.dashes)],
+      ['Missed dives',r=>r.attemptsDive-r.tacklesDive],
+      ['QB pressure rate',r=>rate(r.pressures,r.dropbacks)],
+      ['Rush moves won',r=>rate(r.sheds,r.moves)],
+      ...book.cover.map((type,j)=>[type+' allowed',r=>rate(...r.calls[j])])
+    ];
+    return `<details class="sv-analysis" open><summary>Game breakdown</summary>
+      <div class="sv-summary"><div><b>You</b><small>THIS GAME</small><b>Rival</b></div>
+      ${lines.map(([label,read])=>`<div><b>${read(rows[i])}</b>${label}<b>${read(rows[1-i])}</b></div>`).join('')}</div>
+      <p>Scrimmage plays only. Separation measures the target’s nearest defender at release. A drop is a reachable pass that slips away. Dash distance measures net movement. Missed dives count tackle attempts within nine yards. Coverage shows completions allowed per attempt. A dash (—) means no opportunities.</p></details>`;
+  }
+  // Only buffer what this browser saw. No video uploads or clock changes.
+  let frames=[],lastClip,filmTick;
+  const clips=[];
+  function record(m,old){
+    if(m.stage==='live'||m.stage==='flight'){
+      if(!old||!['live','flight'].includes(old.stage))frames=[];
+      const {stats,abilities,sides,show,...frame}=m;
+      frames.push(frame);
+      if(frames.length>116)frames.shift();
+    }else if(m.stage==='whistle'&&old?.stage!=='whistle'&&frames.length){
+      const big=old.catch&&old.o[old.runner][0]-old.x>=15;
+      const scored=m.score.some((n,i)=>n>old.score[i]);
+      const priority=+!!big+2*!!m.celebrate+3*scored+2*(scored&&m.q>=4);
+      const label=quarter(m.q)+'  •  '+(m.highlight||m.note);
+      lastClip={frames:[...frames,m],label,priority};
+      frames=[];
+      if(priority){
+        clips.push(lastClip);
+        if(clips.length>6)clips.splice(clips.findIndex(p=>p.priority===Math.min(...clips.map(c=>c.priority))),1);
+      }
+    }else if(m.stage!=='whistle')frames=[];
+  }
+  function player(){
+    return `<section class="sv-film"><strong></strong><canvas aria-label="Play replay"></canvas>
+      <input type="range" aria-label="Replay position" min="0" step="1" value="0">
+      <div class="sv-row"><button type="button">Previous</button><button type="button">Pause</button>
+      <button type="button">1×</button><button type="button">Next</button></div></section>`;
+  }
+  function watch(list){
+    const host=pick('.sv-film');
+    if(!list.length||!host||!sides)return;
+    const canvas=host.querySelector('canvas'),title=host.querySelector('strong'),seek=host.querySelector('input');
+    const [back,toggle,speed,next]=host.querySelectorAll('button');
+    let engine,index=0,step=-1,cursor=0,then=0,rate=1;
+    let play=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const state=()=>toggle.textContent=play?'Pause':'Play';
+    function jump(i){
+      index=(i+list.length)%list.length;
+      title.textContent=(index+1)+' / '+list.length+'   '+list[index].label;
+      seek.max=list[index].frames.length-1;
+      engine=Stadium.field(canvas,sides);
+      then=cursor=0;step=-1;
+    }
+    jump(0);state();
+    next.hidden=back.hidden=list.length===1;
+    back.onclick=()=>jump(index-1);next.onclick=()=>jump(index+1);
+    speed.onclick=()=>{rate=rate===1?.5:1;speed.textContent=rate+'×'};
+    toggle.onclick=()=>{play=!play;state()};
+    seek.oninput=()=>{cursor=+seek.value;play=false;state()};
+    filmTick=now=>{
+      if(play&&then)cursor+=Math.min(100,now-then)*rate/50;
+      if(cursor>+seek.max+14){
+        if(index===list.length-1){play=false;state();jump(0)}
+        else jump(index+1);
+      }
+      then=now;
+      const n=Math.min(Math.floor(cursor),+seek.max);
+      if(n!==step){engine.update(list[index].frames[n]);engine.stamp(now);step=n;seek.value=n}
+      engine.paint(now);
+    };
+  }
   function finish(m){
     stop();const i=g?.side||0;
+    filmTick=null;
+    const reel=clips.length?clips:lastClip?[lastClip]:[];
     const tally=m.score&&sides?`<div class="sv-tally">${logo(sides[i].team)} <strong>${m.score[i]} – ${m.score[1-i]}</strong> ${logo(sides[1-i].team)}</div>`:'';
     sound(m.title==='Victory'?'score':'end');
     root.innerHTML=`<section class="sv-center"><div class="sv-box sv-result"><small>GFA SEVENS &nbsp; / &nbsp; FINAL</small>
       <h1>${esc(m.title)}</h1>${tally}<p>${esc(m.detail)} ${m.earned?' • +'+coins(m.earned):''}</p>
-      ${m.stats?summary(m.stats,i)+scoring(m.scoring,i):''}
+      ${reel.length?player():''}
+      ${breakdown(m.analytics,i)}${m.stats?summary(m.stats,i)+scoring(m.scoring,i):''}
       <div class="sv-row">${B('back','Main menu')+B('mode',request.kind==='season'?'Season':'Play again',request.drill?'practice':request.kind==='season'?'season':['quick','join','private'].includes(request.kind)?'online':'kickoff','sv-main')}</div></div></section>`;
+    if(reel.length){watch(reel);animate(filmTick)}
     if(request.kind!=='demo')refresh().then(render).catch(e=>toast(e.message));
   }
   const nearest=(points,[x,y])=>points.map(([u,v],i)=>[i,Math.hypot(u-x,v-y-1.7)]).sort((a,b)=>a[1]-b[1])[0][0];
@@ -186,6 +272,7 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
     broadcast=sevensBroadcast(pick('.sv-presentation'),sides,B);
     pitch=Stadium.field(canvas,sides);fieldInput(canvas);padInput();listen();
     animate(t=>{
+      if(paused&&filmTick){filmTick(t);return}
       if(g.show){if(!paused)broadcast.paint(g,t);return}
       pitch.paint(t,draft,aim);
       if(g?.meter!=null&&pick('.sv-meter i'))pick('.sv-meter i').style.left=(50+meter()/2)+'%';
@@ -348,7 +435,7 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
       return;
     }
     if(m.sides)sides=m.sides;
-    const old=g;g=m;received=performance.now();
+    const old=g;g=m;received=performance.now();record(m,old);
 
     if(!pitch)startGame();
     if(old?.stage!==m.stage){
@@ -369,7 +456,7 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
       const again=request.kind!=='demo'&&sessionStorage.getItem(activeKey);
       animate(null);
       root.innerHTML=`<div class="sv-center"><div class="sv-box"><h2>Connection lost</h2><p>${again?'Reconnect within 15 seconds to keep this game.':'Try opening a new game.'}</p>${again?B('reconnect','Reconnect','','sv-main'):''}${B('exitmatch','Return to menu')}</div></div>`;
-      release();pitch=g=null;signature=null;paused=false;
+      filmTick=null;frames=[];release();pitch=g=null;signature=null;paused=false;
     };
   }
   connect(request);

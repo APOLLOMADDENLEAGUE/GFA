@@ -543,3 +543,15 @@ body.sv-open>header,body.sv-open>main,body.sv-open>footer{display:none}
  .sv-strip{flex-wrap:wrap;letter-spacing:0}
  .sv-strip span:last-child{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:38%}
 }
+
+.sv-film{display:grid;gap:8px;padding:10px 0 6px;margin:12px auto;max-width:min(520px,100%);border-top:1px solid #476180}
+.sv-film strong{font:800 19px/1.15 var(--title);text-align:left;color:var(--ice)}
+.sv-film canvas{width:100%;height:auto;aspect-ratio:16/9;border:1px solid #4283ab;background:#0a1929;border-radius:6px}
+.sv-film input[type=range]{width:100%;padding:0;min-height:22px;cursor:pointer;accent-color:#51fbd2}
+.sv-film .sv-row{margin:0;gap:4px}
+#sevens .sv-film button{font-size:16px;padding:6px;min-height:38px}
+.sv-pause .sv-box{width:min(100%,570px)}
+.sv-analysis{margin:18px 0;text-align:left}
+.sv-analysis summary{font:900 22px var(--title);text-transform:uppercase;color:var(--gold);cursor:pointer}
+.sv-analysis .sv-summary>div{grid-template-columns:1fr 1.4fr 1fr;align-items:center;font-size:clamp(12px,3.2vw,15px)}
+.sv-analysis p{color:#bfcee8;font-size:13px;line-height:1.45}
