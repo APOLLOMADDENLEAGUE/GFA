@@ -4,6 +4,7 @@ const Stadium=(()=>{
   const ink='#0b1028',white='#fffbe7',colors=['#ffdd45','#81faff','#ff9abc','#c6ff75','#ff996e','#c296ff'];
   const bound=(v,a,b)=>Math.max(a,Math.min(b,v));
   const mix=(a,b,f)=>a+(b-a)*f;
+  const illustrated=typeof SevensPlayers==='undefined'?null:SevensPlayers;
   const atlas=new Map(),photos=new Map();
   function shade(hex,n){
     const val=parseInt(hex.replace('#',''),16);
@@ -207,7 +208,7 @@ const Stadium=(()=>{
     const motif=card?.print?.fx||(card?.signature&&typeof L!=='undefined'&&L?.playbook?.signatures?.[card.signature]?.fx)||'';
     const worn=custom?{}:Object.fromEntries(Object.entries(gear||{}).filter(([,v])=>!['standard','team'].includes(v)));
     return {team:tid,kit,band,pants,accent,glass,skin,gear:worn,num:String(number===100?1:number||7).slice(-2),goldCleats:ovr>=99,
-      role:card?.role,motif,look:skin?'':identities[name]||'',seed};
+      role:card?.role,editionId:card?.id,motif,look:skin?'':identities[name]||'',seed};
   }
 
   const clothTones={lemon:'#baf51f',candy:'#f62c8b',gold:'#ffa90f',plasma:'#be59ff',glacier:'#57d9fc',
@@ -1609,24 +1610,27 @@ const Stadium=(()=>{
     rune(c,p.fx,-20,-8+Math.sin(t/100)*2,1.3,p.color);
   }
   function drawPlayer(c,u,x,y,h,t,pose,held=false,flip=false,dive=false){
-    const img=sprite(u,((Math.floor(t*2)%16)+16)%16,pose,held,flip),sc=h/HEIGHT;
+    const sc=h/HEIGHT;
     c.save();
     // Filter sub-pixel detail only at distance on the field. Cards and
     // close-ups always keep the hand-drawn pixel edges.
     c.imageSmoothingEnabled=h<77;
     c.translate(Math.round(x),Math.round(y));c.scale(flip?-1:1,1);
-    if(u.skin==='eclipse')aura(c,0,0,h,t);
+    if(u.skin==='eclipse')aura(c,0,dive?h*.22:0,dive?h*.78:h,t);
     if(pose==='spin'){
       const angle=t/7*Math.PI*2;
       c.translate(0,-Math.abs(Math.sin(angle))*h*.08);
       c.scale((Math.cos(angle)<0?-1:1)*(.48+.52*Math.abs(Math.cos(angle))),1);
     }
+    if(illustrated?.draw(c,u,h,t,pose,held,dive)){c.restore();return}
+    const img=sprite(u,((Math.floor(t*2)%16)+16)%16,pose,held,flip);
     if(dive){c.translate(-h*.2,-h*.13);c.rotate(1.27)}
     c.drawImage(img,-AX*sc,-AY*sc,W0*sc,H0*sc);c.restore();
   }
   function portrait(canvas,u,pose='run',f=2){
     const c=canvas.getContext('2d');c.clearRect(0,0,canvas.width,canvas.height);
     drawPlayer(c,u,canvas.width*.51,canvas.height*.93,canvas.height*.80,f,pose,true);
+    illustrated?.ready(u,()=>{if(canvas.isConnected)portrait(canvas,u,pose,f)});
   }
   function standardPortrait(canvas,card){
     // Frame the face below the rating and crest, leaving room for the
@@ -1654,6 +1658,7 @@ const Stadium=(()=>{
   // separately keeps the card and its ratings in place when the view changes.
   function modelStage(canvas,kit,pose,power,time){
     const c=canvas.getContext('2d'),x=pose==='block'?67:pose==='pass'?85:78,y=137;
+    c.save();c.scale(canvas.width/156,canvas.height/158);
     const {box:r,beam:l}=toolbox(c),t=time/1000;
     const glow=power?.color||shade(kit.accent,.42);
     const bg=c.createRadialGradient(78,62,1,78,68,102);
@@ -1681,7 +1686,56 @@ const Stadium=(()=>{
     const move=pose==='run'&&power?.fx==='cut'?'juke':pose;
     const frame=move==='sky'?2:move==='run'||move==='juke'?time/94:time/200;
     if(power)magic(c,power,x,y,84,time,1);
-    drawPlayer(c,suit,x,y,112,frame,move,move==='pass'||move==='sky'||(move==='run'||move==='juke')&&kit.role!=='OL');
+    if(illustrated?.key(kit))actionPreview(c,suit,move,time,y);
+    else drawPlayer(c,suit,x,y,112,frame,move,move==='pass'||move==='sky'||(move==='run'||move==='juke')&&kit.role!=='OL');
+    c.restore();
+  }
+  // Short, repeatable drills in the model viewer only. The real match
+  // always uses the server's possession, release and catch timing.
+  function actionPreview(c,kit,move,time,y){
+    const ms=time%1900,phase=(a,b)=>bound((ms-a)/(b-a),0,1);
+    const arc=(a,b,height)=>4*height*phase(a,b)*(1-phase(a,b));
+    let pose=move,held=move==='run',dive=false,x=78,h=112;
+    if(move==='pass'){
+      pose=ms<310?'idle':ms<910?'pass':ms<1230?'release':'idle';
+      held=ms<910||ms>1480;x+=phase(750,970)*7-phase(1230,1480)*7;
+    }else if(move==='sky'){
+      pose=ms<180?'ready':ms<560?'sky':ms<950?'catch':'idle';
+      held=ms>=560&&ms<1510;h=99;y-=arc(180,970,16);
+      if(ms>=160&&ms<560){
+        const travel=phase(160,560);
+        spiralPreview(c,165-travel*57,6+travel*13,time);
+      }
+    }else if(move==='cut'){
+      pose=ms<360||ms>860?'run':'juke';held=true;
+      x+=-16+phase(0,440)*28-phase(440,900)*25+phase(900,1900)*26;
+      if(ms>400&&ms<790)for(let i=1;i<=5;i++){
+        const p=phase(400,790);
+        c.fillStyle=i%2?'#91efef':'#eefbff';
+        c.fillRect(x+41-p*i*4,134-p*(i%3+1)*3,4*(1-p),2);
+      }
+    }else if(move==='dive'){
+      dive=ms>=320&&ms<1220;held=ms>=560&&ms<1640;
+      pose=ms<320?'run':'ready';h=103;
+      x+=-27+phase(0,320)*17+phase(320,1030)*20-phase(1220,1900)*10;
+      y-=arc(320,1030,26);
+      if(ms>200&&ms<560)spiralPreview(c,164-38*phase(200,560),64+14*phase(200,560),time);
+    }else if(move==='celebrate'){
+      pose=ms<280?'run':ms<1500?'celebrate':'idle';held=true;
+      y-=arc(280,850,13);
+      for(let i=0;i<18;i++){
+        c.fillStyle=['#fff8b5',kit.accent,'#ffa74f'][i%3];
+        c.fillRect((i*91+7*Math.sin(i+time/137))%156,phase(240,1840)*(161+i%4*17)-24,2,4);
+      }
+    }
+    drawPlayer(c,kit,x,y,h,time/(pose==='run'?94:200),pose,held,false,dive);
+    if(move==='pass'&&ms>=910&&ms<1170){
+      const travel=phase(910,1170);
+      spiralPreview(c,122+travel*62,48-travel*22,time);
+    }
+  }
+  function spiralPreview(c,x,y,time){
+    c.save();c.translate(x,y);c.scale(.82,.82);spiral(c,time*.02,false);c.restore();
   }
   function swatch(canvas,u,slot){
     const c=canvas.getContext('2d'),img=sprite(u,0,'idle',false);
@@ -2035,22 +2089,47 @@ const Stadium=(()=>{
     for(let i=0;i<580;i++)r(rand(w),ground+rand(h-ground),rand(28),rand(3),'#0d314944');
     r(0,ground+18,w,3,'#94d2aa');r(0,h-24,w,6,'#66a690');
   }
+  // The exhibition pairing has a short opening play before the solo reels.
+  function openingPlay(c,w,t,qb,wr){
+    const qx=w*.516,qh=Math.min(122,w*.333),qy=181;
+    const wh=Math.min(151,w*.413),wy=216;
+    const step=(a,b)=>bound((t-a)/(b-a),0,1);
+    const wx=w*(.744+.057*step(0,1930)-.033*step(2300,4100));
+    const lift=Math.sin(step(1030,2030)*Math.PI)*25;
+    for(const [x,y,h] of [[qx,qy,qh],[wx,wy,wh]]){
+      c.fillStyle='#09153597';c.beginPath();c.ellipse(x,y,h*.36,h*.047,0,0,7);c.fill();
+    }
+    const windup=t<320?'idle':t<810?'pass':t<1460?'release':'idle';
+    drawPlayer(c,qb,qx,qy,qh,t/167,windup,t<810);
+    const route=t<1030?'run':t<1960?'sky':t<2220?'juke':t<3760?'run':'celebrate';
+    drawPlayer(c,wr,wx,wy-lift,wh,t/87,route,t>=1480);
+    if(t>=810&&t<1480){
+      const p=step(810,1480);
+      const bx=mix(qx+qh*.4,wx+wh*.29,p),by=mix(qy-qh*.78,wy-lift-wh*.95,p)-72*p*(1-p);
+      c.save();c.translate(bx,by);c.rotate(-.48+p*.9);
+      c.scale(wh/136,wh/136);spiral(c,t/43,true);c.restore();
+    }
+  }
   function banner(canvas,kit,loading=false,stars=[]){
     let start;
     let w=0,h=0,b,then=0;
-    return t=>{
-      if(t-then<42)return;
+    const roster=[kit,...stars],qb=roster.find(u=>u.skin==='eclipse');
+    return (t,force=false)=>{
+      if(!force&&t-then<42)return;
       then=t;
       const ratio=canvas.clientWidth/Math.max(canvas.clientHeight,1);
       if(!w||Math.abs(ratio-w/h)>.02){
-        h=canvas.height=240;w=canvas.width=Math.max(1,Math.round(h*ratio));
+        h=240;w=Math.max(1,Math.round(h*ratio));
+        canvas.width=w*2;canvas.height=h*2;
         b=bitmap(w,h);skyline(b.getContext('2d'),w,h);
       }
-      const c=canvas.getContext('2d');c.drawImage(b,0,0);
+      const c=canvas.getContext('2d');c.setTransform(2,0,0,2,0,0);c.imageSmoothingEnabled=false;c.drawImage(b,0,0);
       start??=t;
       const age=t-start;
       const {box:r}=toolbox(c),x=w*(loading?.50:.705),y=h*(loading?.80:.91);
-      const main=loading?kit:[kit,...stars][Math.floor(age/4700)%(stars.length+1)];
+      const index=loading?0:Math.floor(age/4700)%roster.length;
+      const main=roster[index];
+      const duo=!loading&&qb&&illustrated?.key(main)==='csn';
       const half=loading?54:Math.min(w*.155,112);
       c.imageSmoothingEnabled=false;
       // Sweep two banks of lights across the upper deck.
@@ -2060,9 +2139,9 @@ const Stadium=(()=>{
         c.lineTo(pole+Math.sin(t/1900+side)*95-32,0);c.lineTo(pole+Math.sin(t/1900+side)*95+32,0);
         c.fillStyle='#ffefbf20';c.fill();
       }
-      if(stars.length){
+      if(stars.length&&!duo){
         for(const side of [-1,1]){
-          const back=stars[side<0?1:0],spread=half+(loading?Math.max(0,1-age/650)*100:0);
+          const back=roster[(index+side+roster.length)%roster.length],spread=half+(loading?Math.max(0,1-age/650)*100:0);
           const by=y-15,bx=x+side*spread;
           c.globalAlpha=loading?.96:.78;
           drawPlayer(c,back,bx,by,loading?78:Math.min(w*.29,102),t/161+side*2,'idle',false,side>0);
@@ -2073,14 +2152,17 @@ const Stadium=(()=>{
         const z=(i*137-t*.048)%w;
         r(z<0?z+w:z,(113*i)%h,6+i%12,1,'#ffc08b77');
       }
-      c.fillStyle='#09153597';c.beginPath();c.ellipse(x-2,y,67,7,0,0,7);c.fill();
-      for(let j=0;j<12;j++)r(x-26-(j*9+t*.083)%90,y-2-j%3*3,13,2,'#fedd9499');
+      if(!duo){
+        c.fillStyle='#09153597';c.beginPath();c.ellipse(x-2,y,67,7,0,0,7);c.fill();
+        for(let j=0;j<12;j++)r(x-26-(j*9+t*.083)%90,y-2-j%3*3,13,2,'#fedd9499');
+      }
       const size=loading?109:Math.min(167,w*.51);
       for(let j=0;j<24;j++){
         const px=((j*71+t*.018)%w),py=(j*39+t*.026)%h;
         r(px,py,2+Math.round(Math.sin(t*.004+j)),3,['#ffdc71','#76fff5','#ff6cab'][j%3]);
       }
-      drawPlayer(c,main,x,y,size,t/93,main.skin==='yac'?'juke':'run',true);
+      if(duo)openingPlay(c,w,age%4700,qb,main);
+      else drawPlayer(c,main,x,y,size,t/93,main.skin==='yac'?'juke':'run',true);
       if(!loading)for(let n=0;n<=stars.length;n++){
         const selected=Math.floor(age/4700)%(stars.length+1)===n;
         r(w-13-(stars.length-n)*11,h-9,8,2,selected?'#ffdf48':'#c0d2e68c');
@@ -2323,7 +2405,7 @@ const Stadium=(()=>{
     function gathered(g,now){
       const narrow=canvas.clientWidth<canvas.clientHeight;
       const w=narrow?W:W*(canvas.clientHeight<=290?.34:.39),h=narrow?H*.37:H;
-      const x=w*.5,y=h*(narrow?.734:.71),size=Math.min(w*.282,h*.465);
+      const x=w*.5,y=h*(narrow?.734:.71),size=Math.min(w*.282,h*(narrow?.42:.43));
       const t=reduceMotion?1:bound(g.t+(now-stamp)*.001,0,1);
       const players=kits[g.side].map((kit,i)=>({kit,i})).filter(({i})=>
         !(g.side===g.attack&&i===g.bench)&&(!g.drill||g.drill!=='duel'||i===1||!i&&g.attack===g.side));
@@ -2453,7 +2535,7 @@ const Stadium=(()=>{
         const catchBall=live&&ball&&Math.hypot(ball[0]-p[0],ball[1]-p[1])<3;
         const effort=!off&&g.moves?.[i],kicker=flying&&off!==g.returning&&i===0&&g.t<.52;
         const reception=held&&g.catching;
-        const pose=kicker?'kick':effort?({speed:'run',bull:'block'}[effort[0]]||effort[0]):catchBall||reception&&g.catch!=='Catch & run'?'catch':i>=4&&(!live||!moving)?'block':held&&!g.scramble&&!i&&live&&aim?'pass':moving?'run':'idle';
+        const pose=kicker?'kick':pre&&i<4&&illustrated?.key(kit)?'ready':effort?({speed:'run',bull:'block'}[effort[0]]||effort[0]):catchBall||reception&&g.catch!=='Catch & run'?'catch':i>=4&&(!live||!moving)?'block':held&&!g.scramble&&!i&&live&&aim?'pass':moving?'run':'idle';
         const dive=reception&&g.catch==='Diving'||!off&&g.dive===i||held&&g.stage==='whistle'&&/Tackled|Sack/.test(g.note);
         ellipse(x,y,unit*.4,unit*.13,'#042a37ac');
         if(active)ring(p,'#63ffed');
@@ -2567,7 +2649,7 @@ const Stadium=(()=>{
         const jersey=kits[side][index],big=Math.min(H*.39,W*.28);
         const player=L.cards[sides[side].cards[index]];
         const move=[...player.name].reduce((sum,ch)=>sum+ch.charCodeAt(0),0)%3;
-        const pose=kind==='SACK'?['block','swim','spin'][move]:['catch','run','catch'][move];
+        const pose=kind!=='SACK'&&illustrated?.key(jersey)?'celebrate':kind==='SACK'?['block','swim','spin'][move]:['catch','run','catch'][move];
         const beat=reduceMotion?0:elapsed*6;
         const lift=move===1?0:Math.abs(Math.sin(beat))*H*.058;
         const slide=move===0?0:Math.sin(beat)*big*.25;
