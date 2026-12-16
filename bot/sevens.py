@@ -465,6 +465,82 @@ class Seven:
         threats=[distance(p,self.o[0]) for i,p in enumerate(self.d) if not self.engaged(i)]
         return clamp((6.4-min(threats,default=10))/4.9,0,1)
 
+    def observe(self):
+        self.frames.append((self.t,[tuple(p) for p in self.o]))
+
+    def cover_mark(self,i):
+        # Coverage sees past positions, never the opponent's private waypoints.
+        skill=self.grade(1-self.attack,i,'Awareness')
+        lag=clamp(.11+(98-skill)*.005,.09,.4)
+        seen=next((p for t,p in reversed(self.frames) if t<=self.t-lag),self.origins)
+        earlier=next((p for t,p in reversed(self.frames) if t<=self.t-lag-.12),self.origins)
+        style=self.style(1-self.attack,i)
+        zone=((i-1)*16+9 if i else 25)+self.shade*3
+        if self.call==1 or not i:
+            def threat(j):
+                x,y=seen[j]
+                space=min(distance(q,seen[j]) for k,q in enumerate(self.d[:4]) if k!=i)
+                return -abs(y-zone)*(.8 if style=='Coverage specialist' else 1)+(.34 if i else .86)*(x-self.x)+min(7,space)*.65
+            j=max(range(1,7),key=lambda j:threat(j) if j<4 or seen[j][0]>self.x+2 else -1000)
+        else:j=i
+        x,y=seen[j]
+        dx,dy=(clamp((seen[j][k]-earlier[j][k])*.5,-1,1) for k in (0,1))
+        cushion=clamp((skill-40)/55,.15,1)*self.bias
+        if not i:return [max(self.x+11+cushion*4+self.depth*2,x+3),.64*y+.36*zone]
+        holding=self.urgent(self.attack) and self.score[1-self.attack]>self.score[self.attack]
+        dx+=cushion*1.7+(.85 if holding else 0)+self.depth*1.5
+        dy+=self.shade*1.2
+        if style=='Shutdown corner':dx-=.42
+        if self.down>=3 and self.line-6<x<self.line and not holding:dx+=min(1.6,(self.line-x)*.42)
+        if self.call==1:
+            return [max(self.x+(4 if abs(y-zone)<7 else 8),x+1+dx),zone*.24+(y+dy)*.76]
+        return [x+(.64 if self.call==3 else 1.48)+dx,y+dy]
+
+    def adjust_route(self,i,dt):
+        point=self.path(i,self.t)
+        iq=self.grade(self.attack,i,'Awareness')
+        off_script=self.o[0][1]-25
+        done=distance(point,self.paths[i-1][-1])<.12
+        if not done and not (abs(off_script)>5 and self.t>1.38) and i not in self.support:return point
+        if i not in self.support or self.t>=self.support[i][0]:
+            x,y=point
+            margin=clamp((iq-42)/55,.13,1)
+            drift=clamp(off_script*.68,-8,8)
+            if self.down>=3 and 0<self.line-x<7:x=self.line+1
+            if self.urgent(self.attack) and (y<12 or y>38):drift=-7 if y<12 else 7
+            spots=[[clamp(x+dx,self.x-4,106),clamp(y+drift+dy,1,49)]
+                   for dx,dy in ((0,0),(0,-5),(0,5),(4,0),(-2,0))]
+            style=self.style(self.attack,i)
+            def value(q):
+                space=min(distance(q,p) for p in (self.d[1:2] if self.drill=='duel' else self.d[:4]))
+                lean={'Deep threat':(q[0]-x)*.35,'Slot receiver':abs(q[1]-y)*.2,
+                      'Route technician':.32*space,'Possession':-abs(self.line-q[0])*.18}.get(style,0)
+                return lean+space*margin-distance(q,point)*.28+(1 if self.down>=3 and q[0]>=self.line else 0)
+            self.support[i]=(self.t+.26+(1-margin)*.5,max(spots,key=value))
+        result=self.o[i][:]
+        chase(result,self.support[i][1],self.speed(i)*self.boost(self.attack,i),dt)
+        return result
+
+    def read_field(self):
+        grade=self.grade(self.attack,0,'Awareness')
+        def score(j):
+            p=self.o[j]
+            gap=min(distance(p,q) for q in self.d)
+            depth=p[0]-self.x
+            risk=clamp((grade-47)/53,.1,1)
+            value=clamp(gap,0,10)*(.65+.4*risk)
+            value+=min(25,depth)*(.19 if self.urgent(self.attack) else .062)
+            if self.down>=3 and p[0]>=self.line-4:value+=risk*3.5
+            if self.urgent(self.attack) and min(p[1],50-p[1])<9:value+=1.6*risk
+            if distance(p,self.o[0])>self.reach():value-=6
+            return value+R.uniform(0,1.5-risk)
+        target=max(self.receivers(),key=score)
+        gap=min(distance(self.o[target],q) for q in self.d)
+        if gap<2.5 and self.down<4 and self.heat()>.48 and grade>77:return self.input(self.attack,'away')
+        if gap<(3.8 if self.style(self.attack,0)=='Scrambler' else 3) and self.line-self.x<8 and self.heat()<.16 and not self.urgent(self.attack):
+            return self.start_run()
+        self.throw(target)
+
     def bursting(self,s,i):
         return self.stage=='live' and self.t-self.last_dash[s][i]<DASH_DURATION
 
@@ -616,7 +692,7 @@ class Seven:
         if op=='dash':
             return self.dash(side,self.control(side))
         if not atk:
-            if op in ('spin','swim') and self.recover<=0:self.rush_move(self.selected,op)
+            if op in ('spin','swim','speed','bull') and self.recover<=0:self.rush_move(self.selected,op)
             if op=='switch' and self.recover<=0:
                 target=self.ball[3] if self.ball else self.o[self.runner]
                 self.selected=min((i for i in range(7) if i!=self.selected),key=lambda i:distance(self.d[i],target))
@@ -739,6 +815,7 @@ class Seven:
             self.start_run()
             self.note='Sweep' if self.runner else 'QB draw'
         self.set_blocks()
+        self.observe()
 
     def kick(self,op,accuracy):
         self.winding=False
@@ -1025,13 +1102,28 @@ class Seven:
         return (i in self.blocks and self.t<self.blocks[i]['release'] and not self.ball and
                 not self.returning and (not self.runner or self.scramble))
 
+    RUSH={'speed':(.04,.46,.49),'bull':(.34,.98,.57),'swim':(.12,.65,.52),'spin':(.52,1.2,.64)}
+
+    def rush_options(self,i):
+        s=1-self.attack
+        j=self.blocks[i]['ol']
+        r,b=self.cards[s][i],self.cards[1-s][j]
+        power=self.grade(s,i,'Strength')-self.grade(1-s,j,'Strength')
+        burst=r['speed']-b['speed']
+        agility=self.grade(s,i,'Agility')-self.grade(1-s,j,'Agility')
+        read=self.grade(s,i,'Awareness')-self.grade(1-s,j,'Awareness')
+        rush=self.grade(s,i,'Rush')-b['skill']
+        return {'speed':.6*burst+.4*agility+(3 if i!=5 else -4),
+                'bull':.72*power+.28*rush+(4 if i==5 else 0),
+                'swim':.57*rush+.43*read,'spin':.72*agility+.28*read}
+
     def rush_move(self,i,move):
         if not self.engaged(i) or i in self.moves:return
         b=self.blocks[i]
-        # Swim early to beat the punch, spin after contact to turn the corner.
-        timed=(.12<=self.t<=.65 if move=='swim' else .52<=self.t<=1.2)
-        success=self.magic(1-self.attack,i).get('rip',False) or R.random()<clamp((.77 if timed else .25)-.38*b['edge'],.1,.95)
-        change=(-.52 if move=='swim' else -.64) if success else .24
+        lo,hi,win=self.RUSH[move]
+        odds=(.72 if lo<=self.t<=hi else .24)-.23*b['edge']+.009*self.rush_options(i)[move]
+        success=self.magic(1-self.attack,i).get('rip',False) or R.random()<clamp(odds,.1,.93)
+        change=-win if success else .24
         floor=.75 if self.magic(1-self.attack,i).get('shed',0)>1 else .45 if self.scramble else 1.43 if i>=4 else 1.75
         b['release']=max(floor,self.t+.18,b['release']+change)
         self.moves[i]=(move,self.t,success)
@@ -1054,7 +1146,13 @@ class Seven:
         j=b['ol']
         bot=self.solo and self.attack==0 or self.selected!=i
         if bot and self.t>=b['auto'] and i not in self.moves:
-            self.rush_move(i,'swim' if self.t<.59 else 'spin')
+            options=self.rush_options(i)
+            for key,(lo,hi,_) in self.RUSH.items():
+                if not lo<=self.t<=hi:options[key]-=12
+            style=self.style(1-self.attack,i)
+            if style=='Speed rusher':options['speed']+=5
+            if style=='Power rusher':options['bull']+=5
+            self.rush_move(i,max(options,key=options.get))
         if self.scramble and not self.runner and self.play<6:
             if abs(carrier[1]-25)>8 or carrier[0]>self.x+1:return False
         if self.scramble and self.play>=6:
@@ -1065,17 +1163,44 @@ class Seven:
             shift=0
             if i in self.moves:
                 kind,start,won=self.moves[i]
-                if won:shift=(1 if j!=4 else -1)*(1.8 if kind=='spin' else 1.1)
+                if won:shift=(1 if j!=4 else -1)*{'spin':1.8,'swim':1.1,'speed':2.35,'bull':0}[kind]
             if i<4:
                 lane=clamp(p[1],19,31)
                 shift+=2
             mark=[self.x+.45-min(2.55,self.t*(1.26-.54*b['edge'])),lane+shift]
             if i<4:mark[0]+=1.4
+            if i in self.moves and kind=='bull' and won:mark[0]-=.42
             if manual and self.sticks[1-self.attack][0]>.2:
                 mark[0]=p[0]+3
             if i==j:chase(self.o[j],[min(self.x-1,mark[0]-1.38),lane],5,dt)
         chase(p,mark,pace(self.cards[1-self.attack][i]),dt)
         return True
+
+    def catch_matchup(self,i,k,miss,gap,covered,boosted,extra,grip):
+        a=self.attack
+        hand=self.cards[a][i]['skill']
+        coverage=self.cards[1-a][k]['def']
+        jump=self.grade(a,i,'Jump')-self.grade(1-a,k,'Jump')
+        body=self.grade(a,i,'Strength')-self.grade(1-a,k,'Strength')
+        iq=self.grade(a,i,'Awareness')-self.grade(1-a,k,'Awareness')
+        mode=self.approach
+        y=self.ball[3][1]
+        if mode=='auto':
+            if y<1.6 or y>48.4:mode='sideline'
+            elif miss>2.35:mode='dive'
+            elif covered:mode='attack' if jump>=5 or boosted else 'secure'
+            else:mode='rac'
+        kind={'attack':'High point' if miss>1 or jump>3 or boosted else 'Aggressive',
+              'secure':'Possession','rac':'Catch & run','sideline':'Toe tap','dive':'Diving'}[mode]
+        bonus={'secure':.1,'rac':-.15,'attack':.39,'dive':.63,'sideline':.18}[mode]
+        radius=1.26+hand*.018+boosted*1.18+extra+bonus+clamp(jump*.005,-.14,.14)
+        edge=clamp((gap-miss)*.036+body*.0017+jump*.0018+iq*.001,-.13,.13)
+        shield=max(grip,.13 if boosted else 0)
+        pick=pick_chance(coverage,hand,gap,shield+edge+(.045 if mode=='attack' else 0))
+        drop=(.21+(coverage-hand)*.004-shield-edge if covered else 0)
+        if covered:drop+=dict(secure=-.09,rac=.095,attack=.01,dive=.05,sideline=-.04)[mode]
+        if self.conditions['rain']:drop+=.025 if covered else .007
+        return kind,radius,pick,clamp(drop,.03 if covered else 0,.47)
 
     def live(self,dt):
         if not self.drill and not self.trying and self.q<=4:self.time=max(0,self.time-dt)
@@ -1096,12 +1221,19 @@ class Seven:
         powers=[self.magic(self.attack,i) for i in (0,target)] if target else []
         elapsed=t-self.caught_at if self.caught_at is not None else math.inf
         rushers={i:self.magic(1-self.attack,i) for i in range(4,7) if self.active(1-self.attack,i)}
+        if not running:
+            self.observe()
+            if not self.ball and self.heat()>.18:self.pressure_seen()
         if not self.ball:
             dx,dy=self.sticks[self.attack]
             if running:
                 if ai:
                     nearest=min(self.d,key=lambda p:distance(p,carrier))
                     dx,dy=.88,clamp((carrier[1]-nearest[1])*.28,-.63,.63) if 5<carrier[1]<45 else (25-carrier[1])*.025
+                    if not self.returning and self.grade(self.attack,self.runner,'Awareness')>68:
+                        if self.urgent(self.attack) and min(carrier[1],50-carrier[1])<11:
+                            dx,dy=.72,(-.68 if carrier[1]<25 else .68)
+                        elif 0<self.line-carrier[0]<4:dx,dy=1,0
                     if 2<distance(nearest,carrier)<7:
                         self.ai_dash(self.attack,self.runner,'escape' if t<2 else 'breakaway')
                 elif dx==dy==0:
@@ -1110,8 +1242,11 @@ class Seven:
                     else:dx=1
             elif dx==dy==0:
                 dx=1 if self.bursting(self.attack,0) else -.42 if t<.62 else 0
-            if ai and not running and any(distance(p,carrier)<4.5 for p in self.d):
-                if dx==dy==0:dx=-.6
+            if ai and not running and self.heat()>.53-(self.grade(self.attack,0,'Pocket')-55)*.008:
+                close=min((p for j,p in enumerate(self.d) if not self.engaged(j)),key=lambda p:distance(p,carrier))
+                dy=.55 if close[1]<carrier[1] else -.55
+                self.ai_throw=min(self.ai_throw,t+.12)
+                if not dx:dx=-.4
                 self.ai_dash(self.attack,0,'pressure')
             # Dashes move the player. Only powers can phase through a tackle.
             multiplier=max(self.boost(self.attack,self.runner),1.57 if t<self.phantom_until else 1)
@@ -1119,6 +1254,7 @@ class Seven:
             for power in powers:
                 if elapsed<power.get('burst',0):
                     speed=max(speed,self.speed(self.runner)*power['speed'])
+            if elapsed<.32 and not any(p.get('burst') for p in powers) and self.catch_kind in ('Possession','Diving','Toe tap'):speed*=.32
             if any('snare' in p and distance(self.d[i],carrier)<6 for i,p in rushers.items()):speed*=.6
             if self.trapped(self.runner):speed=0
             carrier[0]=max(-9,carrier[0]+dx*dt*speed)
@@ -1155,7 +1291,7 @@ class Seven:
                         min(distance(p,q) for q in self.d[:4])<3.2):
                     self.ai_dash(self.attack,i,'separate',.85)
                 self.route_bonus[i]+=dt*(self.boost(self.attack,i)-1)
-                self.o[i]=self.path(i,t)
+                self.o[i]=self.adjust_route(i,dt)
         # Blockers turn upfield for the runner once the pocket breaks.
         for i in range(4,7):
             if self.drill=='duel':break
@@ -1183,9 +1319,10 @@ class Seven:
             if self.pressure(i,p,carrier,manual,dt):continue
             rusher=rushers.get(i,{})
             gap=distance(p,carrier)
+            lag=clamp(.17+(95-self.grade(1-self.attack,i,'Awareness'))*.005,.14,.42)
             if self.ball and i<4:
                 left=max(0,self.ball[1]+self.ball[4]-t)
-                if t-self.ball[1]>.16 and 2<distance(p,self.ball[3])<left*sp+3:
+                if t-self.ball[1]>lag and 2<distance(p,self.ball[3])<left*sp+3:
                     self.ai_dash(1-self.attack,i,'close',.67)
             elif running and 2.5<gap<10:
                 self.ai_dash(1-self.attack,i,'pursuit',.8)
@@ -1204,8 +1341,13 @@ class Seven:
             elif manual:
                 mark=[p[0]+vx*10,p[1]+vy*10]
             elif self.ball and (i<4 or distance(p,self.ball[3])<6):
-                mark=self.ball[3]
-                if self.t-self.ball[1]<.25:sp*=.33
+                if t-self.ball[1]<lag:
+                    mark=self.cover_mark(i) if i<4 else self.o[0]
+                else:
+                    point=self.ball[3]
+                    eta=max(0,self.ball[1]+self.ball[4]-t)
+                    reach_ball={'Ball hawk':3.4,'Shutdown corner':1.9}.get(self.style(1-self.attack,i),2.2)
+                    mark=point if distance(p,point)<eta*sp+reach_ball else [point[0]+1.4,point[1]]
             elif running:
                 if p[0]<carrier[0]-2:sp*=1.035
                 mark=[carrier[0]+clamp((p[0]-carrier[0])*.62,0,5),carrier[1]]
@@ -1213,17 +1355,8 @@ class Seven:
                 if self.play==6 and i==3 and t<1:sp*=.55
             elif i>=4 or i==0 and self.call==2:
                 mark=carrier
-            elif i==0:
-                nearest=min(self.o[1:4],key=lambda a:abs(a[1]-25))
-                mark=[max(self.x+12,nearest[0]+3),nearest[1]*.55+11]
-                sp*=.72
-            elif self.call==1:
-                zone=(i-1)*16+9
-                target=min(self.o[1:4],key=lambda a:abs(a[1]-zone))
-                mark=[max(self.x+8,target[0]+1),zone*.45+target[1]*.55]
             else:
-                target=self.o[i]
-                mark=[target[0]+(1 if self.call==3 else 2),target[1]]
+                mark=self.cover_mark(i)
                 sp*=1.04 if self.call==3 and t<1.45 else .95
             chase(p,mark,sp,dt)
             p[0]=clamp(p[0],-9,108)
@@ -1253,24 +1386,35 @@ class Seven:
             boosted='High Point' in self.effects
             extra=max(q.get('reach',0) for q in powers)
             grip=max(q.get('grip',0) for q in powers)
-            edge=(defense[k]['def']-off[i]['skill'])*.005-max(grip,.13 if boosted else 0)
-            pick=pick_chance(defense[k]['def'],off[i]['skill'],gap,max(grip,.13 if boosted else 0))
+            kind,radius,pick,drop=self.catch_matchup(i,k,miss,gap,covered,boosted,extra,grip)
+            row=self.analytics[self.attack]
+            contest=covered and (miss<=radius or self.portal is not None) and not self.trying
+            if contest:row['contested']+=1
             if self.portal:
                 self.o[i][:]=point
-                if not any(p.get('fx')=='admin' for p in powers) and R.random()>=.97:return self.end('Incomplete')
+                if not any(p.get('fx')=='admin' for p in powers) and R.random()>=.97:
+                    if not self.trying:row['drops']+=1
+                    return self.end('Incomplete')
                 miss=0
                 covered=False
-            if covered and (miss>(3.65 if boosted else 2.4)+extra or R.random()<pick):
+            if covered and (miss>radius or R.random()<pick):
                 self.celebrate=[1-self.attack,k,'PICK']
                 if not self.trying:self.stats[1-self.attack]['picks']+=1
                 self.earn(1-self.attack,k,'Lockout')
                 return self.end('Intercepted!',turn=20 if point[0]>=100 else 100-point[0])
-            if miss>1.26+off[i]['skill']*.018+boosted*1.18+extra or (covered and R.random()<clamp(.22+edge,.04,.43)):
+            if not self.portal and (miss>radius or drop and R.random()<drop):
+                if miss<=radius and not self.trying:row['drops']+=1
                 return self.end('Incomplete')
+            self.catch_kind=kind
+            if kind=='Toe tap':self.o[i][1]=clamp(point[1],.22,49.78)
             self.runner=i
             self.ball=None
             if not self.trying:
                 self.stats[self.attack]['completions']+=1
+                if self.under:row['underCaught']+=1
+                if contest:row['won']+=1
+                self.catch_x=round(clamp(self.o[i][0],0,100))
+                self.analytics[1-self.attack]['calls'][self.call][0]+=1
                 self.earn(self.attack,0,self.move_name(self.attack,0,'Cannon'))
                 if not self.signature_rule(self.attack,i).get('cage'):
                     self.earn(self.attack,i,self.move_name(self.attack,i,'High Point'))
@@ -1279,8 +1423,7 @@ class Seven:
             self.note='Caught!'
             if point[0]>=100:return self.end('Touchdown',100)
         elif ai and not running and not self.ball and t>=self.ai_throw:
-            if R.random()<.12:self.start_run()
-            else:self.throw(max(range(1,4),key=lambda j:min(distance(p,self.o[j]) for p in self.d)+R.random()*1.4))
+            self.read_field()
         if t>14 and not self.ball:self.end('Whistle',carrier[0])
 
     def view(self,side):
