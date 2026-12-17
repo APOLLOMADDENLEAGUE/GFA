@@ -231,23 +231,43 @@ const SevensKit=(()=>{
     const {gloves,sleeves,cleats}=u.dyes||{};
     return [null,u.kit,u.band,u.pants,sleeves||'#202038',gloves||'#f5f6ff',u.goldCleats?'#ffba18':cleats||u.accent,u.art?.cape];
   }
-  const numerals=['75557','26227','71747','71717','55711','74717','74757','71111','75757','75717'];
-  // Keep the printed numbers independent of browser fonts at field size.
-  function number(c,u,width,flip){
-    const unit=Math.min(4,width*.47/7);
-    c.scale(flip?-unit:unit,4);
-    c.translate(.5-u.num.length*2,-2.5);
-    const pale=parseInt(u.kit.slice(1,3),16)+parseInt(u.kit.slice(3,5),16)*2>535;
-    for(const border of [true,false]){
-      c.fillStyle=border===(!!pale)?'#fffdf2':'#0d1020';
-      const edge=border?.39:0;
-      for(let j=0;j<u.num.length;j++){
-        const rows=numerals[+u.num[j]];
-        if(!rows)continue;
-        for(let y=0;y<5;y++)for(let x=0;x<3;x++)if(rows[y]&(4>>x))
-          c.fillRect(j*4+x-edge,y-edge,1.07+edge*2,1.07+edge*2);
+  // Ten 10×16 athletic block glyphs. Clipped corners and open counters stay
+  // legible in the locker at any browser zoom without loading another font.
+  const zero='2 0 8 0 10 2 10 14 8 16 2 16 0 14 0 2';
+  const topHole='3 3 7 3 7 6.5 3 6.5';
+  const glyphs=[
+    [zero,'3 3 7 3 7 13 3 13'],
+    ['1 2 4 0 7 0 7 13 9 13 9 16 1 16 1 13 3.7 13 3.7 4 1 5'],
+    ['0 2 2 0 8 0 10 2 10 7.5 3 12 3 13 10 13 10 16 0 16 0 10.5 7 6 7 3 3 3 3 5 0 5'],
+    ['0 0 8 0 10 2 10 6.5 8.5 8 10 9.5 10 14 8 16 0 16 0 13 7 13 7 9.5 3 9.5 3 6.5 7 6.5 7 3 0 3'],
+    ['0 0 3 0 3 7.5 6 7.5 6 0 9 0 9 7.5 10 7.5 10 10.5 9 10.5 9 16 6 16 6 10.5 0 10.5'],
+    ['0 0 10 0 10 3 3 3 3 6 8 6 10 8 10 14 8 16 0 16 0 13 7 13 7 9 0 9'],
+    ['0 2 2 0 9 0 9 3 3 3 3 6 8 6 10 8 10 14 8 16 2 16 0 14','3 9 7 9 7 13 3 13'],
+    ['0 0 10 0 10 3 5 16 1.5 16 6.6 3 3 3 3 5 0 5'],
+    ['0 2 2 0 8 0 10 2 10 6.5 8.5 8 10 9.5 10 14 8 16 2 16 0 14 0 9.5 1.5 8 0 6.5',topHole,'3 9.5 7 9.5 7 13 3 13'],
+    ['0 2 2 0 8 0 10 2 10 14 8 16 1 16 1 13 7 13 7 9.5 2 9.5 0 7.5',topHole]
+  ];
+  // A single reusable ink mask. Alpha is the whole print and red is its
+  // interior. Each cell includes a one-unit seam around the digit.
+  let inkMask;
+  const density=6,pitch=13,maskWidth=10*pitch*density;
+  function stencil(){
+    if(inkMask)return inkMask;
+    const c=buffer(maskWidth,18*density).getContext('2d',{willReadFrequently:true});
+    c.scale(density,density);c.translate(1.5,1);
+    c.strokeStyle='#000';c.lineJoin='round';c.lineWidth=1.6;c.fillStyle='#fff';
+    for(const paths of glyphs){
+      c.beginPath();
+      for(const path of paths){
+        const pts=path.split(' ').map(Number);
+        c.moveTo(pts[0],pts[1]);
+        for(let j=2;j<pts.length;j+=2)c.lineTo(pts[j],pts[j+1]);
+        c.closePath();
       }
+      c.stroke();c.fill('evenodd');c.translate(pitch,0);
     }
+    inkMask=c.getImageData(0,0,maskWidth,18*density).data;
+    return inkMask;
   }
   // Helmet socket (x, y, diameter, tilt) and chest print in 256px action cells.
   const hats={
@@ -256,11 +276,41 @@ const SevensKit=(()=>{
     woman:[[139,29,53,0],[171,32,65,11],[161,31,63,5],[130,33,59,4],[118,26,59,-6],[119,36,48,-12],[125,43,49,-8],[124,32,63,10],[155,36,60,7],[174,96,48,5],[122,24,48,0],[116,47,49,-5],[178,69,54,0],[154,53,58,9],[164,35,59,9],[156,30,56,7]],
     womanPower:[[138,32,56,0],[173,39,64,11],[142,35,63,5],[126,32,61,4],[121,33,59,-6],[126,36,44,-12],[132,42,45,-8],[125,42,60,10],[147,38,59,7],[176,95,53,5],[134,29,54,0],[118,41,54,-5],[175,71,58,0],[162,55,56,9],[164,38,60,9],[162,32,59,7]]
   };
+  // Center, two-digit width, height and shoulder slope, in source pixels.
+  // Skip poses that hide the sternum behind the ball, arms or shoulder.
   const digits={
-    skill:[[131,88,73],[170,88,70],null,[110,82,65],[120,80,65],null,[128,89,52],[116,91,65],null,null,[133,74,51],[113,91,58],null,[145,101,55],[162,87,61],[155,86,57]],
-    power:[[137,87,88],[169,87,82],null,[109,80,75],[120,79,78],null,[132,85,60],[116,90,72],null,null,[131,72,66],[111,92,70],null,[151,97,68],[168,86,79],[159,87,74]],
-    woman:[[143,85,73],[164,87,70],null,[129,87,65],[126,79,65],null,[128,88,52],[119,90,65],null,null,[129,71,51],[121,95,58],null,[149,102,55],[161,91,61],[151,88,57]],
-    womanPower:[[142,88,88],[166,94,82],null,[125,86,75],[129,86,78],null,[135,87,60],[120,100,72],null,null,[141,76,66],[123,89,70],null,[157,104,68],[161,94,79],[157,89,74]]
+    skill:[
+      [135,74,24,19,5],[163,89,21,17,27],null,[126,77,27,20,-3],
+      [132,74,22,17,8],null,[139,81,22,17,-2],[116,86,24,18,22],
+      null,null,[133,70,21,16,-9],[129,83,22,17,3],
+      null,[146,96,21,16,24],[159,74,19,15,26],[156,72,19,15,24]
+    ],
+    woman:[
+      [151,79,23,18,6],[163,93,21,17,25],null,[135,81,25,18,3],
+      [132,78,21,16,7],null,[140,81,21,16,4],[118,82,24,18,17],
+      null,null,[132,69,21,16,-8],[134,87,21,16,5],
+      null,[152,101,20,15,23],[161,84,19,15,26],[154,80,19,15,23]
+    ],
+    power:[
+      [144,74,31,22,4],[168,91,28,20,24],null,[135,73,30,22,-5],
+      [138,71,26,18,5],null,[147,78,26,19,-2],[122,84,29,20,19],
+      null,null,[139,69,26,18,-9],[136,80,27,19,2],
+      null,[157,96,25,18,21],[171,80,24,18,22],[165,77,24,18,20]
+    ],
+    womanPower:[
+      [149,80,27,20,5],[166,96,26,18,23],null,[138,82,29,20,1],
+      [139,82,24,18,5],null,[146,84,24,18,3],[121,90,27,19,18],
+      null,null,[142,74,24,18,-8],[142,87,26,19,4],
+      null,[162,101,24,17,23],[165,88,23,17,23],[157,83,23,17,22]
+    ]
+  };
+  // Sprint cells use their own coordinates. The number rotates with the
+  // torso joint, with the near arm and the carried ball in front of it.
+  const runningDigits={
+    skill:[[152,91,70,51,5],[161,90,58,42,6]],
+    woman:[[147,89,69,51,6],[158,88,57,42,7]],
+    power:[[150,95,79,55,5],[164,92,63,44,5]],
+    womanPower:[[153,94,74,53,5],[162,93,61,43,6]]
   };
   // Per-athlete runner crops in 224px cells, ordered thigh, shin, shoe, arm, head, torso, carry.
   const motion={
@@ -407,30 +457,70 @@ const SevensKit=(()=>{
       for(let j=0;j<3;j++)data[a+j]=ramp[k+j]+(255-ramp[k+j])*shine;
     }
   }
-  function print(c,u,x,y,w,flip,angle=0){
-    if(u.blank||!u.num)return;
-    c.save();c.translate(x,y);c.rotate(angle*rad);c.scale(w/72,w/72);
-    number(c,u,72,flip);c.restore();
+  // Apply once as the uniform tile is dyed. Inverse-map a shallow curved
+  // print onto the chest and preserve the painted fabric's folds and light.
+  function print(data,src,u,s,fit,flip){
+    if(!fit||u.blank||!/^\d{1,2}$/.test(u.num))return;
+    const [cx,cy,width,h,angle]=fit,cs=Math.cos(angle*rad),sn=Math.sin(angle*rad);
+    const ink=stencil(),chars=String(u.num),count=chars.length;
+    const rgb=parseInt(u.kit.slice(1),16);
+    const pale=((rgb>>16)*.299+(rgb>>8&255)*.587+(rgb&255)*.114)>166;
+    const face=pale?[18,22,38]:[255,253,246],edge=pale?[255,254,247]:[19,16,33];
+    // Turn the lettering back toward the viewer when the whole sprite
+    // faces left. Keep the fabric shading and the seam on the same side.
+    const scale=2/width,direction=flip?-1:1;
+    const halfWidth=width*count*.30,halfHeight=h*.60;
+    const rx=Math.ceil(halfWidth*Math.abs(cs)+halfHeight*Math.abs(sn));
+    const ry=Math.ceil(halfWidth*Math.abs(sn)+halfHeight*Math.abs(cs));
+    const samples=s===runSize?2:3;
+    for(let y=cy-ry;y<=cy+ry;y++)for(let x=cx-rx;x<=cx+rx;x++){
+      const p=y*s+x;
+      if(src.material[p]!==1)continue;
+      let fill=0,outline=0;
+      for(let b=0;b<samples;b++)for(let a=0;a<samples;a++){
+        const dx=x-cx+(a+.5)/samples,dy=y-cy+(b+.5)/samples;
+        const across=(dx*cs+dy*sn)*scale,down=(dy*cs-dx*sn)/h;
+        const v=down+.5-.05*across*across;
+        const t=count*.5+direction*across*(1+.06*down+.08*across);
+        if(t<0||t>=count||v<0||v>=1)continue;
+        const digit=Math.floor(t);
+        const ix=Math.floor((+chars[digit]+t-digit)*pitch*density);
+        const k=(Math.floor(v*18*density)*maskWidth+ix)*4;
+        const alpha=ink[k+3]/255;
+        fill+=alpha*ink[k]/255;
+        outline+=alpha*(1-ink[k]/255);
+      }
+      if(!(fill+outline))continue;
+      fill/=samples*samples;outline/=samples*samples;
+      const shade=Math.min(1,.66+.34*src.index[p]/168);
+      const gleam=Math.max(0,src.index[p]-160)*.18+src.light[p]*.15;
+      for(let j=0;j<3;j++){
+        const f=4*p+j;
+        data[f]=data[f]*(1-fill-outline)+shade*(fill*face[j]+outline*edge[j])+gleam*(fill+outline);
+      }
+    }
   }
   function dyed(img,u,id,tag,i,run,flip,far=false){
     const tones=colors(u);
     tones.push(u.look==='twintail'?'#ff4388':'#452051');
-    // No player number or helmet is baked into the runner pieces.
+    // Limbs are shared across a team. Only the two torso cells carry ink.
+    const fit=run?runningDigits[id]?.[i-5]:digits[id]?.[i];
+    const marking=fit&&!u.blank?'|'+u.num+'|'+Number(!!flip):'';
     const near=arm(u,far?'left':'right'),other=arm(u,'left');
-    const k=run?id+'r'+i+tones.join('|')+([3,6].includes(i)?near.join('|'):''):tag+'a'+i;
+    const k=run?id+'r'+i+tones.join('|')+([3,6].includes(i)?near.join('|'):'')+marking:tag+'a'+i;
     if(uniforms.has(k))return uniforms.get(k);
     const s=run?runSize:actionSize,edge=run?0:18;
     const b=buffer(s+2*edge,s+2*edge),c=b.getContext('2d',{willReadFrequently:true});
     const data=c.createImageData(s,s);
-    dye(data.data,template(img,id,i,run,s),tones,near,other,i,run,s);
+    const src=template(img,id,i,run,s);
+    dye(data.data,src,tones,near,other,i,run,s);
+    print(data.data,src,u,s,fit,flip);
     c.putImageData(data,edge,edge);
     if(!run){
       c.translate(edge,edge);
       c.save();c.globalCompositeOperation='destination-over';gear?.dress(c,u,id,i,true);c.restore();
       gear?.dress(c,u,id,i,false);
       const [x,y,size,tilt]=hats[id][i];
-      const st=digits[id][i];
-      if(st)print(c,u,...st,flip);
       // The action art already contains flowing hair. Avoid drawing a
       // second ponytail over the illustrated motion of the first.
       helmets.draw(c,{...u,model:'',look:u.look==='prism'?'prism':''},x,y,size,tilt*rad);
@@ -487,11 +577,6 @@ const SevensKit=(()=>{
     leg(near,-4*bulk);
     const chest=held?6:5,top=hip+4;
     joint(chest,0,top,lean,w*(held?1.12:1),h,held?.60:.54,.92);
-    if(!art){
-      c.save();c.translate(0,top);c.rotate(lean*rad);
-      print(c,u,w*.13,-h*(held?.54:.49),w*(held?.56:.86),flip);
-      c.restore();
-    }
     if(!art)gear?.belt(c,u,0,hip,w,lean,phase,false);
     if(!held)joint(3,14-w*.34-4*swing+reach,shoulder-3+swing,6+61*swing,57*bulk,58,.28,.22);
     const headY=hip-h*.77-(near.kick?0:neck);
