@@ -680,6 +680,13 @@ dialog.sv-inspect{max-width:min(94vw,746px)}
 .card.foil[data-series="Out of Position"]{
  --metal:linear-gradient(122deg,#14315e,#2ef5ff 14%,#fff 25%,#1595f0 46%,#fff 48% 52%,#cd183d 54%,#ff4760 74%,#ffdfd3 87%,#8a1839);
 }
+/* Leave room for the series badge above the cowl, helmets and halo. */
+.card.foil:is([data-series="Out of Position"],[data-series="Showtime"]) .face .sv-cover{
+ top:11.5%;height:88.5%;object-position:center top
+}
+.card.foil:is([data-series="Out of Position"],[data-series="Showtime"]) .face:after{
+ background:linear-gradient(180deg,#0a132a 11.5%,#050d2560 15%,transparent 22% 91%,#08092191),linear-gradient(116deg,#fff1,transparent 60%)
+}
 .card.foil-storm .identity b{font-size:10.9cqw}
 .card.foil-kreck .identity small{font-size:5.15cqw;letter-spacing:.045em}
 .card.foil-fear{--rim:#fdf1cf}
