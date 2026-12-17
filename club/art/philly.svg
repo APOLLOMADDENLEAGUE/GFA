@@ -1,0 +1,38 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 232" role="img" aria-label="Philly Cheesesteaks">
+  <title>Philly Cheesesteaks</title>
+  <defs>
+    <linearGradient id="bell" x2=".3" y2="1">
+      <stop stop-color="#13867a"/><stop offset="1" stop-color="#00473e"/>
+    </linearGradient>
+    <linearGradient id="toast" x2="0" y2="1">
+      <stop stop-color="#fff4ca"/><stop offset=".47" stop-color="#ffbe52"/><stop offset="1" stop-color="#de6d1e"/>
+    </linearGradient>
+    <path id="crest" d="M134 13 146 5l13 7 5 13 32 4 3 22-15 2q13 9 17 23 37-4 44 23 4 14-7 30l3 9-8 10q-3 28-47 41l-47 16q-4 17-17 14l-6-10-30 7q-30 7-46-14l-21-1 15-10-23-8 24-8-29-6 38-17-24-9 51-18q20-23 29-64l-14-2 3-24 34-8Z"/>
+  </defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <use xlink:href="#crest" fill="#082827" stroke="#fff7db" stroke-width="10"/>
+    <use xlink:href="#crest" fill="#082827" stroke="#082827" stroke-width="3"/>
+    <path fill="#fff2cf" d="m127 35 12-19 7-3 7 5 4 16-8 2-5-12-8 14Zm-30 8 94-9 1 12-96 7Z"/>
+    <path fill="#0a776b" d="m100 47 85-9-31 7-42 4Z"/>
+    <path fill="url(#bell)" d="M106 58 169 53q20 10 24 31l-118 47q22-26 31-73Z"/>
+    <path fill="#fff2cf" d="m112 60 17-2q-14 4-18 22l-7 21-12 8q14-24 20-49Z"/>
+    <path fill="#082827" d="m153 53-8 14 4 4-13 11 4 6-17 22 21-6 9-22-6-2 10-10-5-4 8-12Z"/>
+    <path fill="#ffb134" d="m172 56 10 16-11-5-6 13-2-17Z"/>
+    <path fill="#0e9681" d="m31 144 69-24-34 28ZM19 168l54-21-19 19Zm14 17 33-13-12 18Z"/>
+    <g transform="rotate(-18 142 148)">
+      <path fill="#082827" d="M34 141q-3-41 52-48l112-6q48 0 50 34l-11 19-2 22q-7 32-66 32l-77-1q-65 0-58-52Z"/>
+      <path fill="#de6d1e" d="M45 158q-1 27 50 27l82 1q43-2 49-24l-24-9-43 7-38-3-24 4-33-6Z"/>
+      <path fill="#ffb443" d="M49 157q4 17 38 21l99 1 33-16-100-10-44 4Z"/>
+      <path fill="#fff2cf" d="m50 159 25 5 56 2-42 4-27-1Z"/>
+      <path fill="#713020" stroke="#082827" stroke-width="6" d="m41 132 14-10 29 7 41-9 36 8 38-11 31 5-6 10 8 8-8 8 4 8-19 6-20-4-14 8-18-7-24 6-11-9-14 4-21-2-11 4-11-9-18 3-8-11 7-7Z"/>
+      <path fill="#bc6231" d="m49 143 13-7 14 10-14-3-10 6Zm41 5 19-7 15 10-21-3-14 6Zm45 7 24-12 7 7-17 1Zm59-6 14-10 12 8-12-2-5 7Z"/>
+      <path fill="#20b788" stroke="#082827" stroke-width="4" d="m60 130 26 16-4 8-21-10Zm100 8 21 9 14-13-12-4-7 7Z"/>
+      <path fill="#ffad24" stroke="#082827" stroke-width="5" d="m49 119 178-5q7 20-6 21l-18 1-14 11-16-7-11 3-10-4-10 13-7 33q-7 20-15 0l-3-41-15-6-15 10-18-13-15 4-12-8Z"/>
+      <path fill="#fff294" d="m54 130 37-6 77-2 52 4-24 5-10 7-29-7-20 7-11 30-3-28-21-9-14 8-17-10Z"/>
+      <path fill="url(#toast)" stroke="#082827" stroke-width="6" d="M42 123q2-22 43-24l112-5q35-1 41 23l-6 8-32-3-61 5-52-3-39 7Z"/>
+      <path fill="#fff8d2" d="M48 120q9-14 34-15l110-5q20-1 31 9l-35-3-106 5Z"/>
+      <path fill="#bb591f" d="m76 122 23-20 15-1-13 4Zm41-3 23-19 16-1-15 5Zm41-3 23-18 15 1-13 3Z"/>
+      <path fill="#fff2cf" d="m85 122 25-17-14 13Zm43-3 23-16-13 13Zm40-3 24-15-15 13Z"/>
+    </g>
+  </g>
+</svg>

@@ -295,6 +295,7 @@ class Party:
             output.update(routes=[],abilities=[],eligible=[],play=None,call=None,jobs=None,disguise=None,plan=None,waitDefense=False,hexPick=None,caster=None,selected=None,
                           depth=None,shade=None,approach='auto',ready=False,tempo=False,canDash=False,canTimeout=False,
                           meter=None,foot=None,onside=False,lane=1)
+            if output.get('storm') and g.stage=='huddle':output['storm']=dict(output['storm'],mode=None)
             if output.get('contact'):
                 output['contact']=dict(output['contact'],arc=g.arc if g.ball else None,pitch=None,ready=False)
         if initial:

@@ -129,6 +129,42 @@ POWERS.update({
     'legend:banned':power('Lockout','DEF',2,
         'Cage the nearest opponent at the next defensive snap for 1.25 seconds.',
         'bars','#ffa822',cage=True),
+    'legend:edenup':power('Hungry Hands','WR',2,
+        'Pull in a pass from an extra yard away and win more contested catches.',
+        'fangs','#ff9357',reach=1,grip=.19),
+    'legend:mr200':power('Century Club','WR',200,
+        'At 200 receiving yards, including yards after the catch, gain two yards of reach and a two-second sprint on your next target.',
+        'mile','#ffe15e',yards=True,reach=2,burst=2,speed=1.52),
+    'legend:frames':power('Frame Rate','WR',1,
+        'Start at 30 FPS. Every catch adds 10 FPS and +1 to all playing attributes for this game. The card stays 91 OVR.',
+        'frames','#6cffe7',frames=True),
+    'legend:sealer':power('Lockdown','DEF',2,
+        'After two tackles or picks, dive for a guaranteed interception on the next defensive snap if a throw targets your man or lands within five yards.',
+        'seal','#c9acff',lockdown=True),
+    'legend:kreck':power('Philly Special','WR',2,
+        'Take the handoff on sweeps. After two sweeps or catches, your next sweep or target grants a 0.8-second tackle shield and 50% more speed for 1.4 seconds.',
+        'philly','#36ffd2',sweep=True,phase=.8,burst=1.4,speed=1.5),
+    'legend:tasmanian':power('Twister','WR',2,
+        'On the next catch, turn into a tornado for two seconds. Break every tackle and leave defenders spinning.',
+        'tornado','#ff674d',tornado=True,burst=2,speed=1.32),
+    'legend:flavor':power('Grill Master','OL',1,
+        'Burn through a block 1.6 seconds sooner, win your rush move and slow the runner inside six yards.',
+        'flame','#ff854a',shed=1.6,rip=True,snare=.6),
+    'legend:tech':power('Quick Step','WR',2,
+        'Accelerate toward a lead pass, then explode out of the catch with a one-second speed boost.',
+        'tech','#80f3ff',track=1.8,burst=1,speed=1.58),
+    'legend:next':power('Thank You Next','WR',2,
+        'Leave the first wave of coverage behind. Ignore tackles for a second and sprint at 150% speed for 1.5 seconds.',
+        'next','#ff9ddd',phase=1,burst=1.5,speed=1.5),
+    'legend:fear':power('Legacy','WR',2,
+        'Rise above coverage with two extra yards of reach, strong hands in traffic and a brief tackle shield.',
+        'tribute','#ffe4a1',reach=2,grip=.17,phase=.65),
+    'legend:storm':power('Mjolnir','QB',3,
+        'After three completions, summon Mjolnir and a thunderstorm for two offensive plays. Each huddle, choose a lightning pass, stun the nearest rusher for 1.25 seconds or fly over defenders on a one-second QB run.',
+        'hammer','#72deff',storm=True),
+    'legend:jd11':power('JD11','WR',2,
+        'Track the throw at 150% speed, reach 1.1 yards farther and accelerate for 1.1 seconds after the catch.',
+        'jd11','#a8beff',track=1.5,reach=1.1,burst=1.1,speed=1.4),
 })
 BY_NAME={p['name']:p for p in POWERS.values()}
 UNIQUE=('legend:eclipse','legend:spot','legend:creator')
@@ -142,7 +178,7 @@ def signature(card,slot):
     p=POWERS.get(card.get('id'))
     if not p:return None
     role=assignment(slot)
-    if role==p['role'] or p.get('cage') or p.get('chains') or (slot and p.get('bench')):return p
+    if role==p['role'] or p.get('lockdown') or p.get('cage') or p.get('chains') or (slot and p.get('bench')):return p
     # Extra quarterbacks and other off-position cards retain the edition's
     # visible power, using a trigger and bonus usable in the assigned slot.
     alternate={'QB':dict(goal=3,range=8,velocity=5),

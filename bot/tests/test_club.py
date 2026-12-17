@@ -376,7 +376,8 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
                                'legend:mai':'Triple Crown','legend:dootmean':'All-Time',
                                'legend:gunslinger':'Champion','legend:sparks':'2× Champion',
                                'legend:reaper':'Rookie of the Year','legend:bullfrog':'PubSmasher',
-                               'legend:world':'Never Miss a Pug','legend:sandal':'Sandals','legend:yac':'YAC God'})
+                               'legend:world':'Never Miss a Pug','legend:sandal':'Sandals','legend:yac':'YAC God',
+                               'legend:flavor':'Flavortown','legend:next':'Thank You Next','legend:fear':'In Memory'})
         self.assertFalse(any(k in stars for team in league.alltime.values() for k in team))
         me=await self.start()
         first=me['lineup'][0]
@@ -499,6 +500,59 @@ class ClubTest(unittest.IsolatedAsyncioTestCase):
         seller=(await self.call(path='state'))['me']
         self.assertIn('gear:shell:royal',seller['items'])
         self.assertNotIn(str(regular),seller['gear'])
+
+    async def test_showtime_and_out_of_position(self):
+        expected={'edenup':('Eden','WR',93),'mr200':('Eden','WR',90),'frames':('Eden','WR',91),
+                  'sealer':('Seen','RB',95),'kreck':('Kreck','RB',96),'tasmanian':('DEVIL','WR',93),
+                  'flavor':('Resp','OL',99),'tech':('Bloopy','WR',96),'next':('Quan','WR',99),
+                  'fear':('Fear','FLEX',99),'storm':('ColeWorld','QB',93),'jd11':('MvP','WR',92)}
+        catalog=await self.call(path='catalog')
+        cards=catalog['cards']
+        self.assertEqual(cards['legend:glitch']['teams'],['spartans'])
+        self.assertEqual(cards['legend:glitch']['team'],'spartans')
+        self.assertEqual(cards['legend:sealer']['team'],'shinigami')
+        self.assertEqual(cards['legend:tech']['team'],'san-diego-samurai')
+        self.assertEqual(cards['legend:jd11']['num'],11)
+        self.assertEqual(cards['legend:kreck']['num'],1)
+        self.assertEqual(cards['legend:next']['num'],18)
+        self.assertEqual(cards['legend:storm']['edition'],'Captain America')
+        self.assertEqual(cards['legend:storm']['signature'],'Mjolnir')
+        self.assertEqual(cards['legend:fear']['teams'],[])
+        philly=catalog['teams'][cards['legend:kreck']['team']]
+        self.assertEqual((philly['name'],philly['logo']),('Philly Cheesesteaks','/club/art/philly.svg'))
+        self.assertNotIn(philly['id'],catalog['current'])
+        self.assertNotIn(philly['id'],catalog['alltime'])
+        self.assertEqual([cards[k]['role'] for k in ['I:coleworld','I:mvp','event:quan']],['WR','QB','QB'])
+        trials={'champions':'shinigami','breakout':'mambas','oop':'pink-kangaroos','tribute':'pink-kangaroos'}
+        for preset,home in trials.items():
+            request=dict(mode='seven',sevens=BOOK['version'],kind='demo',home=home,team='fang',showcase=preset)
+            uid=self.club.arena.enter('',request)
+            frame=self.club.arena.games[uid].view(0,True)
+            self.assertEqual(frame['sides'][0]['cards'],catalog['showcases'][preset][home])
+        for tag,(name,pos,ovr) in expected.items():
+            key='legend:'+tag
+            c=cards[key]
+            self.assertEqual((c['name'],c['pos'],c['ovr'],c['foil']),(name,pos,ovr,tag))
+            self.assertEqual(c['series'],'Out of Position' if tag in ('storm','jd11') else 'Showtime')
+            self.assertEqual((c['season'],c['stats'],c['gp']),('special',{},0))
+            self.assertIn(c['signature'],catalog['playbook']['signatures'])
+            for team in catalog['alltime']:
+                previews=[catalog['showcases'][k][team] for k in trials]
+                self.assertEqual(sum(key in r for r in previews),1)
+                roster=next(r for r in previews if key in r)
+                slot=roster.index(key)
+                self.assertEqual('QB' if not slot else 'WR' if slot<4 else 'OL',c['role'])
+            # Exercise the real feature pool at the first roll of this
+            # card's band. No special odds or second feature roll.
+            band=next(i for i,(lo,hi) in enumerate(s.PACK_BANDS) if lo<=ovr<=hi)
+            def choose(pool):
+                self.assertIn(key,pool)
+                return key
+            for pack in s.PACKS.values():
+                self.assertGreater(pack['weights'][band],0)
+                with patch.object(s.RNG,'randrange',return_value=sum(pack['weights'][:band])), \
+                     patch.object(s.RNG,'choice',side_effect=choose):
+                    self.assertEqual(s.draw_pack(league,pack)[-1],key)
 
     async def test_event_cards_in_packs_and_exhibition(self):
         expected={'jbx':(96,'QB','Halloween MVP'),'quan':(94,'QB','Minions Edition'),

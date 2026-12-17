@@ -276,7 +276,10 @@ const SevensIsland=(()=>{
       const initial=!g;
       if(m.stage==='live'&&g?.stage==='set')sound('snap');
       if(m.stage==='live'&&m.ball&&!g?.ball)sound('pass');
-      if(m.stage==='review'&&g?.stage==='live')sound(m.last.points===2?'score':m.last.points?'catch':'end');
+      if(m.stage==='review'&&g?.stage==='live'){
+        sound(m.last.points===2?'score':m.last.points?'catch':'end');
+        if(m.last.owner===m.wr&&SevensSpotlight.isCSN(sides[m.wr].look))sound('csn');
+      }
       if(initial||m.rep!==g.rep)route=[];
       if(m.stage==='live')route.push(m.p[m.wr]);
       g=m;stamp=performance.now();

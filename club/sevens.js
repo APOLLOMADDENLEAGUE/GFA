@@ -4,7 +4,10 @@ const Sevens=(()=>{
   const foilCache={},$s=q=>root.querySelector(q),assist=()=>localStorage.getItem('sv-assist')==='1';
   const volume=()=>localStorage.getItem('sv-muted')!=='1';
   const setAssist=on=>localStorage.setItem('sv-assist',on?'1':'0');
-  const toggleVolume=()=>localStorage.setItem('sv-muted',volume()?'1':'0');
+  const toggleVolume=()=>{
+    localStorage.setItem('sv-muted',volume()?'1':'0');
+    if(!volume())SevensSpotlight.stopChant();
+  };
   let rules='',lockSlot=null,penalties=false;
   const iconPaths={
     community:'M12 21H2V17Q7 11 12 17V21M7 12A4 4 0 1 1 7.01 12M15 21H22V16Q19 13 15 14M17 11A4 4 0 1 0 14 5',
@@ -29,7 +32,8 @@ const Sevens=(()=>{
   };
   const icon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="${iconPaths[k]}"/></svg>`;
   const B=(a,t,v='',cls='')=>`<button type="button" data-s="${a}" data-v="${esc(v)}" class="${cls}">${t}</button>`;
-  const previews={sideline:"Matteh + Sebb + Icczz + BonillaX",rift:"The Spot + Double Dash",dev:"Creator + Limit Break",world:"ColeWorld",eclipse:'100 MvP + Death & DongFrog',gunslinger:'Gunslinger + Sparks',jipper:'Jiffer + Sparks',shaq:'Shaq + Mai & Dootmean',
+  const previews={oop:'ColeWorld QB + MvP WR',champions:'Kreck + Seen',tribute:'Fear • In Memory',breakout:'Mr 200 + DEVIL + Bloopy',
+    sideline:"Matteh + Sebb + Icczz + BonillaX",rift:"The Spot + Double Dash",dev:"Creator + Limit Break",world:"ColeWorld",eclipse:'100 MvP + Death & DongFrog',gunslinger:'Gunslinger + Sparks',jipper:'Jiffer + Sparks',shaq:'Shaq + Mai & Dootmean',
     mvp:'MvP + Mai & Dootmean',turkey:'Icczz • No Feast No Peace',halloween:'JBX • Samhain Syndicate',
     jbx:'JBX + Kenny',quan:'Quan QB + Kenny'};
   const owned=()=>me?.favorite;
@@ -43,6 +47,7 @@ const Sevens=(()=>{
       const Audio=window.AudioContext||window.webkitAudioContext;
       if(!Audio)return;
       audio??=new Audio();if(audio.state==='suspended')audio.resume().catch(()=>{});
+      if(event==='csn')return SevensSpotlight.chant(audio,volume);
       const notes=({menu:[440,660],score:[392,523,659,784,1047,1318],snap:[125,230],pass:[480,600,720],catch:[285,398],end:[585,425,340],boot:[220,330,440,660,880]})[event]||[440];
       notes.forEach((freq,i)=>{
         const at=audio.currentTime+i*(event==='score'?.098:.06),osc=audio.createOscillator(),gain=audio.createGain();
@@ -77,8 +82,10 @@ const Sevens=(()=>{
     return Stadium.uniform(c.team,false,{},c.num,c.ovr,c.foil,c);
   }
   function featured(lead){
-    return ['legend:eclipse','I:csn','legend:scrim','legend:doom','legend:bench','legend:yac']
+    return ['legend:storm','legend:jd11','legend:frames','legend:sealer','legend:flavor','legend:tech',
+      'legend:eclipse','I:csn','legend:scrim','legend:doom','legend:bench','legend:yac']
       .filter(id=>id!==lead.editionId&&L.cards[id])
+      .slice(0,6)
       .map(id=>{
         const c=L.cards[id];
         return Stadium.uniform(c.team,false,{},c.num||c.ovr,c.ovr,c.foil,c);
@@ -88,7 +95,7 @@ const Sevens=(()=>{
     return `<div class="sv-help">
       ${SevensKeys.list()}<h3>Call the play</h3><p>Attack to the right. Pick a formation and a passing play, then drag from any receiver to redraw their route. Tap a pencil to start away from the player. Pick the play again to reset. Save keeps up to 24 plays on this device. Select Load to call one, or use Playbooks in the main menu to name and share your routes.</p>
       <h3>Throw or run</h3><p>Hold and drag toward the spot where you want the ball to land. Release to throw. Lead your receiver into open grass. A red target is out of range. Solo aiming briefly slows play. Enable tap throws to lead the nearest receiver automatically.</p>
-      <p>Steer with the thumbstick, arrows or movement keys. Cross the blue line to scramble. Sweep hands off to receiver 2 and Draw runs the QB. Every player has two dashes each snap. Tap Dash or press ${SevensKeys.label('dash')} for a short burst. Dashes follow your direction and do not prevent tackles. You can dash the target while the ball is in the air. Higher-rated teammates read chances to get open or chase a pass more often.</p>
+      <p>Steer with the thumbstick, arrows or movement keys. Cross the blue line to scramble. Sweep hands off to Kreck’s Philly Special card when he’s a receiver, or to receiver 2 otherwise. Draw runs the QB. Every player has two dashes each snap. Tap Dash or press ${SevensKeys.label('dash')} for a short burst. Dashes follow your direction and do not prevent tackles. You can dash the target while the ball is in the air. Higher-rated teammates read chances to get open or chase a pass more often.</p>
       <h3>Read the pressure</h3><p>A free rusher reduces accuracy. ${SevensKeys.label('away')} throws the ball away for an incompletion. On a pass, choose Secure (${SevensKeys.label('secure')}) to protect the ball, Attack (${SevensKeys.label('attack')}) to reach for it or Run (${SevensKeys.label('rac')}) for a faster turn upfield. Leave it on auto for a situational catch, including dives and toe taps.</p>
       <h3>Short formats and position lock</h3><p>Choose your format in Play now or Online. Sudden Death ends on the first touchdown. Red Zone Royale gives both sides a drive from the 20 each round. Position lock pairs an offensive and defensive role for the same slot.</p>
       <h3>Before the snap</h3><p>Send a receiver in motion to change the spacing. On defense, show one shell and switch to your real assignments at the snap. Private room hosts can enable offside and defensive pass interference.</p>
@@ -100,7 +107,9 @@ const Sevens=(()=>{
       <p>A touchdown scores six. Take a 33-yard PAT for one, or call a single play from the two. Conversion plays are untimed.</p>
       <h3>Game broadcast</h3><p>Online games start with the top three starters from each side and a coin toss. Solo games go straight to the kickoff. After Q2, Marrero and Aidan break down the first half.</p>
       <h3>Clock and overtime</h3><p>Four downs to gain 20 yards. Online quarters last one minute, solo quarters 45 seconds. The clock keeps running after an in-bounds tackle. Get out of bounds or use T/O to stop it. You have three timeouts per half. Snap within 12 seconds online or 16 solo. Delay costs five yards or half the distance. After a delay the next expiry snaps automatically. In OT both teams receive a kickoff and get a possession. If still tied, next score wins. Two timeouts each in OT.</p>
-      <h3>Earned abilities</h3><p>Signature powers and standard cards rated ${L.playbook.abilityOvr}+ OVR have an X under their feet. A silver X turns gold when a boost is ready and glows bright white when it activates. Each boost triggers automatically once per game. Pause to see progress.</p>
+      <h3>Earned abilities</h3><p>Signature powers and standard cards rated ${L.playbook.abilityOvr}+ OVR have an X under their feet. A silver X turns gold when a boost is ready and glows bright white when it activates. Most boosts trigger once per game. Pause to see progress.</p>
+      ${L.cards['legend:storm']?`<p><b>Captain America</b> • Complete three passes with ColeWorld at QB. Before each of the next two snaps, choose a lightning pass, a strike on the nearest rusher or a flying hurdle. Use the three buttons or the corresponding receiver keys.</p>
+      <p><b>With Frames</b> • Eden starts at 30 FPS. Each catch adds 10 FPS and one point to his playing attributes for that game. <b>Mr 200</b> • Get 200 receiving yards with that edition of Eden to power up his next target.</p>`:''}
       <p>Inspect a special card for its signature power. Signatures replace the standard pass, catch or rush ability. A special playing out of position gets a boost for its assigned role. Quarterbacks rated 96+ also earn Phantom.</p>
       <p><b>Cannon</b> • Three completions give the next pass 12 more yards of range and faster flight.<br><b>Phantom</b> • Rush for 20 yards at QB to burst through the next scramble with an afterimage.<br><b>High Point</b> • Two catches give that receiver more reach and a better shot in traffic on their next target.<br><b>Surge</b> • Get a sack with a lineman to shed faster next snap.</p>
       <h3>Shortcuts</h3><p>The context key breaks the huddle, snaps, sets defense, starts or stops each kick meter, runs, dashes with the ball or dives. Esc opens the menu. Online games keep running.</p></div>`;
@@ -196,16 +205,39 @@ const Sevens=(()=>{
       <h2>Starters</h2>${SevensSpotlight.links(me.lineup.map(id=>asset(id)?.card))}<div class="cards">${me.lineup.map(id=>card(asset(id).card,'asset',id)).join('')}</div>
       <h2>Bench</h2><div class="cards">${me.inventory.filter(a=>!me.lineup.includes(a.id)).map(a=>card(a.card,'asset',a.id)).join('')||'<p>No bench cards yet.</p>'}</div>`;
   }
+  // Each Eden edition has its own lineup. Resolve the button from the
+  // actual seven so an inspector never launches a different edition.
+  const trialTeams={champions:'shinigami',breakout:'mambas',tribute:'pink-kangaroos',oop:'pink-kangaroos'};
+  function trialFor(c){
+    if(!c.foil||screen!=='legends'||root?.hidden)return;
+    return Object.keys(trialTeams).find(key=>L.showcases[key]?.[trialTeams[key]]?.includes(c.id));
+  }
+  function tryStars(key){
+    const home=trialTeams[key]||(['shaq','eclipse'].includes(key)?'pink-kangaroos':'rat-pack');
+    if(!L.showcases[key]?.[home])return toast('Refresh Sevens to try that lineup.');
+    modal.close();
+    homeId=home;qb=key;rules='';lockSlot=null;paid=false;penalties=false;
+    return show('kickoff');
+  }
   function gallery(){
-    const all=Object.values(L.cards).filter(c=>c.foil);
-    function group(title,cards,tries){
+    const all=Object.values(L.cards).filter(c=>c.foil&&!SevensExchange.hidden(c));
+    function group(title,cards,tries,kind=''){
       if(!cards.length)return '';
-      return `<section class="sv-series"><h2>${title} <span>${cards.length} cards</span></h2>
+      return `<section class="sv-series${kind?' '+kind:''}"><h2>${title} <span>${cards.length} ${cards.length===1?'card':'cards'}</span></h2>
         <div class="sv-gallery">${cards.map(c=>card(c.id)).join('')}</div>
-        <div class="sv-row">${tries.filter(k=>L.showcases[k]).map(k=>B('try','Try '+previews[k],k)).join('')}</div></section>`;
+        ${tries.length?`<div class="sv-row">${tries.filter(k=>L.showcases[k]).map(k=>B('try','Try '+previews[k],k)).join('')}</div>`:''}</section>`;
     }
-    return `<p>Signature outfits stay on with any jersey. Tap a card to see its power. Select View model to watch the player move and preview power effects. An X means the card can earn a power. Every 100 OVR is one of one. Gold cleats start at 99 OVR.</p>
+    const swaps=all.filter(c=>c.series==='Out of Position');
+    return `<p>Tap a card to see its power. Choose View model to watch it in action, or try a lineup in a free exhibition.</p>
+      ${swaps.length?`<section class="sv-switch-pair">
+        <div class="sv-switch-copy"><h2>Out of Position</h2>
+          <p>ColeWorld takes the snap. MvP runs the route. Complete three passes to bring the storm down for two plays.</p>
+          ${L.showcases.oop?B('try','Try '+previews.oop,'oop','sv-main'):''}</div>
+        <div class="sv-gallery">${swaps.map(c=>card(c.id)).join('')}</div>
+      </section>`:''}
+      ${group('Showtime',all.filter(c=>c.series==='Showtime'),['champions','breakout','tribute'],'sv-showtime')}
       <div class="sv-row">${B('pack','Browse packs','','sv-main')+B('club','Auctions','market')}</div>
+      <p>Signature outfits stay on with any jersey. An X marks a power. Gold cleats start at 99 OVR. Every 100 OVR is one of one.</p>
       ${group(S.competitions.winter.sealed?'Ranked':'Ranked & Zero Below',Object.values(L.cards).filter(c=>c.drop&&!SevensExchange.hidden(c)),[])}
       ${S.competitions.winter.sealed?'<section class="sv-series"><h2>Zero Below · December 25</h2>'+SevensCompetition.mystery()+'</section>':''}
       ${group('Sideline',all.filter(c=>c.series==='Sideline'),['sideline'])}
@@ -318,6 +350,7 @@ const Sevens=(()=>{
   function show(page='home'){
     if(!root||root.hidden)return;
     SevensVenues.force?.(null);
+    if(page==='home'&&location.hash==='#specials')history.replaceState(null,'','#sevens');
     const keepY=page===screen?root.scrollTop:0;
     const rackY=page==='gear'&&preview?$s('.sv-styles')?.scrollTop:0;
     const focus=page==='gear'&&screen==='gear'?document.activeElement:null;
@@ -421,7 +454,7 @@ const Sevens=(()=>{
       case 'pack':return go('shopPacks');
       case 'sound':toggleVolume();sound('boot');return show(screen);
       case 'assist':setAssist(!assist());return show(screen);
-      case 'try':homeId=v==='shaq'||v==='eclipse'?'pink-kangaroos':'rat-pack';qb=v;paid=false;return show('kickoff');
+      case 'try':return tryStars(v);
       case 'road':road=!road;return show('gear');
       case 'pose':runPreview=!runPreview;return show('gear');
       case 'slot':slot=v;preview=null;if(v==='plate')runPreview=true;return show('gear');
@@ -472,6 +505,7 @@ const Sevens=(()=>{
     if(!root)install();
     if(!root.hidden)return;
     modal.close();root.hidden=false;document.body.classList.add('sv-open');
+    if(dest==='legends')return show('legends');
     if(location.hash!=='#sevens')history.pushState(null,'','#sevens');
     if(dest==='resume')return join('resume');
     if(dest==='islandResume')return island(true);
@@ -524,5 +558,5 @@ const Sevens=(()=>{
   document.addEventListener('visibilitychange',version);
   setInterval(sync,180000);
   document.addEventListener('visibilitychange',sync);
-  return {open,close,foilArt};
+  return {open,close,foilArt,trialFor,tryStars};
 })();

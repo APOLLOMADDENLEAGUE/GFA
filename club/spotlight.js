@@ -8,6 +8,37 @@ const SevensSpotlight=(()=>{
     const id=(name||'').toLowerCase().replace(/^\[300\]/,'').replace(/[^a-z0-9]/g,'');
     return ({spxrks:'sparks',chazz:'csn',deion:'deionsandals'})[id]||id;
   };
+  const isCSN=id=>canon(L.cards[id]?.name)==='csn';
+  // A single layered C–S–N crowd call, decoded once per page. Loading and
+  // playback are optional so a blocked audio request can never stall a game.
+  let recording,chantSerial=0,playing;
+  function crowd(ctx){
+    if(!ctx?.decodeAudioData||typeof fetch!=='function')return;
+    return recording??=fetch('art/csn-chant.mp3?v=1').then(r=>{
+      if(!r.ok)throw Error();
+      return r.arrayBuffer();
+    }).then(data=>ctx.decodeAudioData(data)).catch(()=>{recording=null});
+  }
+  function stopChant(){
+    chantSerial++;
+    if(playing)playing.stop();
+    playing=null;
+  }
+  async function chant(ctx,volume){
+    if(!volume?.()||!ctx)return;
+    stopChant();
+    const serial=chantSerial;
+    try{
+      const buffer=await crowd(ctx);
+      if(!buffer||ctx.state!=='running'||serial!==chantSerial||!volume())return;
+      const voice=ctx.createBufferSource(),level=ctx.createGain();
+      voice.buffer=buffer;
+      level.gain.value=.2;
+      voice.connect(level).connect(ctx.destination);
+      voice.onended=()=>{if(playing===voice)playing=null};
+      voice.start();playing=voice;
+    }catch{} // The audio context can be interrupted on mobile.
+  }
   const pairs=[
     ['lunar','csn','Moonshot'],['gunslinger','dootmean','Quick release'],['mvp','mai','Crown jewels'],
     ['shaq','sparks','Rip current'],['matteh','death','Final whistle'],['jipper','sebb','Peak season']
@@ -567,9 +598,19 @@ const SevensSpotlight=(()=>{
     const groups=sides.map(s=>chemistry(s.cards)),rival=rivalry(groups),desk=journalist(groups,kits);
     const reduce=quiet(),venue=SevensVenues.info();
     let cue,duo,offscreen,alreadyLinked=false,opened=false;
+    let lastCatch=0;
+    if(volume?.()&&sides.some(s=>s.cards.some(isCSN)))crowd(audioContext?.());
     const shown=new Set();
     function observe(g,old){
       desk.observe(g,old);
+      // A possession catch or touchdown can go straight to the whistle.
+      // Use the original receiver even when a pitch later changes the runner.
+      const reception=g.catchId==null?g.catch&&!old?.catch:g.catchId>lastCatch;
+      if(g.catchId>lastCatch)lastCatch=g.catchId;
+      if(old&&reception&&!g.returning){
+        const slot=g.catchSlot??g.catchFx?.slot??g.runner;
+        if(isCSN(sides[g.attack].cards[slot]))chant(audioContext?.(),volume);
+      }
       if(g.stage==='live'){
         if(old?.stage!=='live'){
           shown.clear();alreadyLinked=false;duo=cue=null;
@@ -633,5 +674,5 @@ const SevensSpotlight=(()=>{
     }
     return {observe,entrance,paint,rival,desk,exportReel:(host,list)=>exportReel(host,list,sides,kits)};
   }
-  return {links,create,exportReel};
+  return {links,create,exportReel,isCSN,chant,stopChant};
 })();

@@ -1,0 +1,24 @@
+/* Three pre-snap Mjolnir choices share the regular play-call tray. */
+.sv-storm-pick .sv-controls,.sv-storm-pick .sv-desk{gap:4px}
+.sv-storm-pick .sv-controls{padding-block:4px 7px}
+.sv-storm-pick .sv-hint{color:#95eaff}
+.sv-hammer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#sevens .sv-controls .sv-hammer button{
+  min-height:36px;padding:4px 3px;font-size:clamp(14px,1.8vw,17px);letter-spacing:.02em;
+  color:#bcf2ff;background:linear-gradient(#1c4168,#102448);border-color:#4588b4
+}
+#sevens .sv-controls .sv-hammer button.is-chosen{
+  color:#062444;background:linear-gradient(#e3feff,#64dcff);
+  border-color:#e4ffff;box-shadow:0 2px #2399bd,inset 0 -2px #45bee4;text-shadow:none
+}
+.sv-hammer kbd{font:700 12px/1 monospace;padding:2px 4px;border:1px solid currentColor;margin-left:.55em;border-radius:3px}
+@media (pointer:coarse),(max-width:760px),(max-height:540px){.sv-hammer kbd{display:none}}
+@media (max-width:680px) and (orientation:portrait){
+ #sevens .sv-field.sv-storm-pick.is-calling{grid-template-rows:65px minmax(0,1fr) 192px}
+ #sevens .sv-field.sv-storm-pick:has(.sv-runes){grid-template-rows:65px minmax(0,1fr) 232px}
+ .sv-storm-pick .sv-desk>.sv-choice{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media (orientation:landscape) and (max-height:540px){
+ #sevens .sv-controls .sv-hammer button{min-height:34px;padding:3px 0;font-size:13px}
+ .sv-storm-pick .sv-hammer{gap:3px}
+}

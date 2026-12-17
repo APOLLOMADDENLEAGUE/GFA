@@ -666,3 +666,56 @@ dialog.sv-inspect{max-width:min(94vw,746px)}
 .sv-illustrated .sv-figure canvas{image-rendering:auto}
 #sevens .sv-names button{flex:1;min-width:0;text-align:left;padding:3px 0;min-height:26px;font:inherit;color:inherit;text-decoration:underline;text-decoration-color:#a2c0f57a;text-underline-offset:3px;background:none;border:0;box-shadow:none;overflow-wrap:anywhere}
 #sevens .sv-names button:is(:focus-visible,:hover){color:#8effea;text-decoration-color:currentColor}
+
+/* Showtime and Out of Position keep the same image window and stat line as
+   older editions. The metallic edge picks up the player's signature color. */
+.card.foil:is([data-series="Showtime"],[data-series="Out of Position"]){
+ --metal:linear-gradient(128deg,#10172a 2%,var(--shine) 11%,white 15%,var(--shine) 21%,#2b3157 37%,var(--shine) 49%,white 55%,var(--shine) 62%,#191d3f 79%,var(--rim) 95%);
+ box-shadow:inset 0 0 0 1px var(--rim)
+}
+.card.foil:is([data-series="Showtime"],[data-series="Out of Position"]):before{border-color:#101125;background:linear-gradient(135deg,var(--rim),#2b3550 30%,var(--shine) 65%,#f7fdff)}
+.card.foil:is([data-series="Showtime"],[data-series="Out of Position"]) .identity{border-color:var(--rim);background:linear-gradient(172deg,color-mix(in srgb,var(--shine) 20%,#151d35),#080a1a 72%)}
+.card.foil:is([data-series="Showtime"],[data-series="Out of Position"]) .traits{border-color:color-mix(in srgb,var(--shine) 50%,transparent)}
+.card.foil:is([data-series="Showtime"],[data-series="Out of Position"]) .rating{color:#fff}
+.card.foil[data-series="Out of Position"]{
+ --metal:linear-gradient(122deg,#14315e,#2ef5ff 14%,#fff 25%,#1595f0 46%,#fff 48% 52%,#cd183d 54%,#ff4760 74%,#ffdfd3 87%,#8a1839);
+}
+.card.foil-storm .identity b{font-size:10.9cqw}
+.card.foil-kreck .identity small{font-size:5.15cqw;letter-spacing:.045em}
+.card.foil-fear{--rim:#fdf1cf}
+.card.foil-fear .rating small{font-size:5.7cqw}
+.card.foil-fear .identity b:before,.card.foil-fear .identity b:after{
+ width:12cqw;height:5.5cqw;margin-bottom:1cqw;transform:none;
+ clip-path:polygon(0 0,75% 12%,100% 100%,54% 93%,37% 74%,64% 74%,21% 55%,12% 42%,51% 44%,6% 23%);
+ background:linear-gradient(#fff,#ffe39c)
+}
+.card.foil-fear .identity b:after{transform:scaleX(-1)}
+.card.foil-fear:after{animation:none!important}
+.card.foil-fear .sv-hall b{color:#fff6db}
+.card.foil .sv-edition-tag{
+ position:absolute;z-index:3;bottom:27.4%;right:5%;padding:.7cqw 2cqw .7cqw 4cqw;
+ clip-path:polygon(8% 0,100% 0,100% 100%,0 100%);background:var(--rim);color:#09142d;
+ font:900 4.75cqw/1.1 var(--title);letter-spacing:.04em;text-transform:uppercase
+}
+.card.foil-sealer .sv-edition-tag{background:#ffe39c}
+@media(min-width:880px){.sv-showtime .sv-gallery{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.sv-switch-pair{
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.27fr);align-items:center;
+ gap:clamp(16px,4vw,46px);padding:clamp(16px,3.5vw,36px);margin:20px 0 28px;
+ border:1px solid #556d92;border-radius:12px;box-shadow:0 5px #060c20;
+ background:linear-gradient(115deg,#101e37 5%,#1019329c 52%,transparent 52%),
+   linear-gradient(115deg,transparent 49%,#8eefff35 49% 50%,transparent 50% 51%,#ddfeff1f 51% 52%,transparent 52%),
+   radial-gradient(circle at 90% 55%,#a52749,transparent 32%),radial-gradient(circle at 56% 60%,#085e93,#151a38 65%)
+}
+.sv-switch-pair .sv-gallery{grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:clamp(10px,1.8vw,20px)}
+.sv-switch-pair .card{min-width:0}
+.sv-switch-pair h2{margin:0;font:italic 900 clamp(32px,5vw,53px)/.94 var(--title);text-transform:uppercase;text-wrap:balance}
+.sv-switch-pair p{margin:15px 0 18px;color:#d9e5f8;font-size:clamp(15px,1.8vw,17px)}
+#sevens .sv-switch-pair button.sv-main{width:100%;font-size:clamp(16px,2.2vw,20px)}
+@media(max-width:650px){
+ .sv-switch-pair{grid-template-columns:minmax(0,1fr);gap:12px}
+ .sv-switch-pair .sv-switch-copy{display:contents}
+ .sv-switch-pair .sv-gallery{grid-row:2}
+ .sv-switch-pair h2{font-size:clamp(26px,8vw,36px)}
+ .sv-switch-pair p{margin:0;line-height:1.35}
+}

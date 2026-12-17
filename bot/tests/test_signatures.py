@@ -74,9 +74,9 @@ class Broadcast(unittest.TestCase):
 class SignatureTests(unittest.TestCase):
     def test_all_cards_eligible_activate_once_and_visible_to_both(self):
         foils={k:c for k,c in league.cards.items() if c.get('foil')}
-        self.assertEqual(len(foils),39)
+        self.assertEqual(len(foils),51)
         self.assertEqual({k for k,c in foils.items() if c.get('signature')},set(POWERS))
-        self.assertEqual(len(set(c['signature'] for c in foils.values() if 'signature' in c)),28)
+        self.assertEqual(len(set(c['signature'] for c in foils.values() if 'signature' in c)),40)
         self.assertEqual({k for k,c in league.cards.items() if c['speed']==100},{'legend:chazz','legend:glitch'})
         self.assertEqual({k for k in POWERS if k.startswith('event:')},{'event:'+k for k in ('jbx','quan','icczz','jipper','dongfrog')})
         for k,c in foils.items():
@@ -86,7 +86,10 @@ class SignatureTests(unittest.TestCase):
                 roster=next(s['fang'] for s in league.showcases.values() if key in s['fang'])
                 g=match(roster)
                 i=next(j for j,c in enumerate(g.cards[0]) if c['id']==key)
-                s=int(i>=4 or p.get('cage',False))
+                # With Frames is a continuous catch bonus, not a charge
+                # to spend. Its progression is tested in test_legends_drop.
+                if p.get('frames'):continue
+                s=int(i>=4 or p.get('cage',False) or p.get('lockdown',False))
                 name=p['name']
                 g.earn(s,i,name,99)  # No progress on a kickoff.
                 self.assertEqual(g.progress_for(s,i,name),0)

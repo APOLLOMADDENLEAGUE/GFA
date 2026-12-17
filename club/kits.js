@@ -231,7 +231,7 @@ const SevensKit=(()=>{
     const {gloves,sleeves,cleats}=u.dyes||{};
     return [null,u.kit,u.band,u.pants,sleeves||'#202038',gloves||'#f5f6ff',u.goldCleats?'#ffba18':cleats||u.accent,u.art?.cape];
   }
-  // Ten 10×16 athletic block glyphs. Clipped corners and open counters stay
+  // Ten 10×16 athletic block digits and a chest star. Open counters stay
   // legible in the locker at any browser zoom without loading another font.
   const zero='2 0 8 0 10 2 10 14 8 16 2 16 0 14 0 2';
   const topHole='3 3 7 3 7 6.5 3 6.5';
@@ -245,12 +245,13 @@ const SevensKit=(()=>{
     ['0 2 2 0 9 0 9 3 3 3 3 6 8 6 10 8 10 14 8 16 2 16 0 14','3 9 7 9 7 13 3 13'],
     ['0 0 10 0 10 3 5 16 1.5 16 6.6 3 3 3 3 5 0 5'],
     ['0 2 2 0 8 0 10 2 10 6.5 8.5 8 10 9.5 10 14 8 16 2 16 0 14 0 9.5 1.5 8 0 6.5',topHole,'3 9.5 7 9.5 7 13 3 13'],
-    ['0 2 2 0 8 0 10 2 10 14 8 16 1 16 1 13 7 13 7 9.5 2 9.5 0 7.5',topHole]
+    ['0 2 2 0 8 0 10 2 10 14 8 16 1 16 1 13 7 13 7 9.5 2 9.5 0 7.5',topHole],
+    ['5 0 6.4 5.8 10.6 6.1 7.1 9.9 8.6 16 5 12.3 1.4 16 2.9 9.9 -.6 6.1 3.6 5.8']
   ];
   // A single reusable ink mask. Alpha is the whole print and red is its
   // interior. Each cell includes a one-unit seam around the digit.
   let inkMask;
-  const density=6,pitch=13,maskWidth=10*pitch*density;
+  const density=6,pitch=13,maskWidth=glyphs.length*pitch*density;
   function stencil(){
     if(inkMask)return inkMask;
     const c=buffer(maskWidth,18*density).getContext('2d',{willReadFrequently:true});
@@ -361,7 +362,7 @@ const SevensKit=(()=>{
       img.onload=()=>{
         const tasks=entry.jobs;entry.jobs=null;
         if(img.naturalWidth!==(run?896:1024)||img.naturalHeight!==(run?448:1024))return;
-        entry.image=img;
+        entry.image=id==='live'?SevensEditions.broadcaster(img,run):img;
         for(const fn of tasks)fn();
       };
       img.onerror=()=>{entry.jobs=null};
@@ -391,7 +392,7 @@ const SevensKit=(()=>{
   const uniforms=new Map(),actionSize=256,runSize=224;
   function identity(u,id,flip){
     if(u.art)return id;
-    return [id,u.blank?'':u.num,flip?1:0,u.look,u.accent,u.gear?.shell,u.gear?.visor,u.gear?.mask,u.gear?.plate,u.gear?.towel,...arm(u,'left'),...arm(u,'right'),...colors(u)].join('|');
+    return [id,u.outfit,u.surge||0,u.blank?'':u.num,flip?1:0,u.look,u.accent,u.gear?.shell,u.gear?.visor,u.gear?.mask,u.gear?.plate,u.gear?.towel,...arm(u,'left'),...arm(u,'right'),...colors(u)].join('|');
   }
   // Mark pigment bands once per source tile, independent of team, player
   // number and gear. Revisiting a pose only needs a palette lookup.
@@ -436,14 +437,74 @@ const SevensKit=(()=>{
     return [sideDye('gloves')||(!u.gear?.[side+':gloves']&&u.dyes?.gloves)||'#f5f6ff',
       sideDye('sleeves')||(!u.gear?.[side+':sleeves']&&u.dyes?.sleeves)||(active?'#d79564':'#202038'),active?ink:''];
   }
-  function dye(data,src,tones,near,far,i,run,s){
+  // Cloth stripes sit beneath the printed number. Each is clipped by the
+  // artist's material masks, so a moving hand, glove or football stays clear.
+  function weave(tag,m,x,y){
+    if(m===4){
+      if(tag==='edenup')return (y+Math.abs((x+(Math.floor(y/8)%2)*5)%10-5))%8<1.9;
+      if(tag==='mr200')return (Math.floor(x/5)+Math.floor(y/5))%2===0;
+      if(tag==='frames')return y%15<3||x%16<3&&y%15<8;
+      if(tag==='flavor'||tag==='tasmanian')return y%43>27+10*Math.sin(x*.62+Math.sin(y*.2));
+      if(tag==='tech')return y%13<2||y%13>10;
+      if(tag==='next')return (x+y*.68)%18<3;
+      return y%36<4||y%36>29;
+    }
+    if(tag==='jd11')return (x+y*.76)%43<5||(x+y*.76)%43>40;
+    if(tag==='tech'||tag==='frames')return (Math.round(x/8)*8+y*.6)%49<3;
+    if(tag==='mr200')return x%48<4;
+    if(tag==='kreck'||tag==='fear'||tag==='sealer')return y%48<3;
+    if(tag==='flavor')return y%52>42+8*Math.sin(x*.5);
+    return (x+y*.61)%49<3;
+  }
+  // Cuff centres and the top seam of the vertical red and white panels.
+  // The waist follows each action instead of painting stripes on the arms.
+  const captainSeams=[
+    [132,82,0,84,126,172,125],[148,99,29,128,153,189,154],[128,91,5,118,105,174,105],
+    [125,85,-6,48,58,193,74],[121,86,8,90,104,205,39],[117,91,1,140,38,171,43],
+    [136,88,-7,67,118,184,40],[100,97,23,32,92,204,107],[138,93,36,200,78,222,85],
+    [147,132,61,220,117,219,129],[130,76,-10,42,91],[124,91,3,91,137,162,33],
+    [166,117,60,222,90],[139,103,24,68,105,169,111],[147,81,25,109,91,182,97],[141,78,27,108,111,182,102]
+  ];
+  const carrySeams=[[144,115,1],[150,115,3,86,162]];
+  function captainInks(run,i){
+    const [x0,y0,deg,x1,y1,x2,y2]=(run?carrySeams[i-5]:captainSeams[i])||[];
+    const cs=Math.cos(deg*rad),sn=Math.sin(deg*rad),step=run?22:7;
+    const white=palette('#f3f6ff'),red=palette('#eb1935'),shadow=palette('#05204b'),shine=palette('#4078af');
+    return (m,x,y)=>{
+      if(m===4){
+        if(run&&i===3)return x>108?red:white;
+        const r=run?52:16;
+        return (x-x1)**2+(y-y1)**2<r*r||(x-x2)**2+(y-y2)**2<r*r?red:white;
+      }
+      const a=x-x0,b=y-y0,across=a*cs+b*sn,down=b*cs-a*sn;
+      if(down>0&&down<4.1*step&&Math.abs(across)<3.5*step)
+        return Math.round(across/step)%2?red:white;
+      const w=run?17:6,dy=(y%(w*.7))/w;
+      const dx=(x/w+.5*Math.floor(y/(w*.7)))%1-.5;
+      const arc=dy+dx*dx*1.15;
+      return arc>.64?shadow:arc>.50?shine:null;
+    };
+  }
+  function dye(data,src,tones,near,far,i,run,s,outfit){
+    const mail=outfit==='storm'&&captainInks(run,i);
+
     const ramps=tones.map(hex=>hex&&palette(hex));
     const {pixels,material,index,light}=src;
     const arms=[near,far].map(([gloves,sleeves,tattoo])=>[palette(sleeves),palette(gloves),tattoo]);
     const ink=palette('#211433');
     data.set(pixels);
     for(let p=0;p<material.length;p++){
-      const m=material[p];if(!m)continue;
+      const m=material[p];
+      // On the skill sheet the boot shafts are dark neutral fabric.
+      if(!m){
+        if(mail&&(run?i===1:(p>>8)>134)){
+          const a=p*4,r=pixels[a],g=pixels[a+1],b=pixels[a+2];
+          if(pixels[a+3]&&b>g&&b>r&&r>g&&b>23){
+            data[a]=r*1.95;data[a+1]=g*.56;data[a+2]=b*.78;
+          }
+        }
+        continue;
+      }
       const a=p*4,k=index[p]*3;
       let ramp=ramps[m],shine=light[p]/211;
       if(m===4||m===5){
@@ -454,6 +515,12 @@ const SevensKit=(()=>{
           ramp=ink;shine*=.25;
         }
       }
+      if(mail&&(m===1||m===4)){
+        ramp=mail(m,p%s,Math.floor(p/s))||ramp;
+      }else if(outfit&&(m===1||m===4)){
+        const scale=run?.30:1;
+        if(weave(outfit,m,(p%s)*scale,Math.floor(p/s)*scale))ramp=ramps[2];
+      }
       for(let j=0;j<3;j++)data[a+j]=ramp[k+j]+(255-ramp[k+j])*shine;
     }
   }
@@ -461,8 +528,10 @@ const SevensKit=(()=>{
   // print onto the chest and preserve the painted fabric's folds and light.
   function print(data,src,u,s,fit,flip){
     if(!fit||u.blank||!/^\d{1,2}$/.test(u.num))return;
-    const [cx,cy,width,h,angle]=fit,cs=Math.cos(angle*rad),sn=Math.sin(angle*rad);
-    const ink=stencil(),chars=String(u.num),count=chars.length;
+    const [cx,cy,w,height,angle]=fit,cs=Math.cos(angle*rad),sn=Math.sin(angle*rad);
+    const crest=u.outfit==='storm';
+    const width=crest?w*2.35:w,h=crest?height*1.35:height;
+    const ink=stencil(),chars=crest?[10]:String(u.num),count=chars.length;
     const rgb=parseInt(u.kit.slice(1),16);
     const pale=((rgb>>16)*.299+(rgb>>8&255)*.587+(rgb&255)*.114)>166;
     const face=pale?[18,22,38]:[255,253,246],edge=pale?[255,254,247]:[19,16,33];
@@ -507,13 +576,13 @@ const SevensKit=(()=>{
     const fit=run?runningDigits[id]?.[i-5]:digits[id]?.[i];
     const marking=fit&&!u.blank?'|'+u.num+'|'+Number(!!flip):'';
     const near=arm(u,far?'left':'right'),other=arm(u,'left');
-    const k=run?id+'r'+i+tones.join('|')+([3,6].includes(i)?near.join('|'):'')+marking:tag+'a'+i;
+    const k=run?id+'r'+i+(u.outfit||'')+tones.join('|')+([3,6].includes(i)?near.join('|'):'')+marking:tag+'a'+i;
     if(uniforms.has(k))return uniforms.get(k);
     const s=run?runSize:actionSize,edge=run?0:18;
     const b=buffer(s+2*edge,s+2*edge),c=b.getContext('2d',{willReadFrequently:true});
     const data=c.createImageData(s,s);
     const src=template(img,id,i,run,s);
-    dye(data.data,src,tones,near,other,i,run,s);
+    dye(data.data,src,tones,near,other,i,run,s,u.outfit);
     print(data.data,src,u,s,fit,flip);
     c.putImageData(data,edge,edge);
     if(!run){
@@ -523,7 +592,8 @@ const SevensKit=(()=>{
       const [x,y,size,tilt]=hats[id][i];
       // The action art already contains flowing hair. Avoid drawing a
       // second ponytail over the illustrated motion of the first.
-      helmets.draw(c,{...u,model:'',look:u.look==='prism'?'prism':''},x,y,size,tilt*rad);
+      if(u.outfit)SevensEditions.head(c,u,x,y,size,tilt*rad,helmets);
+      else helmets.draw(c,{...u,model:'',look:u.look==='prism'?'prism':''},x,y,size,tilt*rad);
     }
     return remember(uniforms,k,b,104);
   }
@@ -583,7 +653,8 @@ const SevensKit=(()=>{
     if(art){
       const [width,height,px,py]=art.head;
       joint(4,23+neck,headY,nod,width,height,px,py);
-    }else helmets.draw(c,u,25+neck,headY-19,53*Math.sqrt(bulk),nod*rad);
+    }else if(u.outfit)SevensEditions.head(c,u,25+neck,headY-19,53*Math.sqrt(bulk),nod*rad,helmets);
+    else helmets.draw(c,u,25+neck,headY-19,53*Math.sqrt(bulk),nod*rad);
     return !(art?.cape&&!parts&&pending);
   }
   const offsets=[
@@ -598,6 +669,7 @@ const SevensKit=(()=>{
     const img=sheet(id,run);
     if(!u.art||u.art.cape)init();
     if(!img||(!u.art&&!helmets?.loaded()))return false;
+    if(u.outfit==='storm'&&u.awake)u={...u,surge:1+(Math.floor(Date.now()/93)%2)};
     const tag=identity(u,id,flip),f=(Math.floor(t*2)%16+16)%16;
     c.imageSmoothingEnabled=true;
     if(kicking){

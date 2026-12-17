@@ -156,6 +156,10 @@ def catalog(season,archive,champions):
     for rows in archive['standings'].values():
         for r in rows:team(r['team'])
     for name in archive['logos']:team(name)
+    # Kreck's NGL uniform is available to Club without inventing a GFA
+    # league record, a current roster, or a seven-player exhibition team.
+    teams['philly-cheesesteaks']=dict(id='philly-cheesesteaks',name='Philly Cheesesteaks',
+        logo='/club/art/philly.svg',color='#00564e',trim='#ffac32',current=False)
     cards={}
     portraits={k.casefold():'/'+v for k,v in season.get('playerPortraits',{}).items()}
     for p in season['players']:
@@ -300,7 +304,7 @@ def legends(cards):
     # Commissioner prints are standalone cards, never league records.
     for tag,name,pos,team,edition,brand,ovr,skill,speed,defense in [
         ('spot','Dootmean','WR','ghost','The Spot','Spot Bot',100,100,99,98),
-        ('glitch','Jimmy Numbers','WR','apollo','Glitch 1.1','System Error',90,91,100,82),
+        ('glitch','Jimmy Numbers','WR','spartans','Glitch 1.1','Spartans',90,91,100,82),
         ('chazz','Chazz','WR','apollo','Double Dash Demon','Apollo',92,94,100,88),
         ('world','ColeWorld','WR','pink-kangaroos','Never Miss a Pug','Epic Games Playtest',99,99,97,99),
         ('sandal','Deion Sandals','DL','ghost','Sandals','Sole Crusher',99,99,92,99),
@@ -318,6 +322,29 @@ def legends(cards):
                         pos=pos,role=role(pos),season='special',
                         edition=edition,brand=brand,foil=tag,series='Sideline' if tag in ('scrim','doom','bench','yac') else 'Rift',source='Sevens • '+brand,
                         gp=0,stats={},ovr=ovr,skill=skill,speed=speed,**{'def':defense})
+    # Pack-eligible signature editions. Grade boosts earned during a game
+    # belong to that game alone. Fear's tribute has no team affiliation.
+    for tag,name,pos,team,edition,brand,ovr,skill,speed,defense in (
+        ('edenup','Eden','WR','mambas','Eden ’em up','Mambas',93,95,94,90),
+        ('mr200','Eden','WR','mambas','Mr 200','Mambas',90,91,93,86),
+        ('frames','Eden','WR','mambas','With Frames','Mambas',91,92,92,89),
+        ('sealer','Seen','RB','shinigami','Game Sealer','Shinigami Champion',95,93,96,99),
+        ('kreck','Kreck','RB','philly-cheesesteaks','NGL MVP Champion','Philly Cheesesteaks',96,98,97,93),
+        ('tasmanian','DEVIL','WR','mambas','Tasmanian','Mambas',93,94,97,89),
+        ('flavor','Resp','OL','hexxed','Flavortown','Hexxed',99,99,93,99),
+        ('tech','Bloopy','WR','san-diego-samurai','Bloopy Tech','San Diego Samurai',96,98,97,93),
+        ('next','Quan','WR','rat-pack','Thank You Next','Rat Pack',99,99,99,99),
+        ('fear','Fear','FLEX',None,'In Memory','GFA',99,99,99,99),
+        ('storm','ColeWorld','QB','pink-kangaroos','Captain America','Pink Kangaroos',93,94,95,91),
+        ('jd11','MvP','WR','hexxed','JD11','Hexxed',92,93,95,88)):
+        key='legend:'+tag
+        series='Out of Position' if tag in ('storm','jd11') else 'Showtime'
+        source={'fear':'In loving memory of Fear','sealer':'Shinigami champion',
+                'kreck':'NGL MVP and champion'}.get(tag,series)
+        cards[key]=dict(id=key,name=name,team=team,teams=[team] if team else [],
+                        num={'kreck':1,'next':18,'jd11':11}.get(tag),photo=None,pos=pos,role=role(pos),
+                        season='special',edition=edition,brand=brand,foil=tag,series=series,
+                        source=source,gp=0,stats={},ovr=ovr,skill=skill,speed=speed,**{'def':defense})
     # Standalone, fixed event prints, excluded from normal pack pools.
     for key,name,tid,pos,num,edition,ovr,skill,speed,defense in (
         ('winter:csn','CSN','pink-kangaroos','WR',11,'Polar Express',97,98,97,93),
@@ -367,6 +394,10 @@ def showcases(cards,alltime):
     pool=sorted((c for c in cards.values() if c['season']=='I'),key=lambda c:-c['ovr'])
     output={}
     previews={
+        'champions':['legend:kreck','legend:sealer','legend:edenup','legend:flavor'],
+        'tribute':['legend:fear'],
+        'breakout':['legend:mr200','legend:tasmanian','legend:tech'],
+        'oop':['legend:storm','legend:jd11','legend:frames','legend:next'],
         'sideline':['legend:scrim','legend:doom','legend:bench','legend:yac'],
         'rift':['event:quan','legend:spot','legend:chazz','legend:glitch','legend:sandal','legend:viking','legend:live'],
         'dev':['legend:mvp','legend:creator','legend:confidence','legend:banned'],

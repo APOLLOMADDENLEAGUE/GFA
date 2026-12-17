@@ -35,7 +35,7 @@ function image(name, width, height){
   }
 }
 for(const sheet of ['helmets','uniform','eclipse-field','csn-field'])image(sheet);
-const unique = new Set(), sheets = new Set(['skill','power','woman','womanPower']);
+const unique = new Set(), dressed = new Set(), sheets = new Set(['skill','power','woman','womanPower']);
 const captain=S.uniform('pink-kangaroos',false,{},11,95,null,{id:'I:csn',role:'WR'});
 captain.kit='#ff0066';
 assert.equal(P.key(captain),'csn');
@@ -58,6 +58,19 @@ for(const c of cards){
   const kit=E.resolve(u);
   assert.equal(kit.skin,null,c.id);
   assert.ok(K.key(kit),c.id);
+  if(kit.outfit){
+    assert.equal(kit.outfit,c.foil,c.id);
+    assert.equal(kit.art,undefined,c.id);
+    assert.equal(K.key(kit),c.role==='OL'?'power':'skill',c.id);
+    assert.equal(kit.kit,E.palettes[c.foil][0],c.id);
+    assert.equal(u.kit,kit.kit,c.id);
+    assert.ok(!dressed.has(kit.outfit),c.id);
+    dressed.add(kit.outfit);
+    if(c.foil==='storm')assert.ok(E.resolve({...u,awake:true}).awake);
+    if(c.foil==='jd11')assert.equal(kit.num,'11');
+    if(c.foil==='kreck')assert.equal(kit.num,'1');
+    continue;
+  }
   if(['halloween','turkey','icczz'].includes(c.foil)){
     assert.equal(kit.art,undefined,c.id);
     shared++;
@@ -94,5 +107,7 @@ for(const key of sheets)for(const suffix of ['','-run']){
 }
 assert.equal(sheets.size,32);
 assert.equal(unique.size,26);
+assert.deepEqual([...dressed].sort(),['edenup','mr200','frames','sealer','kreck','tasmanian',
+  'flavor','tech','next','fear','storm','jd11'].sort());
 assert.equal(shared,12);
-console.log(regular,'regular,',shared,'shared tournament,',unique.size+1,'custom models');
+console.log(regular,'regular,',shared,'shared tournament,',unique.size+1+dressed.size,'custom models');

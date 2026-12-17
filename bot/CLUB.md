@@ -36,9 +36,9 @@ The selected defender moves only on user input. Playbooks can save up to 24 defe
 
 Block duration depends on blocking skill and defensive rating. AI and manual rushers use the same contests, with an early swim or late spin once per rusher per play. Speed affects pursuit and routes. All 14 players get two directional bursts per snap. AI dash decisions use OVR. An engaged rusher cannot dash out of a block. DB defense and receiver skill determine contested picks. Throw power sets pass velocity and a base range of 30–60 yards.
 
-All special cards and base cards rated at least 96 OVR when the game starts can earn abilities in their assigned lineup position. The X under each eligible player is silver by default, gold when ready and glowing white during the effect. Both teams see the markers. Each player can activate each ability once per match. Cannon follows three completions, Phantom follows 20 positive QB rush yards, High Point follows two receptions and Surge follows a lineman’s sack. Progress is visible in the pause menu. Conversions and returns do not add to offensive yardage or consume abilities.
+Cards with a signature and base cards rated at least 96 OVR when the game starts can earn abilities in their assigned lineup position. The X under each eligible player is silver by default, gold when ready and glowing white during the effect. Both teams see the markers. Charged abilities activate once per match. With Frames gives a passive bonus on every recorded catch. Cannon follows three completions, Phantom follows 20 positive QB rush yards, High Point follows two receptions and Surge follows a lineman’s sack. Progress is visible in the pause menu. Conversions and returns do not add to offensive yardage or consume abilities.
 
-Sevens protocol version 12 requires refreshed clients for matchmaking and packs. Signature powers override a standard ability by position. The visible effects and usage counts come from the server. Solo games support pause and slower aiming. Live routes are private to the offense. The device-local playbook stores up to 24 plays and imports the previous slot. GFA2 codes share names, formation, play and route offsets only. The server validates movement, throws, coverage and routes. Games close after 45 minutes. Season mode uses 15 regular games and an eight-win playoff threshold. All-time rosters use linked editions, with reserves for short rosters. Five historical teams have no player links and appear only in the uniform shop. Player art falls back to team marks. Uniform designs use team colors.
+Sevens protocol version 12 requires refreshed clients for matchmaking and packs. Signature powers override a standard ability by position. The visible effects and usage counts come from the server. Solo games support pause and slower aiming. Live routes are private to the offense. The device-local playbook stores up to 24 plays and imports the previous slot. GFA2 codes share names, formation, play and route offsets only. The server validates movement, throws, coverage and routes. Games close after 45 minutes. Season mode uses 15 regular games and an eight-win playoff threshold. All-time rosters use linked editions, with reserves for short rosters. Five historical teams without player links and the Philly Cheesesteaks are available as uniforms without an all-time roster. Player art falls back to team marks. Uniform designs use team colors.
 
 Open `/club/#dash`, `/club/#kick` or `/club/#read` for the arcade. Visitors can practice without a record, coins or account. Signed-in players can play solo, enter a quick match or share a private room code. Both players must choose the same game and entry. Free play rewards are capped at 300 per day across all games. Optional 25-coin challenges pay 50 total to the winner and return both entries on an online tie. The solo challenge limit is 12 per day.
 
@@ -48,9 +48,37 @@ Open `/club/#dash`, `/club/#kick` or `/club/#read` for the arcade. Visitors can 
 
 The server runs a shared clock, selects the same conditions for both players, measures kick power and only discloses the open receiver when coverage breaks. Kicking and passing clients send `arcade: 2` when joining.
 
+## Showtime and Out of Position
+
+Open [Sevens → Special cards](/club/#specials) to inspect these 12 editions and try them in a free exhibition. Each Eden edition has its own lineup. Game Day, Pro, Elite and Dynasty can each award any of the 12 in their featured slot. The published odds for each OVR range remain unchanged. You can also use trades and auctions to collect specific editions.
+
+| Free exhibition | Featured cards |
+| --- | --- |
+| Kreck + Seen | Kreck, Seen, Eden ’em up and Flavortown Resp |
+| Fear • In Memory | Fear’s 99 OVR FLEX tribute with the GFA crest |
+| Mr 200 + DEVIL + Bloopy | Mr 200 Eden, Tasmanian DEVIL and Bloopy |
+| ColeWorld QB + MvP WR | The Out of Position pair, With Frames Eden and Thank You Next Quan |
+
+The following effects apply in the featured lineup positions. Progress ends with the match. Club stores the original card ratings and keeps official league statistics separate.
+
+| Edition | How to use the power |
+| --- | --- |
+| 93 Eden ’em up | Catch two passes. Hungry Hands adds a yard of reach and improves contested catches on the next target. |
+| 90 Mr 200 | Gain 200 receiving yards, including yards after the catch. The next target gets two extra yards of reach and a two-second burst after the catch. |
+| 91 With Frames | Start at 30 FPS. Each recorded catch adds 10 FPS above Eden and one point to every playing attribute for this game. The card stays 91 OVR. |
+| 95 Seen • Game Sealer | Make two tackles or interceptions in any combination. On the next defensive snap, Seen dives for a pick on a throw to his man or within five yards. |
+| 96 Kreck • NGL MVP Champion | Give the Philly Cheesesteaks’ #1 RB two catches or sweeps. Philly Special on his next sweep or target gives him 0.8 seconds of tackle protection and 50% extra speed for 1.4 seconds. |
+| 93 DEVIL • Tasmanian | Catch two passes. On the next target a successful catch starts a two-second tornado that breaks tackles. |
+| 99 Resp • Flavortown | Make a tackle or sack. Grill Master speeds up the next block shed and slows nearby runners. |
+| 96 Bloopy • Bloopy Tech | Catch two passes. Quick Step speeds up pursuit of the next lead pass and adds a one-second burst on the catch. |
+| 99 Quan • Thank You Next | Catch two passes. On the next target, the catch gives Quan one second of tackle protection and a 1.5-second sprint. |
+| 99 Fear • In Memory | Catch two passes. Legacy adds two yards of reach, stronger hands in traffic and brief tackle protection on the next target. |
+| 93 ColeWorld • Captain America | Complete three passes to summon Mjolnir. Choose a lightning pass, a strike that stuns a rusher for 1.25 seconds or a flying QB run in the huddle before each of the next two offensive snaps. |
+| 92 MvP • JD11 | Catch two passes. On his next target MvP closes on the ball faster, reaches 1.1 yards farther and accelerates after the catch. |
+
 ## Sevens 3.0
 
-Keep the bot and Club assets on the same protocol. This release uses the existing card catalog. Official league feeds remain read-only to the game. XP, trophies, personal copy statistics, friendships, event standings and uniform designs are Club data. Playing cannot raise a card rating.
+Keep the bot and Club assets on the same protocol. Official league feeds remain read-only to the game. XP, trophies, personal copy statistics, friendships, event standings and uniform designs are Club data. Playing cannot raise a card rating.
 
 - The Island is free. Guest practice, private rooms and a separate 1v1 ladder use an AI passer and five routes per side.
 - Play Now and Online support position lock, Sudden Death and Red Zone Royale. Private hosts can enable offside and pass interference. Short formats have no entry fees.

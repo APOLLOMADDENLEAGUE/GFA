@@ -49,7 +49,7 @@ const ctx={L:{playbook:book,cards},window:{addEventListener:(name,f)=>listeners[
   Stadium:{field:()=>({update:noop,stamp:noop})},SevensVenues:{info:()=>({name:'Field',id:'classic'})},
   sevensBroadcast:()=>({update:noop,spotlight:{observe:noop}}),
   gameLink:(entry,message)=>client={message,readyState:1,send:s=>out.push(JSON.parse(s)),close:noop}};
-const {cover,match}=vm.runInNewContext(['coverage.js','party.js','playbooks.js','match.js'].map(read).join('\n')+'\n;({cover:SevensCoverage,match:sevensMatch})',ctx);
+const {cover,match}=vm.runInNewContext(['coverage.js','party.js','playbooks.js','powers.js','match.js'].map(read).join('\n')+'\n;({cover:SevensCoverage,match:sevensMatch})',ctx);
 const change=(rule,v)=>panel.onchange({target:{dataset:{rule},value:String(v)}});
 const command=command=>panel.onclick({target:{closest:()=>({dataset:{command}})}});
 const type=value=>panel.oninput({target:{matches:()=>true,value}});
@@ -68,7 +68,14 @@ for(const n of [4,7]){
   assert.deepEqual(JSON.parse(JSON.stringify(cover.read(n)[0].jobs.slice(0,4))),[[1,n-1],[6,4],[2,0],[3,0]]);
   modal.close();
 }
-const opts={button:(s,label,v='')=>'<button data-s="'+s+'" data-v="'+v+'">'+label+'</button>',sound:noop,assist:()=>true,volume:()=>false,animate:noop};
+// Exercise the real thunder envelope without starting browser audio.
+let soundOn=true,thunderCount=0;
+const param={setValueAtTime:noop,linearRampToValueAtTime:noop,exponentialRampToValueAtTime:noop};
+const node={connect:n=>n,frequency:param,gain:param,start:()=>thunderCount++};
+const audio={state:'running',sampleRate:8000,currentTime:0,destination:{},
+  createBuffer:(_,n)=>({getChannelData:()=>new Float32Array(n)}),
+  createBufferSource:()=>({...node}),createGain:()=>({...node}),createBiquadFilter:()=>({...node})};
+const opts={button:(s,label,v='')=>'<button data-s="'+s+'" data-v="'+v+'">'+label+'</button>',sound:noop,assist:()=>true,volume:()=>soundOn,audioContext:()=>audio,animate:noop};
 const game=match({querySelector:$},opts,{kind:'demo'});
 client.message({...defense,sides});
 assert.equal(($('.sv-book').innerHTML.match(/data-s="defend"/g)||[]).length,8);
@@ -98,6 +105,21 @@ client.message(defense);game.click('assignments');client.message(live);
 assert(!modal.open);
 client.message(offense);
 assert.match($('.sv-desk').innerHTML,/Offense locked/);assert.equal($('.sv-actions').innerHTML,'');
+// The captain can change hammer moves by key or tap until the play locks.
+const storm={plays:2,mode:0,slot:null,age:null};
+client.message({...offense,ready:false,waitDefense:false,storm});
+assert.match($('.sv-desk').innerHTML,/data-s="hammer"/);
+key('Digit2');assert.deepEqual(out.pop(),{op:'hammer',n:1});
+game.click('hammer','2');assert.deepEqual(out.pop(),{op:'hammer',n:2});
+client.message({...offense,storm:{...storm,mode:2}});
+assert.doesNotMatch($('.sv-desk').innerHTML,/data-s="hammer"/);
+client.message({...defense,storm:{...storm,mode:null}});
+assert.doesNotMatch($('.sv-desk').innerHTML,/data-s="hammer"/);
+assert.equal(thunderCount,1);
+const strike={...live,storm:{...storm,mode:1,slot:3,age:0}};
+client.message(strike);client.message(strike);
+assert.equal(thunderCount,2); // Once per snap, even on repeated live packets.
+soundOn=false;client.message(defense);client.message(strike);assert.equal(thunderCount,2);
 const party={watch:false,slot:1,seat:1,captain:false,calls:[]};
 client.message({...defense,selected:1,party});
 assert(!$('.sv-drive').hidden&&!$('.sv-buttons').innerHTML.includes('Assignments'));
@@ -109,4 +131,4 @@ assert($('.sv-drive').hidden);
 cover.library();change('saved',0);command('remove');assert.equal(cover.read(7).length,0);assert.equal(cover.read(4).length,1);
 storage.setItem('gfa-defenses-1',JSON.stringify([{...cover.read(4)[0],jobs:[[1,7],[4,99],[0,0],[1,0]]}]));
 assert.equal(cover.read().length,0);
-console.log('Eight defensive shells, 4v4 and 7v7 saves, man and zone edits, clock lock, continued movement, party controls and spectator restrictions passed.');
+console.log('Eight defensive shells, 4v4 and 7v7 saves, man and zone edits, clock lock, continued movement, hammer choices and thunder, party controls and spectator restrictions passed.');
