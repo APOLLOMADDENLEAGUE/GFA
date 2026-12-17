@@ -71,14 +71,14 @@ const SevensPlayers=(()=>{
       joint(1,x+p.kx,p.ky,-p.shin-5);
       joint(2,x+p.x,p.y,p.toe);
     }
-    const shoulder=hip-(gold?42:45);
+    const shoulder=hip-(gold?42:45),reach=near.kick?(lean-17)*.79:0;
     leg(far,4);
-    joint(3,32+4*swing,shoulder+1-swing,1-57*swing);
+    joint(3,32+4*swing+reach,shoulder+1-swing,1-57*swing);
     SevensStride.shade(c);
     leg(near,-4);
     joint(held?6:5,0,hip+(gold?4:-3),lean);
-    if(!held)joint(3,(gold?1:0)-4*swing,shoulder+swing,6+61*swing);
-    joint(4,(gold?27:24)+neck,hip-(gold?52:60)-neck,gold?nod-1:nod+3);
+    if(!held)joint(3,(gold?1:0)-4*swing+reach,shoulder+swing,6+61*swing);
+    joint(4,(gold?27:24)+neck,hip-(gold?52:60)-(near.kick?0:neck),gold?nod-1:nod+3);
   }
   // Baseline-relative scale and horizontal corrections. The field point
   // stays under the hips on the plants, not the centre of the hair or arm.
@@ -94,6 +94,11 @@ const SevensPlayers=(()=>{
     const img=sheet(id);if(!img)return false;
     const f=(Math.floor(t*2)%16+16)%16;
     c.imageSmoothingEnabled=true;
+    if(!dive&&(pose==='kick'||pose==='punt')){
+      if(typeof SevensStride==='undefined')return false;
+      SevensStride.kick(c,t,h,pose,(pen,near,far)=>runner(pen,near,far,img,id,false));
+      return true;
+    }
     if(!dive&&pose==='run'){
       if(typeof SevensStride==='undefined')return false;
       SevensStride.draw(c,t,h,id+(held?'+':'-'),(pen,near,far)=>
@@ -107,7 +112,6 @@ const SevensPlayers=(()=>{
     else if(pose==='release')i=4;
     else if(pose==='celebrate')i=held?11:0;
     else if(pose==='huddle'||pose==='ready')i=held?2:1;
-    else if(pose==='kick')i=f<4?15:f<12?10:4;
     else if(pose==='juke')i=held?7:13;
     else if(pose==='block'||pose==='swim'||pose==='spin')i=held?2:8;
     const [s,x]=offsets[id][i],size=h*s;

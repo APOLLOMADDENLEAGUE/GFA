@@ -11,13 +11,14 @@ from pathlib import Path
 sys.path.insert(0,'bot')
 from club import load_local
 from extra_modes import catalog,draft_roster
+from sevens import BOOK
 league=load_local(Path('.'))
 menu=catalog(league)
 print(json.dumps(dict(
- L=dict(extraModes=menu,teams=league.teams,cards=league.cards,alltime=league.alltime),
+ L=dict(extraModes=menu,teams=league.teams,cards=league.cards,alltime=league.alltime,playbook=BOOK,gear={},current=league.current),
  roster=draft_roster(league,menu['draft'],${seed},${JSON.stringify(picks)}))))
 `],{cwd:root,maxBuffer:8*1024*1024}));
-const store=()=>{const s=new Map();return {getItem:key=>s.get(key),setItem:(k,v)=>s.set(k,v)}};
+const store=()=>{const s=new Map();return {getItem:key=>s.get(key),setItem:(k,v)=>s.set(k,v),removeItem:k=>s.delete(k)}};
 const window={sessionStorage:store(),localStorage:store()};
 const load=()=>vm.runInNewContext(read('modes.js')+'\nSevensModes',{
     L,window,document:{getElementById:()=>null},crypto:{getRandomValues:b=>{b[0]=seed;return b}},
@@ -61,3 +62,63 @@ assert.equal(menu.kit({},sides[0].neon).kit,'#c782ff');
 click('ultraviolet');
 assert(menu.page().includes('Ultraviolet kit • Off'));
 console.log('Six mode menus, server draft parity, all six rounds, reloads and local uniform checked.');
+
+// Run the actual delegated clicks, game exits and result screen in a single
+// page lifetime. Opening the six tiles must never depend on a reload.
+const noop=()=>{},events={},nodes={};
+const shell={
+  addEventListener:(type,handler)=>events[type]=handler,setAttribute:noop,
+  querySelector:selector=>selector.startsWith('#')?null:(nodes[selector]??={style:{}}),querySelectorAll:()=>[]
+};
+const browser={localStorage:store(),sessionStorage:store(),addEventListener:noop,removeEventListener:noop};
+let link;
+const context={
+  L,S:{competitions:{winter:{sealed:true}}},SEVENS_VERSION:L.playbook.version,me:null,window:browser,...browser,
+  document:{createElement:()=>shell,body:{append:noop,classList:{add:noop}},
+    getElementById:k=>k==='sevens'?shell:null,addEventListener:noop,removeEventListener:noop},
+  modal:{open:false,addEventListener:noop,close:noop,querySelector:()=>null},location:{hash:'#sevens'},
+  setInterval:noop,requestAnimationFrame:noop,cancelAnimationFrame:noop,matchMedia:()=>({matches:true}),performance,
+  team:k=>L.teams[k]||{name:"GFA"},esc:String,logo:String,opt:String,card:String,crypto:{getRandomValues:b=>{b[0]=seed;return b}},
+  toast:assert.fail,Stadium:{uniform:()=>({}),banner:()=>noop,picture:noop,field:()=>({update:noop,stamp:noop})},
+  sevensBroadcast:()=>({update:noop,spotlight:{observe:noop,desk:{interview:noop,portrait:noop}}}),
+  SevensVenues:{info:()=>({name:'Stadium'}),camera:()=>'',force:noop},
+  SevensExchange:{hidden:c=>c.drop==='winter',label:()=> 'Trades'},
+  gameLink:(entry,message)=>link={entry,message,close:noop}
+};
+const game=vm.runInNewContext(['exchange.js','modes.js','coverage.js','match.js','sevens.js'].map(read).join('\n')+'\nSevens',context);
+const act=(s,v='',html=shell.innerHTML)=>{
+  assert(html.includes('data-s="'+s+'" data-v="'+v+'"'),'Missing '+s+'/'+v);
+  events.click({target:{closest:()=>({dataset:{s,v}})}});
+};
+const choices=()=>assert.equal((shell.innerHTML.match(/class="ex-tile /g)||[]).length,6);
+const launch=k=>{
+  act('modes',k);
+  if(k==='draft'){
+    act('modes','new');
+    for(const i of picks)act('modes','pick-'+i);
+  }
+  act('modes',k==='moment'?'story-0':'play');
+  assert.equal(link.entry.variant,k);
+  link.message({type:'state',side:0,solo:true,show:{},stats:[{},{}],stage:'intro',sides:['pink-kangaroos','fang'].map(team=>({team,cards:roster}))});
+};
+const finish=extra=>link.message({type:'end',title:'Final',detail:'Game over',stats:[{},{}],...extra});
+game.open();
+act('mode','modes');choices();
+for(const k of ['moment','night','mayhem','yard','gauntlet','draft']){
+  launch(k);finish({won:false});
+  assert(shell.innerHTML.indexOf('All modes')<shell.innerHTML.indexOf('TEAM STATS'));
+  act('mode','modes');choices();
+}
+launch('moment');finish({won:true});
+act('modes','moment');assert.match(shell.innerHTML,/✓ WON/);
+act('modes','all');choices();
+launch('yard');finish();act('back');act('mode','modes');choices();
+launch('gauntlet');finish({won:true,continuation:'advance'});
+assert.match(shell.innerHTML,/Next round/);
+act('modes','gauntlet');assert.match(shell.innerHTML,/Win to advance/);
+act('modes','all');choices();
+launch('night');act('pause');act('quit','',nodes['.sv-pause'].innerHTML);choices();
+act('modes','gauntlet');act('modes','play');
+assert.equal(link.entry.continuation,'advance');
+act('exitmatch');choices();
+console.log('Mode switching, replay, next round, main menu re-entry, end exhibition and cancelled launch passed without reloading.');

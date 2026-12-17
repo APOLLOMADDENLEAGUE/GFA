@@ -9,7 +9,13 @@
 .ex-tile small,.ex-hero small,.ex-story small,.ex-counter{font:900 clamp(13px,1.35vw,17px)/1.1 var(--title);color:var(--ex);letter-spacing:.09em;text-transform:uppercase}
 .ex-tile>i,.ex-story>i{font:900 34px/.92 var(--title);color:var(--ex);margin-left:auto}
 .ex-tile>i{position:absolute;right:4%;bottom:12%;background:#061131dc;padding:0 7px 4px;border-radius:6px}
-#sevens .ex-hero button.sv-plain{align-self:start;margin-left:auto;background:#090e25ee;border:1px solid #a0b7d55e;font-size:16px;white-space:nowrap}
+#sevens .sv-bar button[data-s="modes"]{color:var(--ice);white-space:nowrap}
+#sevens .ex-result-actions button{min-height:44px;padding-inline:8px}
+@media(max-width:480px){
+ .ex-result-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ex-result-actions .sv-main{grid-column:1/-1}
+ #sevens .ex-result-actions button{font-size:17px}
+}
 .ex-detail>p,.ex-grid+p{margin:18px 0;line-height:1.45;max-width:75ch}
 #sevens .ex-story{display:flex;gap:14px;align-items:center;text-align:left;padding:14px;min-height:140px}
 .ex-battle{display:grid;align-items:center;justify-items:center;gap:6px;grid-template-columns:1fr 1fr}

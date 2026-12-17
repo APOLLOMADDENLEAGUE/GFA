@@ -1,0 +1,97 @@
+/* Preserve both rows of calls inside the playbook, including narrow phones. */
+#sevens .sv-book .sv-schemes{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#sevens .sv-book .sv-schemes b{font-size:clamp(12px,2.2cqw,19px);white-space:nowrap}
+#sevens .sv-field.sv-setting .sv-desk{display:flex;align-items:center;justify-content:center;gap:6px}
+.sv-setting .sv-desk .sv-note{color:var(--ice);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sv-setting .sv-buttons{max-width:72%}
+.sv-setting .sv-controls{gap:4px}
+.sv-setting .sv-actions:empty{display:none}
+.sv-setting .sv-stick{height:98px}
+.sv-setting .sv-buttons button{flex:1 1 auto}
+.sv-field .sv-playtime.sv-held:not(.sv-low){border-color:var(--ice);color:var(--ice)}
+.sv-defense-link{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-block:16px}
+.sv-defense-link h2{font-size:23px}
+.sv-defense-link p{max-width:610px;margin:.3em 0 0}
+.sv-defense-link button{flex-shrink:0}
+@container (aspect-ratio < 1){
+ .sv-book{inset:31% 2% 10%;gap:5px}
+ #sevens .sv-book .sv-schemes b{font-size:clamp(11px,3.6cqw,16px)}
+}
+@container (max-height:290px){
+ .sv-book{top:12%;bottom:14%;gap:4px;padding:4px}
+ #sevens .sv-book .sv-schemes{gap:3px}
+ #sevens .sv-book .sv-schemes button{padding:2px 0 3px}
+ #sevens .sv-book .sv-schemes b{font-size:12px}
+}
+@media (max-width:800px),(max-height:540px){
+ .sv-setting .sv-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:auto;max-width:67%;gap:6px}
+ #sevens .sv-setting .sv-drive .sv-buttons button{padding:6px 1px;letter-spacing:0;font-size:clamp(12px,3.8vw,16px);min-height:43px}
+ .sv-setting .sv-buttons>:only-child,.sv-setting .sv-buttons>:nth-child(3):last-child{grid-column:span 2}
+ .sv-setting .sv-desk:has(.sv-runes) .sv-note{display:none}
+ .sv-setting .sv-drive{padding-inline:0}
+ .sv-setting .sv-stick{height:clamp(82px,26vw,110px)}
+ .sv-defense-link{flex-wrap:wrap}
+}
+@media(max-height:540px) and (orientation:landscape){
+ .sv-setting .sv-buttons{max-width:100%;width:100%;flex:0 0 auto}
+ .sv-setting .sv-stick{height:clamp(70px,22vh,106px)}
+ #sevens .sv-setting .sv-drive .sv-buttons button{font-size:14px;min-height:36px}
+ .sv-setting .sv-drive{gap:6px}
+}
+@media(max-width:365px) and (orientation:portrait){
+ #sevens .sv-field.is-calling .sv-actions button{padding:5px 3px;min-width:37px;font-size:13px}
+}
+dialog.sv-cover-modal{--mint:#89ffed;max-width:min(96vw,845px);padding:clamp(9px,2vw,20px);background:linear-gradient(135deg,#122446,#0a142b);border:1px solid #526e92;color:#f4f9ff;border-radius:9px}
+.sv-cover-modal h2{font-style:italic;font-size:clamp(20px,4vw,29px)}
+.sv-cover-editor{font-size:14px}
+.sv-cover-top,.sv-cover-footer,.sv-cover-base,.sv-cover-slot{display:flex;align-items:center;gap:8px;min-width:0}
+.sv-cover-top,.sv-cover-footer{margin:10px 0 6px}
+.sv-cover-top select,.sv-cover-base label,.sv-cover-footer input{flex:1;min-width:0}
+.sv-cover-top select[data-rule=size]{max-width:97px}
+.sv-cover-clock{font:700 17px/1 var(--title);color:var(--mint);text-transform:uppercase;font-variant-numeric:tabular-nums;max-width:32%}
+.sv-cover-clock.urgent{color:#ffada3}
+.sv-cover-editor button,.sv-cover-editor input,.sv-cover-editor select{height:40px;min-height:0;min-width:0;padding:4px 7px;font-size:16px}
+.sv-cover-editor button{font:800 17px/1 var(--title);text-transform:uppercase;white-space:nowrap;padding-inline:12px}
+.sv-cover-editor select,.sv-cover-editor input{border-radius:5px;background:#162c4b;color:#fff;border:1px solid #436284}
+.sv-cover-editor :focus-visible{outline:2px solid var(--mint);outline-offset:1px}
+.sv-cover-editor select{width:100%}
+.sv-cover-editor input::placeholder{color:#c0cee3}
+.sv-cover-layout{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:14px;margin:14px 0 8px}
+.sv-cover-map{border:1px solid #4d788e;border-radius:7px;background:repeating-linear-gradient(90deg,#0d3142 0 10%,#12374a 10% 20%);margin-bottom:10px}
+.sv-cover-map svg{display:block;width:100%;height:auto;aspect-ratio:144/76}
+.sv-cover-base{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.sv-cover-base label:first-child{grid-column:span 2}
+.sv-cover-base label,.sv-cover-head{color:#abc6df;text-transform:uppercase;font:700 15px/1 var(--title);letter-spacing:.035em}
+.sv-cover-base select{margin-top:3px}
+.sv-cover-front p,.sv-cover-status{color:#bacbe0;font-size:13px;line-height:1.35;margin-top:9px}
+.sv-cover-status{color:var(--mint);overflow-wrap:anywhere}
+.sv-cover-slot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1.3fr);gap:5px;margin-top:6px}
+.sv-cover-slot strong{min-width:0;padding:3px 6px;color:var(--job);border-left:3px solid var(--job);font:800 18px/1 var(--title)}
+.sv-cover-slot small{color:#d4e4f6;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 12px/1.3 system-ui}
+.sv-cover-lock{color:#bed3e9;text-align:center;font:700 16px var(--title);text-transform:uppercase}
+@media(max-width:740px){
+ .sv-cover-layout{grid-template-columns:minmax(0,1fr);gap:6px;margin-block:9px}
+ .sv-cover-base{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ .sv-cover-base label:first-child{grid-column:auto}
+ .sv-cover-map{margin-bottom:7px}
+ .sv-cover-map svg{height:105px}
+ .sv-cover-top,.sv-cover-footer{gap:5px;margin-block:7px}
+ .sv-cover-slot{grid-template-columns:minmax(0,.86fr) minmax(0,1.25fr) minmax(0,1.24fr);gap:4px;margin-top:5px}
+ .sv-cover-slot strong{padding:3px 4px}
+ .sv-cover-editor button,.sv-cover-editor input,.sv-cover-editor select{padding-inline:4px}
+ .sv-cover-editor button{font-size:15px;padding-inline:7px}
+ .sv-cover-editor select{letter-spacing:-.03em}
+ .sv-cover-front p{margin-top:5px}
+ .sv-cover-clock{font-size:14px}
+}
+@media(max-height:740px) and (max-width:740px){.sv-cover-map{display:none}}
+@media(max-height:540px) and (orientation:landscape){
+ .sv-cover-modal>.row{margin:0}
+ .sv-cover-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);margin:4px 0;gap:9px}
+ .sv-cover-editor button,.sv-cover-editor input,.sv-cover-editor select{height:33px;font-size:15px;padding:2px 4px}
+ .sv-cover-slot{gap:3px;margin-top:3px}
+ .sv-cover-slot strong{font-size:15px;padding-block:0}
+ .sv-cover-editor .sv-cover-top{position:sticky;top:0;background:#112342;z-index:1}
+ .sv-cover-base{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .sv-cover-base label:first-child{grid-column:span 2}
+}

@@ -31,6 +31,10 @@ const SevensCompetition=(()=>{
       ${board(r.board)}</div>
       <p>Up to three public matches per opponent count each hour. Ties on the ladder go to wins, then fewer losses, then username.</p>`;
   }
+  function mystery(){
+    return '<div class="sv-mystery" role="img" aria-label="Three sealed Zero Below cards. Reveal on December 25 Eastern.">'+
+      ['01','02','03'].map((slot,i)=>'<div aria-hidden="true"><small>❄　GFA</small><b>?</b><span>ZERO BELOW　'+slot+'</span></div>').join('')+'</div>';
+  }
   function winter(B){
     const w=S.competitions.winter,day=w.active?w.day:0,today=w.claims.includes(String(day));
     const eligible=me?.favorite,has=me?.items.includes('gear:shell:ice');
@@ -52,19 +56,21 @@ const SevensCompetition=(()=>{
     ${has?B('mode','Equip helmet','gear'):w.claimable&&w.total>=w.goal&&w.touchdowns?B('competition','Claim helmet','community','sv-main'):''}
     <h2>Christmas Cup</h2><p>On Dec 25, win two of your first three Zero Below games for the Cup banner. Wins decide the board, then event touchdowns and username. Forfeits use a game. Three public matches per opponent count each hour.</p>
     <strong>${w.cup} wins • ${w.attempts}/3 played</strong></section></div>
-    <div class="sv-box"><h2>Winter pack</h2><p>Two different base cards rated 66–82 and one of these three limited editions with equal odds. Tradable. Play coins only.</p>
+    <div class="sv-box">${w.sealed?'<h2>Mystery editions</h2><p>Three cards under wraps until December 25 at midnight Eastern. Winter packs open that day.</p>'+mystery():`<h2>Winter pack</h2><p>Two different base cards rated 66–82 and one of these three limited editions with equal odds. Tradable. Play coins only.</p>
     <div class="cards sv-winter-cards">${w.cards.map(id=>card(id)).join('')}</div>
-    ${eligible&&day?B('competition','Open winter pack　'+coins(w.price),'snowpack','sv-main'):''}</div>
+    ${eligible&&day?B('competition','Open winter pack　'+coins(w.price),'snowpack','sv-main'):''}`}</div>
     ${board(w.board,true)}`;
   }
   async function click(v,redraw){
     if(busy)return;
-    if(v==='refresh'){await refresh();redraw();return}
+    if(v==='refresh'){await refresh();if(S.competitions.winter.cards.some(k=>!L.cards[k]))L=await api('catalog');redraw();return}
     if(v==='snowpack'&&!confirm('Spend '+S.competitions.winter.price+' play coins on this winter pack?'))return;
+    if((v==='snowpack'||v==='advent')&&!S.competitions.winter.sealed&&
+       (!S.competitions.winter.cards.length||S.competitions.winter.cards.some(k=>!L.cards[k])))L=await api('catalog');
     const result=await action(v);
     redraw();
     if(result?.cards)dialog('Zero Below • Added to your team','<div class="cards pack-pulls">'+result.cards.map(id=>card(id)).join('')+'</div>','wide');
     else toast(result?.coins?'+'+result.coins+' coins • Gift collected':'Ice helmet unlocked');
   }
-  return {ranked,winter,click};
+  return {ranked,winter,click,mystery};
 })();

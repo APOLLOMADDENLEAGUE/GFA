@@ -65,8 +65,11 @@ const SevensParty=(()=>{
       return p.calls.map(n=>'Pass '+n+' · '+L.cards[sides[g.side].cards[n]]?.name).join('　/　')+' calling for the ball';
     }
     if(g.stage!=='live'){
+      if(g.stage==='huddle'&&g.side!==g.attack){
+        if(p.captain)return regular;
+        return name+' · Steer your defender'+(g.waitDefense?' · Game clock held':'');
+      }
       if(!p.captain)return name+'　/　'+roles[p.seat]+'　•　Captain calls the play';
-      if(g.stage==='huddle'&&g.side!==g.attack)return 'Set coverage • Control the safety';
       return regular;
     }
     if(g.side===g.attack&&p.slot!==(g.ball?g.target:g.runner)){
@@ -83,6 +86,11 @@ const SevensParty=(()=>{
   function controls(g,els,sides,B){
     const {actions,drive,buttons,desk}=els,p=g.party;
     if(!p)return;
+    if(!p.watch&&!p.captain&&g.stage==='huddle'&&g.side!==g.attack){
+      drive.hidden=false;actions.innerHTML='';
+      buttons.innerHTML='<span class="sv-note">'+(g.ready?'Set · Move into position':'Captain calls the coverage')+'</span>';
+      return;
+    }
     if(p.watch||(!p.captain&&g.stage!=='live')){
       drive.hidden=true;desk.hidden=false;actions.innerHTML='';
       desk.innerHTML=`<span class="sv-phase">${p.watch?esc(sides[0].name)+'　vs　'+esc(sides[1].name):esc(roles[p.seat])+'　/　'+esc(g.note)}</span>`;

@@ -17,6 +17,7 @@ import competition
 from club_store import Problem, require, now, rows, one
 from club_league import League
 import extra_modes
+import sets_sevens
 from club_games import Arena
 from sevens import BOOK
 
@@ -65,15 +66,17 @@ class Club:
         if self.league:
             require(all(g['id'] in league.games for g in self.league.games.values()),'Season change requires review.')
         with self.store.transaction() as db:
+            cards=competition.public_cards(db,league.cards)
             s.grade(db,league)
             s.settle_market(db)
             db.execute('DELETE FROM sessions WHERE expires<=?',(now(),))
             db.execute('DELETE FROM actions WHERE ts<?',(now()-86400*14,))
         self.league=league
         self.synced=ts
-        self.catalog=dict(arcade=2,champions=league.champions,venueCosts=competition.VENUES,showcases=league.showcases,teams=league.teams,cards=league.cards,alltime=league.alltime,current=league.current,
+        self.catalog=dict(arcade=2,champions=league.champions,venueCosts=competition.VENUES,showcases=league.showcases,teams=league.teams,cards=cards,alltime=league.alltime,current=league.current,
             board=[{k:v for k,v in g.items() if k!='props'} for g in league.board],
             futures=league.futures,synced=ts,playbook=BOOK,gear=s.GEAR,packs=s.PACKS,packBands=s.PACK_BANDS,cosmetics=s.COSMETICS,pack=s.PACK_COST,kit=s.KIT_COST,start=s.START)
+        self.catalog['sets']=sets_sevens.catalog(league)
         self.catalog['extraModes']=extra_modes.catalog(league)
         self.events={g['id']:g for g in league.board}
 
@@ -251,6 +254,7 @@ class Club:
                     with self.store.transaction() as db:
                         u=s.member(db,token)
                         self.limit(('action',u['id']),60)
+                        if d.get('op') in ('tradeLookup','tradeOffer'):self.limit(('trade',u['id']),15)
                         nonce=d.get('nonce','')
                         require(isinstance(nonce,str) and re.fullmatch('[a-f0-9-]{20,70}',nonce))
                         if d.get('op')=='pack':
@@ -265,7 +269,11 @@ class Club:
                 else:raise Problem('No action.',404)
             else:
                 require(self.league,'GFA is updating the league feed. Try again in a moment.',503)
-                if path=='catalog':out=self.catalog
+                if path=='catalog':
+                    out=self.catalog
+                    # A client may open a gift between the midnight reveal and the next league sync.
+                    if competition.local_day()>=competition.REVEAL and self.catalog['cards'] is not self.league.cards:
+                        out=dict(self.catalog,cards=self.league.cards)
                 elif path=='event':
                     event=self.events.get(r.query.get('id'))
                     require(event,'That game is no longer listed.',404)

@@ -85,15 +85,15 @@ class PartySeven(Seven):
         if not isinstance(op,str) or self.final:return
         n=data.get('n') if type(data.get('n')) is int else -1
         if op in ('select','switch'):return
-        if self.stage!='live':
-            if i==0:super().input(s,op,n,data)
-            return
-        slot=self.controller(s,i)
-        if op=='move':
+        if op=='move' and (self.stage=='live' or self.stage=='huddle' and s!=self.attack):
             x,y=axis(data.get('x'),1),axis(data.get('y'),1)
             norm=max(1,math.hypot(x,y))
             self.vectors[s,i]=(x/norm,y/norm)
             return
+        if self.stage!='live':
+            if i==0:super().input(s,op,n,data)
+            return
+        slot=self.controller(s,i)
         if self.loose or self.bound[s]==slot:return
         if op=='dash':return self.dash(s,slot)
         if s!=self.attack:
@@ -286,7 +286,7 @@ class Party:
                           engaged=not atk and g.engaged(slot) and g.stage=='live',spent=not atk and slot in g.moves)
             if i:output.update(canTimeout=False,caster=None,hexPick=None)
         else:
-            output.update(routes=[],abilities=[],eligible=[],play=None,call=None,hexPick=None,caster=None,selected=None,
+            output.update(routes=[],abilities=[],eligible=[],play=None,call=None,jobs=None,plan=None,waitDefense=False,hexPick=None,caster=None,selected=None,
                           depth=None,shade=None,approach='auto',ready=False,tempo=False,canDash=False,canTimeout=False,
                           meter=None,foot=None,onside=False,lane=1)
             if output.get('contact'):

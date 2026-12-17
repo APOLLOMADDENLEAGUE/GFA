@@ -25,6 +25,7 @@ const SevensModes=(()=>{
   const db=()=>L.extraModes;
   const btn=(v,label,c='')=>'<button type="button" class="'+c+'" data-s="modes" data-v="'+esc(v)+'">'+label+'</button>';
   const at=id=>document.getElementById('sv-modes-'+id);
+  const inMode=()=>!!selected;
   const run=()=>progress[selected]||{};
   const selectedCards=keys=>keys.map(k=>L.cards[k]).filter(Boolean);
   function headline(mode,tile=false){
@@ -115,7 +116,7 @@ const SevensModes=(()=>{
     const mode=menu[selected];
     const body=selected==='draft'?draft():selected==='moment'?moments():selected==='gauntlet'?ladder():showdown();
     return `<section class="ex-detail" style="--ex:${mode[3]}">
-      <div class="ex-hero">${headline(selected)}${btn('all','← All modes','sv-plain')}</div>
+      <div class="ex-hero">${headline(selected)}</div>
       <p>${mode[4]}</p>${body}</section>`;
   }
   function click(v,refresh,join){
@@ -182,5 +183,5 @@ const SevensModes=(()=>{
     return {...base,kit,accent:kit,pants:shade,band:'#15132e',gear:{...base.gear,shell:'circuit',visor,gloves},
       dyes:{...base.dyes,gloves:kit,sleeves:shade,cleats:base.goldCleats?base.dyes.cleats:kit}};
   }
-  return {page,click,enter,finish,kit};
+  return {page,click,enter,finish,kit,inMode};
 })();
