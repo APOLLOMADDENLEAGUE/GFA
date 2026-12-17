@@ -264,7 +264,7 @@ function wireCard(c,instance){
   let frame,started=0,elapsed=570,last=-Infinity;
   function renderModel(now){
     if(!view.isConnected||!modal.open||view.hidden)return;
-    if(paused||now-last>=40){
+    if(paused||now-last>=(pose==='run'||pose==='cut'?15:40)){
       Stadium.modelStage(canvas,kit,pose,power,paused?elapsed:elapsed+now-started);
       last=now;
     }

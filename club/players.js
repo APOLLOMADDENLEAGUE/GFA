@@ -2,7 +2,7 @@
 // The field renderer owns positioning, facing and possession. These atlases
 // only supply art; no match state is advanced by a render or an image load.
 const SevensPlayers=(()=>{
-  const sheets=new Map(),strideFrames=new Map();
+  const sheets=new Map();
   const cell=280,columns=6;
   const regular=typeof SevensKit==='undefined'?null:SevensKit;
   const editions=typeof SevensEditions==='undefined'?null:SevensEditions;
@@ -53,51 +53,32 @@ const SevensPlayers=(()=>{
   // arm, head, open jersey, jersey with a secured ball, and a sprint still.
   // Joint pivots are measured on the respective illustrations.
   const joints={
-    csn:[[139,57,74],[150,44,62],[78,137,44],[75,68,66],[120,237,50],[145,255,71],[166,252,73]],
-    eclipse:[[138,54,75],[154,52,61],[73,138,43],[76,67,66],[203,180,94],[159,212,91],[174,211,91]]
+    csn:[[139,57,74],[150,44,62],[90,150,44],[75,68,66],[120,237,50],[145,255,71],[166,252,73]],
+    eclipse:[[138,54,75],[154,52,61],[86,154,43],[76,67,66],[203,180,94],[159,212,91],[174,211,91]]
   };
-  // One complete step per leg. Angles in degrees from vertical; toe
-  // rolls off after ground contact and the heel folds up on recovery.
-  const stride=[
-    [36,10,0,0],[28,0,0,4],[16,-12,0,6],[3,-25,8,4],
-    [-12,-34,25,0],[-26,-43,42,-4],[-34,-61,58,-8],[-32,-90,72,-10],
-    [-19,-115,78,-10],[1,-123,70,-7],[25,-111,54,-3],[53,-84,38,1],
-    [74,-57,22,1],[78,-30,7,-4],[68,-4,-5,-8],[52,13,-7,-7]
-  ];
   const rad=Math.PI/180;
-  function runner(img,id,f,held){
-    const tag=id+(held?'+':'-')+f;
-    if(strideFrames.has(tag))return strideFrames.get(tag);
-    const b=document.createElement('canvas');
-    b.width=320;b.height=272;
-    const c=b.getContext('2d'),gold=id==='eclipse',parts=joints[id];
-    c.translate(160,252);
+  function runner(c,near,far,img,id,held){
+    const gold=id==='eclipse',parts=joints[id];
     function joint(i,x,y,angle){
       const [ax,ay,size]=parts[i];
       c.save();c.translate(x,y);c.rotate(angle*rad);
       tile(c,img,16+i,-ax*size/cell,-ay*size/cell,size);
       c.restore();
     }
-    const hip=-102+stride[f][3],phase=f*Math.PI/8;
-    function leg(far){
-      const [thigh,shin,foot]=stride[(f+(far?8:0))%16];
-      const x=far?5:-5;
-      const kx=x+Math.sin(thigh*rad)*49,ky=hip+Math.cos(thigh*rad)*49;
-      const ax=kx+Math.sin(shin*rad)*46,ay=ky+Math.cos(shin*rad)*46;
-      joint(0,x,hip,-thigh);
-      joint(1,kx,ky,-shin-5);
-      joint(2,ax,ay,foot);
+    const {hip,swing,lean,nod,neck}=near;
+    function leg(p,x){
+      joint(0,x,hip,-p.thigh);
+      joint(1,x+p.kx,p.ky,-p.shin-5);
+      joint(2,x+p.x,p.y,p.toe);
     }
-    const swing=Math.cos(phase+1.05),lean=18+Math.sin(phase*2)*2;
     const shoulder=hip-(gold?42:45);
-    leg(true);
-    joint(3,32,shoulder+1,-10-47*swing);
-    leg(false);
+    leg(far,4);
+    joint(3,32+4*swing,shoulder+1-swing,1-57*swing);
+    SevensStride.shade(c);
+    leg(near,-4);
     joint(held?6:5,0,hip+(gold?4:-3),lean);
-    if(!held)joint(3,gold?1:0,shoulder,9+56*swing);
-    joint(4,gold?27:24,hip-(gold?52:60),gold?5+Math.sin(phase*2)*3:9);
-    strideFrames.set(tag,b);
-    return b;
+    if(!held)joint(3,(gold?1:0)-4*swing,shoulder+swing,6+61*swing);
+    joint(4,(gold?27:24)+neck,hip-(gold?52:60)-neck,gold?nod-1:nod+3);
   }
   // Baseline-relative scale and horizontal corrections. The field point
   // stays under the hips on the plants, not the centre of the hair or arm.
@@ -113,9 +94,10 @@ const SevensPlayers=(()=>{
     const img=sheet(id);if(!img)return false;
     const f=(Math.floor(t*2)%16+16)%16;
     c.imageSmoothingEnabled=true;
-    const unit=h/224;
     if(!dive&&pose==='run'){
-      c.drawImage(runner(img,id,f,held),-160*unit,-252*unit,320*unit,272*unit);
+      if(typeof SevensStride==='undefined')return false;
+      SevensStride.draw(c,t,h,id+(held?'+':'-'),(pen,near,far)=>
+        runner(pen,near,far,img,id,held));
       return true;
     }
     let i=held?2:0,dy=0;
