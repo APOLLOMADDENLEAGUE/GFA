@@ -398,6 +398,24 @@ assert line('i-r04-g03','avrell-reese')['Blocks']==49 and line('i-r04-g03','rals
 assert players['devil']['teamId']=='mambas' and players['devil']['position']=='WR'
 assert games['i-r09-g05']['statIdentityNotes']['devil']['status']=='confirmed'
 assert line('i-r09-g05','devil')['Pancakes']==1 and line('i-r09-g05','devil')['Sacks']==1
+# Week 3, two scroll positions of the same Hexxed–Primetime box score.
+hx_pt = 'i-r08-g05'
+match = games[hx_pt]
+assert (match['week'], match['homeTeamId'], match['awayTeamId'], match['homeScore'], match['awayScore']) == (3, 'hexxed', 'primetime', 74, 28)
+assert [line(hx_pt, pid)['Pass INTs'] for pid in ('mvp', 'dong', 'conr', 'yoloswag')] == [3, 0, 0, 6]
+assert [line(hx_pt, 'mvp')[k] for k in ('Completions', 'Attempts', 'Pass Yards', 'Pass TDs', 'Rush Yards', 'Rush TDs', 'INTs')] == [31, 41, 845, 9, 13, 1, 2]
+assert [line(hx_pt, 'conr')[k] for k in ('Completions', 'Attempts', 'Rec TDs', 'INTs')] == [2, 1, 3, 2]
+for team, expected in [('hexxed', [858, 15, 6, 48, 208, 5, 176]), ('primetime', [474, 8, 3, 44, 189, 3, 47])]:
+    assert [match['teamStats'][team][k] for k in ('Total Yards', 'Sacks', 'INTs', 'Tackles', 'Blocks', 'Pancakes', 'YAC')] == expected
+for pid in ('qwack', 'sean706'):
+    assert players[pid]['teamId'] == 'primetime'
+    recorded = {l['gameId']: l['teamId'] for l in s['gameLogs'] if l['playerId'] == pid}
+    assert recorded[hx_pt] == 'primetime' and recorded['i-r01-g06'] == 'pink-flamingos'
+assert [line(hx_pt, 'qwack')[k] for k in ('Receptions', 'Rec Yards', 'YAC', 'Rec TDs')] == [8, 215, 22, 3]
+assert [line(hx_pt, 'sean706')[k] for k in ('Blocks', 'Pancakes', 'Sacks')] == [49, 1, 2]
+assert line(hx_pt, 'nick-chubb')['Pancakes'] == 1 and line(hx_pt, 'aiden-washed')['Blocks'] == 59
+assert line(hx_pt, 'avatard')['Blocks'] == 23 and line(hx_pt, 'dong')['Blocks'] == 2
+
 # Independent checks against the four supplied Scoreboard screenshots.
 # These values must survive imports, alias resolution, and season aggregation.
 scoreboard_tds={

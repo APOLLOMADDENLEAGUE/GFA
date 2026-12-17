@@ -185,7 +185,9 @@ window.GFAFeatures=(()=>{
   const confirmedMoves=[
     {playerId:'spxrks',from:'hexxed',to:'pink-kangaroos'},
     {playerId:'cbz',from:'ghost',to:'tapirs'},
-    {playerId:'devil',from:'pink-flamingos',to:'mambas'}
+    {playerId:'devil',from:'pink-flamingos',to:'mambas'},
+    {playerId:'qwack',from:'pink-flamingos',to:'primetime'},
+    {playerId:'sean706',from:'pink-flamingos',to:'primetime'}
   ];
   function teamHistory(id){
     if(!model)return '';

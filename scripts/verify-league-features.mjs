@@ -99,6 +99,12 @@ assert(features.teamHistory('tapirs').includes('CBZ'));
 assert(features.teamHistory('pink-kangaroos').includes('Spxrks'));
 assert(features.teamHistory('pink-flamingos').includes('DEVIL'));
 assert(features.teamHistory('mambas').includes('DEVIL'));
+for(const playerId of ['qwack','sean706']){
+  assert(features.confirmedMoves.some(m=>m.playerId===playerId&&m.from==='pink-flamingos'&&m.to==='primetime'));
+  for(const team of ['pink-flamingos','primetime']){
+    assert(features.teamHistory(team).includes(`class="roster-move"><a href="#player/${playerId}">`));
+  }
+}
 assert(features.teamHistory('nobles').includes('Awarded decision'));
 assert(features.route('compare',['compare','I','csn','coleworld','career','Receiving']));
 assert(nodes.get('main').innerHTML.includes('Career totals include'));
