@@ -24,7 +24,8 @@ const Arcade=(()=>{
   };
   const icon=id=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2">${icons[id]}</svg>`;
   let root,k,screen,sock,match,paintId,timer,settings,paid=false,side,sides,prior,runId=0;
-  let muted=localStorage.getItem('gfa-ac-audio')==='off',audio;
+  let muted=false,audio;
+  try{muted=localStorage.getItem('gfa-ac-audio')==='off'}catch{}
   function unlock(){
     if(muted)return;
     try{

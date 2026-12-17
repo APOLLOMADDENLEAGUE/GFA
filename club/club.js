@@ -3,7 +3,105 @@ const $=q=>document.querySelector(q), main=$('#main'),modal=$('#modal');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const local=['127.0.0.1','localhost'].includes(location.hostname);
 const API=(local?location.origin:'https://gfa-discord-bot-production.up.railway.app')+'/club/';
-const key='gfa-club-v1', token=()=>sessionStorage.getItem(key), random=()=>crypto.randomUUID();
+const random=()=>crypto.randomUUID();
+// Remember only a Club session. Passwords, recovery codes, OAuth handoffs
+// and game seats never enter the saved login. The API enforces expiration.
+const ClubSession=(()=>{
+  const tabKey='gfa-club-v1',pointer='gfa-club-login';
+  let current='',id='';
+  try{current=sessionStorage.getItem(tabKey)||''}catch{}
+  function savedId(){
+    try{return localStorage.getItem(pointer)||''}catch{return ''}
+  }
+  // Keep the bearer out of persistent web storage. A fresh non-exportable
+  // key and its sealed session are structured-cloned together in IndexedDB.
+  function record(mode,operation){
+    return new Promise((resolve,reject)=>{
+      const request=indexedDB.open('gfa-club-login',1);
+      request.onupgradeneeded=()=>request.result.createObjectStore('sessions');
+      request.onerror=request.onblocked=()=>reject(Error('Browser storage unavailable.'));
+      request.onsuccess=()=>{
+        const db=request.result;
+        try{
+          const tx=db.transaction('sessions',mode);
+          const result=operation(tx.objectStore('sessions'));
+          tx.oncomplete=()=>resolve(result.result);
+          tx.onabort=()=>reject(tx.error);
+        }catch(e){reject(e)}
+        finally{db.close()}
+      };
+    });
+  }
+  function forget(ref){
+    if(!ref)return;
+    try{if(savedId()===ref)localStorage.removeItem(pointer)}catch{}
+    // A delayed logout must never remove a newer login in another tab.
+    return record('readwrite',store=>store.delete(ref)).catch(()=>{});
+  }
+  function clear(){
+    const ref=id;
+    current=id='';
+    try{sessionStorage.removeItem(tabKey);sessionStorage.removeItem('gfa-active')}catch{}
+    return forget(ref);
+  }
+  async function restore(){
+    if(current)return; // Honor existing tab-only sessions until the next sign-in.
+    const ref=savedId();
+    if(!ref)return;
+    let item;
+    try{item=await record('readonly',store=>store.get(ref))}
+    catch{
+      // A temporarily blocked database should not lock visitors out of Club.
+      toast('Could not open your saved sign-in. Reload to retry or sign in again.');
+      return;
+    }
+    if(!item||!Number.isFinite(item.expires)||item.expires<=Date.now())return forget(ref);
+    let value;
+    try{
+      value=await crypto.subtle.decrypt({name:'AES-GCM',iv:item.iv},item.key,item.data);
+    }catch{return forget(ref)}
+    if(ref===savedId()){
+      id=ref;current=new TextDecoder().decode(value);
+    }
+  }
+  async function save(value,remember){
+    if(!value)throw Error('Please sign in again.');
+    const old=id||savedId();
+    current=value;id='';
+    try{sessionStorage.removeItem(tabKey)}catch{}
+    if(remember){
+      const ref=random();
+      try{
+        const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+        const iv=crypto.getRandomValues(new Uint8Array(12));
+        const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(value));
+        const expires=Date.now()+14*86400000;
+        await record('readwrite',store=>store.put({key,iv,data,expires},ref));
+        const previous=savedId();
+        localStorage.setItem(pointer,ref);
+        id=ref;
+        if(previous)await forget(previous);
+        return true;
+      }catch{await forget(ref)}
+    }
+    if(old)await forget(old);
+    try{sessionStorage.setItem(tabKey,value)}catch{} // Memory only if storage is disabled.
+    return false;
+  }
+  // Reload an open profile on sign-out or account replacement. Do not
+  // submit actions from the old screen under the new account's identity.
+  function check(){
+    if(id&&id!==savedId()){
+      current=id='';
+      try{sessionStorage.removeItem('gfa-active')}catch{}
+      location.reload();
+    }
+  }
+  window.addEventListener('storage',e=>{if(!e.key||e.key===pointer)check()});
+  window.addEventListener('pageshow',e=>{if(e.persisted)check()});
+  return {token:()=>current,remembered:()=>!!id,restore,save,clear};
+})();
+const token=ClubSession.token;
 const fmt=n=>Number(n).toLocaleString('en-US'), coins=n=>`<span class="coins"><b>G</b> ${fmt(n)}</span>`;
 const dateTime=n=>new Date(n*1000).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 const btn=(a,t,v='',cls='',disabled=false)=>`<button type="button" data-a="${esc(a)}" data-v="${esc(v)}" class="${cls}" ${disabled?'disabled':''}>${t}</button>`;
@@ -31,16 +129,21 @@ function dialog(title,content,cls=''){
   modal.scrollTop=0;
 }
 async function api(path,data){
-  const headers={};
-  if(token())headers.Authorization='Bearer '+token();
+  const headers={},sent=token(),signingOut=path==='auth'&&data?.op==='logout';
+  if(sent)headers.Authorization='Bearer '+sent;
   if(data)headers['Content-Type']='application/json';
-  const response=await fetch(API+path,{method:data?'POST':'GET',headers,body:data?JSON.stringify(data):undefined,cache:'no-store'});
+  const response=await fetch(API+path,{method:data?'POST':'GET',headers,body:data?JSON.stringify(data):undefined,cache:'no-store',keepalive:signingOut});
   const out=await response.json().catch(()=>({error:'Could not reach GFA Club. Try again.'}));
   if(!response.ok){
-    if(response.status===401){sessionStorage.removeItem(key);me=null;if(L&&S)render()}
+    if(response.status===401&&sent&&sent===token()){
+      await ClubSession.clear();
+      me=null;if(S)S.me=null;
+      if(L&&S)render();
+    }
     if(response.status===409&&out.error?.startsWith('Refresh this page'))requireRefresh();
     throw new Error(out.error||'Could not complete this request.');
   }
+  if(sent!==token()&&!signingOut)throw Error('Sign-in changed. Try again.');
   return out;
 }
 function setState(state){S=state;me=S.me;skew=S.now-Math.floor(Date.now()/1000)}
@@ -117,7 +220,9 @@ async function recoverAccount(f,d){
 function signIn(kind='signup'){
   if(kind==='recover')return recoveryForm();
   const create=kind==='signup',discord=kind==='discord';
+  const remember=!modal.open||$('#club-remember')?.checked!==false;
   dialog(discord?'Choose your username':create?'Join GFA Club':'Welcome back',`
+    ${!discord?`<label><input type="checkbox" id="club-remember" ${remember?'checked':''}> Keep me signed in for 14 days</label>`:''}
     ${!discord?btn('discord','Continue with Discord','','discord full')+'<div class="divider">or use your email</div>':''}
     <form id="auth" method="post" data-kind="${kind}">
     ${create||discord?`<label>Username<input required name="handle" autocomplete="username" maxlength="20" pattern="[a-zA-Z0-9_]{3,20}" value="${discord?esc(oauth.suggestion.replace(/[^a-z0-9_]/gi,'').slice(0,20)):''}" placeholder="3–20 letters, numbers or _"></label>`:''}
@@ -128,24 +233,43 @@ function signIn(kind='signup'){
     <div class="row">${btn('signin',create?'Already a member? Sign in':'Create account',create?'login':'signup','text')}
     ${!create&&!discord?btn('signin','Forgot password?','recover','text'):''}</div>`);
 }
-async function auth(data){
+async function auth(data,remember=true){
   if(busy)return;
   busy=true;
   try{
-    if(data.op==='discord')Object.assign(data,{code:oauth.code,verifier:oauth.verifier,link:oauth.link});
+    if(data.op==='logout'){
+      // Drop local access even if the API is unreachable.
+      const request=api('auth',data).catch(()=>false);
+      await ClubSession.clear();
+      me=null;if(S)S.me=null;
+      chosen=[];starterTeam='';clearSlip();SevensExchange.reset();
+      route='play';history.replaceState(null,'','#play');
+      modal.close();render();
+      if(!await request)toast('Signed out here. GFA could not confirm server sign-out.');
+      else await refresh().then(render);
+      return;
+    }
+    if(data.op==='discord'){
+      if(oauth.link&&(!me||oauth.owner!==me.id))throw Error('Reopen your profile to link Discord.');
+      remember=oauth.remember!==false;
+      Object.assign(data,{code:oauth.code,verifier:oauth.verifier,link:oauth.link});
+    }
     const result=await api('auth',data);
     if(result.choose){oauth.suggestion=result.suggestion;return signIn('discord')}
-    if(data.op==='logout'){sessionStorage.removeItem(key);chosen=[];starterTeam='';clearSlip();route='play';history.replaceState(null,'','#play')}
-    else sessionStorage.setItem(key,result.token);
-    modal.close();await refresh();render();
+    oauth=null;
+    const saved=await ClubSession.save(result.token,remember);
+    await refresh();modal.close();render();
     if(result.recovery){
       dialog('Save your recovery code',`<p>Keep this private. This one-use code is how you can reset your password. GFA does not email reset links.</p><code>${esc(result.recovery)}</code>${btn('copy','Copy code',result.recovery,'full')}${btn(me.favorite?'close':'start','I saved it · Continue','','primary full')}`);
     }else if(me&&!me.favorite)starter();
+    if(remember&&!saved)toast('Signed in. Your browser could not save this sign-in for next time.');
   }finally{busy=false}
 }
 async function discord(){
   const verifier=random()+random();
-  sessionStorage.setItem('club-verifier',JSON.stringify({verifier,link:!!me}));
+  const remember=me?ClubSession.remembered():$('#club-remember')?.checked!==false;
+  try{sessionStorage.setItem('club-verifier',JSON.stringify({verifier,link:!!me,owner:me?.id,remember}))}
+  catch{throw Error('Allow site storage to continue with Discord.')}
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
   location.assign(API+'discord?challenge='+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''));
 }
@@ -537,7 +661,7 @@ function rules(){
   <h3>Arcade</h3><p>Free games earn up to 300 coins each day. A 25-coin challenge pays 50 total for a win. You can enter up to 12 solo challenges per day. Tied online games return both entries. Leaving a started match forfeits it. Reconnect within 15 seconds if disconnected. Server restarts return open entries.</p>
   <h3>League picks</h3><p>1–1,000 coins per ticket. Up to six legs and 300× total return. Missing appearances, unavailable stats, pushes and void games remove that leg. A fully void ticket returns its stake. Posted final scores settle automatically. The commissioner confirms futures.</p>
   <h3>Sevens</h3><p>All Sevens records and progression stay in Club. Gameplay cannot change league results or card ratings. Exhibition lineups are temporary. Wager matches use play coins only. Both players confirm the same stake before matching.</p>
-  <h3>Privacy</h3><p>GFA stores your login, game activity, picks and transaction history. Your username, lineup, equipped style and high scores are public. Other coaches can look up your tradable bench cards by username. Other coaches can see trade posts and ownership history by username. Friends can see when you’re online. Public lobbies may have spectators. Sign out on shared devices. Email sign-in uses a recovery code and does not verify mailbox ownership.</p>`);
+  <h3>Privacy</h3><p>GFA stores your login, game activity, picks and transaction history. Your username, lineup, equipped style and high scores are public. Other coaches can look up your tradable bench cards by username. Other coaches can see trade posts and ownership history by username. Friends can see when you’re online. Public lobbies may have spectators. On shared devices, uncheck “Keep me signed in” and sign out when you finish. Email sign-in uses a recovery code and does not verify mailbox ownership.</p>`);
 }
 function confirmBuy(op,label,d){
   if(!me)return signIn();
@@ -604,7 +728,7 @@ document.addEventListener('submit',async e=>{
   const f=e.target,d=Object.fromEntries(new FormData(f)),id=+f.dataset.id;
   try{
     if(f.id==='recovery')await recoverAccount(f,d);
-    else if(f.id==='auth')await auth({...d,op:f.dataset.kind});
+    else if(f.id==='auth')await auth({...d,op:f.dataset.kind},$('#club-remember')?.checked!==false);
     else if(f.id==='sell'){await action('list',{asset:id,price:+d.price,buyout:+d.buyout,hours:+d.hours});go('market')}
     else if(f.id==='bid'){await action('bid',{id,amount:+d.amount});toast('Bid accepted')}
     else if(f.id==='gx-find')await SevensExchange.lookup(d.handle);
@@ -630,6 +754,9 @@ window.addEventListener('popstate',()=>{if(L&&S){
   if(Arcade.valid(location.hash.slice(1)))return Arcade.open(location.hash.slice(1));
   if(openRecovery(location.hash.slice(1)))return;
   modal.close();route=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'play';render()}});
+function activeGame(){
+  try{return sessionStorage.getItem('gfa-active')}catch{return null}
+}
 async function boot(){
   try{
     const hash=location.hash.slice(1);
@@ -637,13 +764,14 @@ async function boot(){
       oauth={...JSON.parse(sessionStorage.getItem('club-verifier')||'{}'),code:hash.slice(8)};
       history.replaceState(null,'','#play');sessionStorage.removeItem('club-verifier');
     }
+    await ClubSession.restore();
     L=await api('catalog');
     if(L.playbook?.version!==SEVENS_VERSION)return requireRefresh();
     await refresh();
     route=Object.hasOwn(pages,hash)?hash:'play';render();
     if(openRecovery(hash))return;
     if(oauth)await auth({op:'discord'}).catch(e=>toast(e.message));
-    else if(me&&sessionStorage.getItem('gfa-active'))resumeGame();
+    else if(me&&activeGame())resumeGame();
     else if(hash==='packs')go('shopPacks');
     else if(['sets','trades','season','collection'].includes(hash))go(hash);
     else if(hash==='sevens')Sevens.open();
