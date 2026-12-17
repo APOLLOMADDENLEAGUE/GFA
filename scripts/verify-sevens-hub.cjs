@@ -34,6 +34,22 @@ receive(code);assert.equal(books.read().length,1);
 for(const bad of ['nope','GFA2.'+btoa(JSON.stringify([{form:0,play:0,routes:[[[1000,0]]]}])),'GFA2.'+btoa(JSON.stringify(Array(25).fill(g)))]){
   receive(bad);assert.match(message,/Check the code/);assert.equal(books.read().length,1);
 }
+// The preview can have more than 32 points after adding footwork. Preserve
+// the drawn path and let the server reapply releases at the next snap.
+const releases={1:[3,true],3:[5,false]};
+books.store({...g,baseRoutes:g.routes,routes:[Array(35).fill([34,12]),[],[]],releases});
+assert.equal(books.read().length,2);
+assert.match(books.page(B),/WR1 Diamond \+ option/);
+books.click('all',noop);
+const updated=html.match(/>(GFA2\.[^<]+)</)[1];
+storage.clear();receive(updated);
+assert.equal(books.read()[0].releases,undefined);
+assert.deepEqual(JSON.parse(JSON.stringify(books.read()[1].releases)),releases);
+assert.equal(books.read()[1].routes[0].length,2);
+for(const bad of [{4:[1,true]},{1:[6,true]},{1:[1,'yes']},[0,1]]){
+  receive('GFA2.'+btoa(JSON.stringify([{form:0,play:0,routes:[[],[],[]],releases:bad}])));
+  assert.match(message,/Check the code/);assert.equal(books.read().length,2);
+}
 assert.match(comp.ranked(B),/Join free/);assert.match(comp.winter(B),/Join free/);
 ctx.me={favorite:'fang',items:[],handle:'Host'};
 assert.match(comp.ranked(B),/Find ranked/);assert.match(comp.winter(B),/Claim 50/);

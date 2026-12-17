@@ -273,12 +273,12 @@ async function discord(){
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
   location.assign(API+'discord?challenge='+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''));
 }
-const SEVENS_VERSION=12;
+const SEVENS_VERSION=13;
 function requireRefresh(){
   if(document.querySelector('dialog.sv-reload'))return;
   const notice=document.createElement('dialog');
   notice.className='sv-reload';
-  notice.innerHTML='<h2>Game update ready</h2><p>Refresh GFA Club to load Sevens 3.0, The Island and the new competitions.</p><button class="primary full">Refresh now</button>';
+  notice.innerHTML='<h2>Game update ready</h2><p>Refresh GFA Club to load the latest Sevens controls and match updates.</p><button class="primary full">Refresh now</button>';
   notice.oncancel=e=>e.preventDefault();
   notice.querySelector('button').onclick=()=>{
     const url=new URL(location.href);url.searchParams.set('v',Date.now());location.replace(url.href);

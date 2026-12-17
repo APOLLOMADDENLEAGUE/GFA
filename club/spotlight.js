@@ -349,7 +349,7 @@ const SevensSpotlight=(()=>{
   // Portrait views get a top row so the arms, name and play description
   // stay visible. Wide screens frame the celebration on each side.
   const shotY=(w,h,height)=>w<h*1.08?h*.014:h*.635-height*.5;
-  function sideline(c,w,h,group,kits,e,t,scene){
+  function sideline(c,w,h,group,kits,e,t,scene,level){
     const [side,index,kind]=e,player=group.cards[index];
     const reunion=group.champs.find(q=>q.slots.includes(index));
     const duo=group.duos.find(q=>q.first===index||q.second===index);
@@ -362,16 +362,32 @@ const SevensSpotlight=(()=>{
     if(scene)SevensVenues.scene(c,scene,416,242,side?.8:.15);
     rect(c,0,0,416,242,'#05102777');
     for(let j=0;j<40;j++){
-      const x=j*19%423,y=134+j*31%60;
+      const x=j*19%423,y=134+j*31%60-level*6*Math.abs(Math.sin(5*t+j*.45));
       rect(c,x,y,17,22,['#374a72','#48648c','#375686'][j%3]);
       rect(c,x+3,y-9,9,9,'#ce8e6b');
+      if(level>=2&&j%2===0){
+        rect(c,x-3,y-11,4,17,'#ce8e6b');
+        rect(c,x+16,y-11,4,17,'#ce8e6b');
+        rect(c,x-3,y-14,24,5,color);
+      }
     }
     rect(c,0,168,416,45,'#344665');rect(c,0,163,416,6,'#b4cbde');
     rect(c,0,211,416,34,'#117254');rect(c,0,209,416,7,'#d8e6eb');
+    if(level>=2){
+      // Let the rest of the bench join the scorer. Draw behind the two
+      // featured players so the actual catch or stop remains readable.
+      let j=0;
+      for(let k=0;k<kits.length&&j<level;k++){
+        if(k===index||k===partner)continue;
+        const x=[41,375,208][j],wave=Math.max(0,Math.sin(8*t-j*2));
+        Stadium.drawPlayer(c,kits[k],x,211-wave*19,104,t*8+j,wave>.4?'catch':'celebrate',false,x>208);
+        j++;
+      }
+    }
     const jump=Math.sin(Math.PI*clamp((t-.3)*2.4)),reach=clamp(t*2.1);
     for(let j=1;j>=0;j--){
       const x=j?350-75*reach:66+68*reach;
-      const y=228-jump*28;
+      const y=228-jump*(28+level*4);
       shade(c,x,164,118,color+'66');
       Stadium.drawPlayer(c,kits[j?partner:index],x,y,j?146:159,t*9,t<.36?'run':jump>.08?'catch':'celebrate',!j,!!j);
     }
@@ -664,7 +680,8 @@ const SevensSpotlight=(()=>{
       }else if(g.stage==='whistle'){
         if(g.celebrate){
           const [s]=g.celebrate;
-          sideline(c,w,h,groups[s],kits[s],g.celebrate,t,Stadium.picture(venue.src));
+          const momentum=typeof SevensMomentum!=='undefined'?SevensMomentum.at(g):null;
+          sideline(c,w,h,groups[s],kits[s],g.celebrate,t,Stadium.picture(venue.src),momentum?.side===s?momentum.level:0);
         }
         if(clip?.priority&&clip.frames.length>3&&t<1.65&&clip.frames.at(-1).note===g.note){
           offscreen??=replayField(canvas.parentElement,sides,432);

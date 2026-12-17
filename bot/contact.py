@@ -7,14 +7,17 @@ from sevens_stats import credit
 from math import dist, hypot
 from club_league import clamp
 from catch_skills import CatchSkills
+from tackling import Tackling
 
 TECHNIQUES=('stiff','hurdle','cutspin')
 ARC_SPEED=(1,1.22,.78)  # touch, bullet, lob
 
 
-class Contact(CatchSkills):
+class Contact(Tackling,CatchSkills):
     def reset_contact(self):
         self.reset_skills()
+        self.tackling={}
+        self.pile=None
         self.arc=0
         self.leaps={}
         self.bumped=set()
@@ -91,7 +94,7 @@ class Contact(CatchSkills):
                    +.15*self.grade(s,i,'Agility'))
         jam=(.60*self.grade(1-s,defender,'Press')+.25*self.grade(1-s,defender,'Strength')
              +.15*self.grade(1-s,defender,'Awareness'))
-        edge=clamp((technique-jam)*.016,-.42,.42)
+        edge=clamp((technique+self.release_edge(i)-jam)*.016,-.42,.42)
         # Route distance is integrated, so the receiver cannot snap ahead
         # again on the next frame. Better technique loses less time at contact.
         self.jam_delay[i]=.085-.14*edge
@@ -100,6 +103,10 @@ class Contact(CatchSkills):
 
     def release_step(self,i,dt):
         self.release_contact(i)
+        extra=self.release_stride(i,self.t-dt,self.t)
+        if extra:
+            self.route_bonus[i]+=extra
+            dt+=extra
         # Apply the jam as a reduction in stride, never a backward teleport.
         # A co-op receiver pays the same cost when steering manually.
         delay=min(self.jam_delay.get(i,0),dt*.72)
@@ -153,12 +160,12 @@ class Contact(CatchSkills):
             if self.t-start<.49:hit=[what,round(self.t-start,2),round(p[0],2),round(p[1],2),slots]
         jumps=[[s,i,round(self.t-start,2)] for (s,i),start in self.leaps.items() if self.t-start<.54]
         move=self.move_frame()
-        return dict(arc=self.arc if side==self.attack or self.ball else None,hit=hit,
+        return dict(**self.tackle_view(),arc=self.arc if side==self.attack or self.ball else None,hit=hit,
                     eta=round(max(0,self.ball[1]+self.ball[4]-self.t),3) if self.ball else None,
                     action=[move,round(self.t-self.trick[1],2)] if move else None,
                     jumps=jumps,free='pitch' if self.trick_lob else self.loose and self.loose['kind'],
                     pitch=self.pitch_target() if side==self.attack else None,
-                    ready=self.move_ready() and not self.evade and not self.bursting(self.attack,self.runner)
+                    ready=not self.pile and self.move_ready() and not self.evade and not self.bursting(self.attack,self.runner)
                     and self.t-self.pitch_time>=.42 and not self.trapped(self.runner))
 
     def contact(self,hits,carrier_start,defense_start,dt,random):
@@ -181,10 +188,24 @@ class Contact(CatchSkills):
             angle=clamp(closing/21,0,1)
             drive=(.60*self.grade(1-a,i,'Tackling')+.27*self.grade(1-a,i,'Strength')
                    +.13*self.cards[1-a][i]['def'])
-            diving=i==self.tackle and self.dive>0
+            kind=self.tackle_frame(i)
+            diving=(i==self.tackle and self.dive>0) or kind=='ankle'
             power=.42+.55*angle+.16*diving+.14*self.bursting(1-a,i)-.27*pace
             power+=clamp((drive-resistance)*.010,-.42,.42)
-            return power-self.move_edge(i,diving,angle),i,angle
+            edge=self.move_edge(i,diving,angle)
+            if kind=='wrap':
+                power+=.18
+                edge*=.51
+            elif kind=='hitstick':
+                # Reward a square collision. Charging across the runner's
+                # shoulder or past the target leaves almost no grip.
+                direct=clamp(-(dx*u+dy*v)/max(.01,hypot(dx,dy)*hypot(u,v)),0,1)
+                power+=.58*direct+.38*angle-.62
+            elif kind=='strip':
+                power-=.31
+            elif kind=='ankle':
+                power+=.27 if dx<0 else -.18
+            return power-edge,i,angle
         power,i,angle=max(map(force,hits))
         help_count=min(2,len(hits)-1)
         power+=.43*help_count+.20*min(2,self.escapes)
@@ -197,27 +218,40 @@ class Contact(CatchSkills):
             self.hit('broken',p,hits)
             self.note='Broken tackle'
             return None
-        # Only unusually hard hits risk a fumble. Player security and rain
-        # change the odds once per collision, never once per tick.
+        kind=self.tackle_frame(i)
+        if kind=='wrap' and not help_count:
+            return self.begin_pile(i)
+        # A coordinated strip can come from a second defender. Resolve the
+        # strongest strip and the collision together in just one roll.
         if help_count and not self.trying:self.stats[1-a]['gang']+=1
         if not self.trying and 3<p[0]<98 and self.drill!='duel':
             risk=power+.18*self.bursting(a,j)+.22*(self.move_frame()=='hurdle')
             security=.80*self.grade(a,j,'Carrying')+.20*self.grade(a,j,'Awareness')
             risk+=self.conditions.get('amount',0)*.08+(80-security)*.004
-            if risk>1 and random()<clamp((risk-1)*.16,.01,.13):
+            if kind=='hitstick':risk+=.35*angle
+            chance=clamp((risk-1)*.16,.01,.13) if risk>1 and kind!='ankle' else 0
+            striker=i
+            strip=max((k for k in hits if self.tackle_frame(k)=='strip'),
+                      key=lambda k:self.grade(1-a,k,'Tackling'),default=None)
+            if strip is not None:
+                punch=.13+.0035*(self.grade(1-a,strip,'Tackling')-security)
+                punch+=.04*help_count+.04*self.conditions.get('amount',0)
+                if punch>chance:chance,striker=clamp(punch,.025,.32),strip
+            if chance and random()<chance:
                 row['fumbles']+=1
-                q=self.d[i]
+                credit(self,1-a,striker,'ff')
+                q=self.d[striker]
                 bounce=[clamp(p[0]-1.6-1.5*angle,.5,99),clamp(p[1]+(3 if q[1]<=p[1] else -3),.5,49.5)]
                 self.start_loose('fumble',bounce,j,.40)
-                self.stunned[i]=self.t+.33
-                self.note='Fumble!'
+                self.stunned[striker]=self.t+.33
+                self.note='Stripped!' if self.tackle_frame(striker)=='strip' else 'Fumble!'
                 return None
         # Forward lean capped at 1.25 yards. Preserve forward progress.
         p[0]+=clamp((vx/10)*(.85-angle*.54)+.23-.34*help_count-.30*power,0,1.25)
         return i
 
     def pitch_target(self,preferred=None):
-        if (self.loose or self.ball or self.pocket() or self.trapped(self.runner)
+        if (self.loose or self.ball or self.pile or self.pocket() or self.trapped(self.runner)
                 or self.pitch_count>=5 or self.t-self.pitch_time<.9 or self.move_frame() or self.t>13
                 or self.drill=='duel' or self.evade>0 or self.t<self.phantom_until):return None
         p=self.o[self.runner]

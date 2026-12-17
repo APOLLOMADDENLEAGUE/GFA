@@ -75,12 +75,13 @@ const SevensParty=(()=>{
       if(!p.captain)return name+'　/　'+roles[p.seat]+'　•　Captain calls the play';
       return regular;
     }
+    if(g.contact?.pile)return regular;
     if(g.side===g.attack&&p.slot!==(g.ball?g.target:g.runner)){
       if(g.bench===p.slot)return 'Six Strong • Taking this drive off';
       if(g.bound[g.side]===p.slot)return regular;
       return name+'　•　'+(callable(g)?'Steer your route or call for a pass':'Steer to support your teammate');
     }
-    if(g.side!==g.attack&&!g.engaged&&!g.ball)return name+'　•　Steer to cover or dive to tackle';
+    if(g.side!==g.attack&&!g.engaged&&!g.ball&&!g.runner&&!g.scramble)return name+'　•　Steer to cover or dive to tackle';
     return regular;
   }
   function callable(g){

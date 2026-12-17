@@ -58,7 +58,7 @@ const SevensPlayers=(()=>{
   };
   const rad=Math.PI/180;
   function runner(c,near,far,img,id,held){
-    if(!near.kick&&id==='eclipse'&&typeof SevensPersonality!=='undefined')near=SevensPersonality.stride({skin:id},near);
+    if(!near.kick&&!near.delivery&&id==='eclipse'&&typeof SevensPersonality!=='undefined')near=SevensPersonality.stride({skin:id},near);
     const gold=id==='eclipse',parts=joints[id];
     function joint(i,x,y,angle){
       const [ax,ay,size]=parts[i];
@@ -72,14 +72,15 @@ const SevensPlayers=(()=>{
       joint(1,x+p.kx,p.ky,-p.shin-5);
       joint(2,x+p.x,p.y,p.toe);
     }
-    const shoulder=hip-(gold?42:45),reach=near.kick?(lean-17)*.79:0;
+    const shoulder=hip-(gold?42:45),reach=near.kick||near.delivery?(lean-17)*.79:0;
     leg(far,4);
     joint(3,32+4*swing+reach,shoulder+1-swing,1-57*swing);
     SevensStride.shade(c);
     leg(near,-4);
     joint(held?6:5,0,hip+(gold?4:-3),lean);
-    if(!held)joint(3,(gold?1:0)-4*swing+reach,shoulder+swing,6+61*swing);
-    joint(4,(gold?27:24)+neck,hip-(gold?52:60)-(near.kick?0:neck),gold?nod-1:nod+3);
+    if(near.delivery)SevensStride.throwArm(c,near.delivery,reach,shoulder,66,66,()=>joint(3,0,0,0));
+    else if(!held)joint(3,(gold?1:0)-4*swing+reach,shoulder+swing,6+61*swing);
+    joint(4,(gold?27:24)+neck,hip-(gold?52:60)-(near.kick||near.delivery?0:neck),gold?nod-1:nod+3);
   }
   // Baseline-relative scale and horizontal corrections. The field point
   // stays under the hips on the plants, not the centre of the hair or arm.
@@ -95,6 +96,11 @@ const SevensPlayers=(()=>{
     const img=sheet(id);if(!img)return false;
     const f=(Math.floor(t*2)%16+16)%16;
     c.imageSmoothingEnabled=true;
+    if(!dive&&pose==='deliver'&&u.qbMotion){
+      if(typeof SevensStride==='undefined')return false;
+      SevensStride.deliver(c,u.qbMotion,h,(pen,near,far)=>runner(pen,near,far,img,id,false));
+      return true;
+    }
     if(!dive&&(pose==='kick'||pose==='punt')){
       if(typeof SevensStride==='undefined')return false;
       SevensStride.kick(c,t,h,pose,(pen,near,far)=>runner(pen,near,far,img,id,false));

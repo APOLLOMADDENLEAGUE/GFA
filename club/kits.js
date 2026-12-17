@@ -151,7 +151,67 @@ const SevensStride=(()=>{
     const unit=h/224;
     c.drawImage(kickFrame,-148*unit,-251*unit,304*unit,268*unit);
   }
-  return {draw,shade,kick,strike,kickPose};
+  // Passing uses the same painted limbs and pivot coordinates as running.
+  // A pump returns the ball to the chest without releasing it. The plant
+  // stays anchored except for a jump or the back leg of a moving throw.
+  function throwPose({style,phase,progress}){
+    const t=Math.max(0,Math.min(1,progress)),fake=phase==='pump',through=phase==='release';
+    const side=!fake&&style===1,jump=!fake&&style===2,roll=!fake&&style===3;
+    const smooth=x=>x*x*(3-2*x);
+    const load=fake?Math.sin(Math.PI*t):through?1-smooth(t):smooth(Math.min(1,t/.54));
+    const whip=fake?Math.sin(Math.PI*t)**3*.64:through?1-smooth(t):smooth(Math.max(0,(t-.45)/.55));
+    const follow=through?Math.sin(t*Math.PI):0;
+    const air=jump?(through?Math.max(0,1-(t/.86)**2):Math.max(0,1-((1-t)/.84)**2)):0;
+    const hip=-92+(side?10:0)*load+5*follow,shift=whip*9-4*load;
+    const lean=8-11*load+(side?25:roll?-9:10)*whip+15*follow;
+    function plantLeg(x,y,toe){
+      const d=Math.hypot(x,y-hip);
+      const a=Math.atan2(x,y-hip)+Math.acos(Math.min(1,(d*d+49*49-46*46)/(98*d)));
+      const kx=49*Math.sin(a),ky=hip+49*Math.cos(a);
+      return {x,y,toe,kx,ky,thigh:a/rad,shin:Math.atan2(x-kx,y-ky)/rad};
+    }
+    const near=plantLeg(-25-shift-18*air,-11-28*air-(roll?38:5)*whip,42*air+(roll?47:9)*whip);
+    const far=plantLeg(22-shift+13*air,-11-47*air-14*(roll?load:0),18*air);
+    // Shoulder and elbow have different windup and follow-through arcs.
+    const upper=12+(side?39:71)*load-(side?126:jump?193:168)*whip-21*follow;
+    const lower=-35-(side?10:83)*load+(side?43:jump?76:104)*whip+52*follow;
+    Object.assign(near,{hip,shift,lean,phase:t*3,nod:lean*.18,neck:(lean-17)*.86,
+      swing:.47*load-.62*whip,delivery:{upper,lower,held:!through,lift:air*60}});
+    return [near,far];
+  }
+  let passFrame;
+  function deliver(c,move,h,paint){
+    const [near,far]=throwPose(move);
+    if(!passFrame){
+      passFrame=document.createElement('canvas');passFrame.width=304;passFrame.height=280;
+    }
+    const pen=passFrame.getContext('2d');
+    pen.clearRect(0,0,304,280);
+    pen.save();pen.translate(150+near.shift,259);
+    paint(pen,near,far);
+    pen.restore();
+    const unit=h/224;
+    c.drawImage(passFrame,-150*unit,-(259+near.delivery.lift)*unit,304*unit,280*unit);
+  }
+  // The existing arm tile bends at x=.25, y=.80. Overlap the two clipped
+  // halves at the elbow and rotate them independently, preserving the gear.
+  function throwArm(c,move,x,y,w,h,paint){
+    const upper=move.upper*rad,lower=move.lower*rad,len=.58*h;
+    c.save();c.translate(x,y);c.rotate(upper);
+    c.save();c.beginPath();c.rect(-w,-h,1.18*w,2*h);c.clip();paint();c.restore();
+    c.translate(0,len);c.rotate(lower-upper);
+    c.save();c.beginPath();c.rect(-.14*w,-.15*h,w,.42*h);c.clip();
+    c.translate(0,-len);paint();c.restore();
+    if(move.held){
+      c.translate(w*.69,0);c.rotate(-lower*.42);
+      c.fillStyle='#1b1020';c.beginPath();c.ellipse(0,0,17,10,0,0,Math.PI*2);c.fill();
+      c.fillStyle='#a9431c';c.beginPath();c.ellipse(0,0,15,8,0,0,Math.PI*2);c.fill();
+      c.fillStyle='#f6ecd3';c.fillRect(-7,-4,14,2);
+      for(let n=-5;n<=5;n+=5)c.fillRect(n,-5,1.7,5);
+    }
+    c.restore();
+  }
+  return {draw,shade,kick,strike,kickPose,throwPose,deliver,throwArm};
 })();
 
 // Standard players wear four interchangeable builds. Each special edition
@@ -575,7 +635,7 @@ const SevensKit=(()=>{
   };
   // Eye sockets in each 256px action and the final 224px head cell.
   function runner(c,near,far,img,u,id,tag,held,flip){
-    if(!near.kick&&typeof SevensPersonality!=='undefined')near=SevensPersonality.stride(u,near);
+    if(!near.kick&&!near.delivery&&typeof SevensPersonality!=='undefined')near=SevensPersonality.stride(u,near);
     const dim=motion[id],art=u.art,[w,h]=art?.body||builds[id];
     const weight=w/69,bulk=Math.pow(weight,.92);
     function joint(i,x,y,angle,width,height,px,py,back=false){
@@ -631,8 +691,10 @@ const SevensKit=(()=>{
     const chest=held?6:5,top=hip+4;
     joint(chest,0,top,lean,w*(held?1.12:1),h,held?.60:.54,.92);
     if(!art)gear?.belt(c,u,0,hip,w,lean,phase,false);
-    if(!held)joint(3,14-w*.34-4*swing+reach,shoulder-3+swing,6+61*swing,57*bulk,58,.28,.22);
-    const headY=hip-h*.77-(near.kick?0:neck);
+    if(near.delivery)SevensStride.throwArm(c,near.delivery,14-w*.34+reach,shoulder-3,57*bulk,58,
+      ()=>joint(3,0,0,0,57*bulk,58,.25,.22));
+    else if(!held)joint(3,14-w*.34-4*swing+reach,shoulder-3+swing,6+61*swing,57*bulk,58,.28,.22);
+    const headY=hip-h*.77-(near.kick||near.delivery?0:neck);
     if(art){
       const [width,height,px,py]=art.head;
       joint(4,23+neck,headY,nod,width,height,px,py);
@@ -653,12 +715,17 @@ const SevensKit=(()=>{
     const id=u.art?.key||key(u);
     if(!motion[id])return false;
     const kicking=!dive&&(pose==='kick'||pose==='punt');
-    const run=kicking||!dive&&pose==='run';
+    const passing=!dive&&pose==='deliver'&&u.qbMotion;
+    const run=kicking||!!passing||!dive&&pose==='run';
     const img=sheet(id,run,null,flip);
     if(!u.art||u.art.cape)init();
     if(!img||(!u.art&&!helmets?.loaded()))return false;
     const tag=identity(u,id,flip),f=(Math.floor(t*2)%16+16)%16;
     c.imageSmoothingEnabled=true;
+    if(passing){
+      SevensStride.deliver(c,passing,h,(pen,near,far)=>runner(pen,near,far,img,u,id,tag,false,flip));
+      return true;
+    }
     if(kicking){
       SevensStride.kick(c,t,h,pose,(pen,near,far)=>runner(pen,near,far,img,u,id,tag,false,flip));
       return true;

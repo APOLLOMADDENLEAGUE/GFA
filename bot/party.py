@@ -84,7 +84,7 @@ class PartySeven(Seven):
         slot=self.runner if (self.attack,self.runner) in self.seats else 0
         self.sticks[self.attack]=self.vectors.get((self.attack,slot),(0,0))
         # In a handoff to another user the captain remains the off-ball QB.
-        if slot and not self.loose and not self.trapped(0) and not (self.exchanging() or self.passer and self.pocket()):self.steer_offense(0,dt)
+        if slot and not self.pile and not self.loose and not self.trapped(0) and not (self.exchanging() or self.passer and self.pocket()):self.steer_offense(0,dt)
         super().live(dt)
 
     def command(self,s,i,data):
@@ -104,7 +104,7 @@ class PartySeven(Seven):
         if self.loose or self.bound[s]==slot:return
         if op=='dash':return self.dash(s,slot)
         if s!=self.attack:
-            if op in ('jump','dive','swim','spin','bull','speed','swat','pick'):
+            if op in ('jump','dive','swim','spin','bull','speed','swat','pick','wrap','hitstick','strip','ankle'):
                 # The original simulation reads the selected defender during the
                 # command. Never let this request control a teammate's avatar.
                 prev=self.selected
@@ -304,7 +304,9 @@ class Party:
             output.update(routes=[],abilities=[],pairs=[],eligible=[],play=None,call=None,jobs=None,disguise=None,plan=None,waitDefense=False,hexPick=None,caster=None,selected=None,
                           depth=None,shade=None,approach='auto',ready=False,tempo=False,canDash=False,canTimeout=False,
                           meter=None,foot=None,onside=False,lane=1)
-            output.update(tricks=[],canSlide=False)
+            output.update(tricks=[],canSlide=False,baseRoutes=[],releases={},readsLive={},jamRead=None)
+            if output.get('qbMove'):
+                output.update(qbMove=g.delivery_view(1-g.attack),reach=g.reach())
             if output.get('trick'):
                 output['trick']=None if g.stage=='huddle' else dict(output['trick'],ready=False)
             if output.get('storm') and g.stage=='huddle':output['storm']=dict(output['storm'],mode=None)

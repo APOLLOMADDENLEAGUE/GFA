@@ -40,7 +40,8 @@ const SevensBooth=(()=>{
     }
     return {opening,record};
   }
-  function create(grass,sides,volume,rival){
+  function create(grass,sides,volume,rival,audioContext){
+    const momentum=typeof SevensMomentum!=='undefined'?SevensMomentum.create(audioContext):null;
     const panel=document.createElement('div'),name=document.createElement('b'),quote=document.createElement('span');
     panel.className='sv-booth';panel.hidden=true;panel.setAttribute('role','status');
     panel.setAttribute('aria-atomic','true');panel.append(name,quote);grass.append(panel);
@@ -119,6 +120,7 @@ const SevensBooth=(()=>{
     }
     function observe(g,old,paused){
       if(finished)return;
+      const crowd=momentum?.observe(g,old,!paused&&!g.paused&&!g.show&&audible());
       if(voice&&!audible())silence();
       if(!old)history=meetings(g,sides);
       const live=g.stage==='live',whistle=g.stage==='whistle',change=g.stage!==old?.stage;
@@ -240,13 +242,22 @@ const SevensBooth=(()=>{
           }
         }
       }
+      // Let the same voice finish the thought. Never stack a second call
+      // over a scoring play or remove an existing priority call.
+      if(crowd){
+        const line=crowd==='swing'?
+          choose('swing','The other sideline erupts!','The noise just switched sides!'):
+          choose('surge','The whole place is shaking!','Listen to those fans!','The bench is on its feet!');
+        if(call&&call.line.length<53)call.line+=' '+line;
+        else if(!call)offer(3,1,line);
+      }
       if(call)announce(call.host,call.line,call.rank,g);
     }
     function finish(result){
       if(!finished)history?.record(result);
-      finished=true;quiet();
+      finished=true;quiet();momentum?.stop();
     }
-    return {observe,quiet,settings,set,log,finish};
+    return {observe,quiet(){quiet();momentum?.stop()},settings,set,log,finish};
   }
   return {create};
 })();

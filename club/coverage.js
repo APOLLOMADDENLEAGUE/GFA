@@ -6,6 +6,7 @@ const SevensCoverage=(()=>{
   const role=['S','CB1','CB2','CB3','DE1','DT','DE2'];
   const receiver=['QB','WR1','WR2','WR3','LT','C','RT'];
   const lane=['Top','Upper','Middle','Lower','Bottom'];
+  const releases=['Standard','Speed','Hesitation','Diamond','Split','Double move'];
   const colors=['#bacfe2','#7cf4f1','#ff937a','#ffdc65','#8efda2','#94cfff','#c79bff'];
   const offsets=[0,0,0,4,5,10,15];
   const auto=n=>Array.from({length:n},()=>[0,0]);
@@ -113,7 +114,8 @@ const SevensCoverage=(()=>{
     dialog(live?'Assignments':'Build a defense',
       '<section class="sv-cover-editor'+(live?' sv-cover-live':'')+'"></section>','wide sv-cover-modal');
     const panel=modal.querySelector('.sv-cover-editor');
-    let label='',saved=-1;
+    // A jam prediction is private to this snap, never part of a saved shell.
+    let label='',saved=-1,jamRead=g?.jamRead||0;
     function render(focus=''){
       const list=read(n);
       const timer=panel.querySelector('.sv-cover-clock');
@@ -127,8 +129,9 @@ const SevensCoverage=(()=>{
         '<div class="sv-cover-base">'+group('shell',book.cover,p.call,'Base shell')+
         group('disguise',['No disguise',...book.cover],p.disguise??-1,'Show before snap',-1)+
         group('depth',['Shallow','Normal','Deep'],p.depth,'Depth',-1)+
-        group('shade',['Top','Even','Bottom'],p.shade,'Shade',-1)+'</div>'+
-        '<p>'+(live?'Show a different look until the snap. The arrows show your actual assignments.':'A disguise changes starting positions only. Auto follows the base shell. Choose Man to mark a receiver, or Flat, Hook and Deep for zones at 5, 10 and 15 yards.')+'</p></div>'+
+        group('shade',['Top','Even','Bottom'],p.shade,'Shade',-1)+
+        (live&&p.call===3?group('jamRead',['Neutral',...releases.slice(1)],jamRead,'Predict WR release'):'')+'</div>'+
+        '<p>'+(live?p.call===3?'A correct read strengthens the jam. A miss gives the receiver a step. Neutral takes no risk.':'Show a different look until the snap. The arrows show your actual assignments.':'A disguise changes starting positions only. Auto follows the base shell. Choose Man to mark a receiver, or Flat, Hook and Deep for zones at 5, 10 and 15 yards.')+'</p></div>'+
         '<div class="sv-cover-grid"><div class="sv-cover-slot sv-cover-head"><span>Defender</span><span>Job</span><span>Target</span></div>'+
         p.jobs.map(player).join('')+'</div></div>'+
         '<div class="sv-cover-footer"><input type="text" autocomplete="off" maxlength="28" aria-label="Call name" placeholder="Name this call" value="'+esc(label)+'">'+
@@ -140,6 +143,7 @@ const SevensCoverage=(()=>{
       if(focus)panel.querySelector('[data-rule="'+focus+'"]')?.focus({preventScroll:true});
     }
     function sendPlan(){
+      if(p.call!==3)jamRead=0;
       if(live)send('scheme',p.call,{disguise:p.disguise??-1,shade:p.shade,depth:p.depth,jobs:p.jobs});
     }
     // The match closes the panel as soon as the phase changes.
@@ -155,6 +159,8 @@ const SevensCoverage=(()=>{
         if(item){label=item.name;p=item;sendPlan()}else label='';
       }else if(k==='shell'){
         p.call=v;p.jobs=auto(n);sendPlan();
+      }else if(k==='jamRead'){
+        if(live&&p.call===3&&v>=0&&v<releases.length){jamRead=v;send('jamRead',v)}
       }else if(k==='shade'||k==='depth'||k==='disguise'){
         p[k]=v;
         if(live)send(k,v);
@@ -191,5 +197,5 @@ const SevensCoverage=(()=>{
     };
     render();
   }
-  return {diagram,title,field,describe,open,library:()=>open(),tick,close,read};
+  return {diagram,title,field,describe,open,library:()=>open(),tick,close,read,releases};
 })();

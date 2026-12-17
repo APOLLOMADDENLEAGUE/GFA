@@ -1,0 +1,98 @@
+/* Pregame and live assignment dialogs share the same compact controls. */
+dialog.sv-snap-modal{
+  width:min(96vw,620px);max-width:96vw;max-height:95dvh;
+  background:linear-gradient(135deg,#122446,#0a142b);padding:clamp(12px,2vw,20px);
+  color:#f4f9ff;border:1px solid #526e92;border-radius:12px
+}
+.sv-snap-modal>.row{margin:0 0 10px}
+.sv-snap-modal h2{font:italic 850 clamp(20px,5vw,28px)/1 var(--title)}
+.sv-snap-modal .sv-adjust{gap:10px;grid-template-columns:minmax(0,1fr);font-size:14px}
+.sv-snap-modal .sv-adjust select{
+  width:100%;min-width:0;min-height:41px;padding:5px 7px;color:#fff;
+  background:#162c4b;border:1px solid #496883;border-radius:6px;font-size:16px
+}
+.sv-snap-modal .sv-adjust :is(.sv-lanes,.sv-wr-row){
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0
+}
+.sv-snap-modal .sv-adjust .sv-wr-row{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr) 58px;align-items:center}
+.sv-wr-row+.sv-wr-row{margin-top:5px}
+.sv-snap-modal .sv-wr-row label:first-child{
+  display:block;min-width:0;border-left:3px solid var(--stripe);padding-left:7px;
+  font:800 18px/1 var(--title);color:var(--stripe)
+}
+.sv-wr-row label:first-child span{display:block;max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:white;font:600 13px/1.4 system-ui}
+.sv-wr-row:first-child,.sv-adjust .sv-lanes label{
+  font:750 16px/1 var(--title);text-transform:uppercase;color:#c5d7f1;letter-spacing:.035em
+}
+.sv-wr-row:first-child span:last-child{text-align:center}
+.sv-adjust .sv-wr-row .sv-read{position:relative;display:grid;place-items:center;min-height:42px;cursor:pointer}
+.sv-read input[type="checkbox"]{position:absolute;margin:0;inset:0;width:100%;height:100%;cursor:pointer;opacity:0}
+.sv-read span{width:45px;height:25px;border-radius:18px;background:#2c3f61;border:1px solid #6c809e;padding:3px;pointer-events:none}
+.sv-read span:after{content:'';display:block;width:17px;height:17px;background:#e4edff;border-radius:50%}
+.sv-read input:checked+span{background:#8dffdf;border-color:#c0fff4}
+.sv-read input:checked+span:after{margin-left:auto;background:#0a3443}
+.sv-read input:focus-visible+span,.sv-snap-modal select:focus-visible{outline:2px solid white;outline-offset:2px}
+.sv-snap-modal .sv-adjust p{margin:6px 0 0;font-size:13px;line-height:1.34;max-width:none}
+.sv-snap-modal .sv-adjust .sv-release-tip{color:#ffe296}
+.sv-pass-settings{background:#0b1831;border:1px solid #2f4966;border-radius:8px;padding:10px}
+.sv-pass-settings .sv-lanes label:only-child{grid-column:1/-1}
+.sv-adjust-footer{display:flex;gap:14px;align-items:center;position:sticky;bottom:0;z-index:1;background:#0a162d;padding:6px 0 0;box-shadow:0 12px #0a162d}
+.sv-adjust-footer .sv-cover-clock{margin-left:6px}
+.sv-adjust-footer button.primary{min-height:44px;flex:1}
+.sv-cover-editor label:has([data-rule="jamRead"]){grid-column:1/-1;color:#ffda83}
+.sv-cover-editor [data-rule="jamRead"]{border-color:#b48e40}
+@media (max-width:355px){
+  .sv-snap-modal .sv-adjust .sv-wr-row{grid-template-columns:minmax(0,.8fr) minmax(0,1.46fr) 48px;gap:4px}
+  .sv-snap-modal .sv-adjust select{letter-spacing:-.04em;padding-inline:4px}
+}
+@media (min-width:680px) and (max-height:600px){
+  dialog.sv-snap-modal{width:min(96vw,840px);padding:10px}
+  .sv-snap-modal .sv-adjust:has(.sv-wideouts){grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px}
+  .sv-wideouts{grid-row:1/span 3}
+  .sv-snap-modal .sv-adjust select{min-height:35px;padding:3px 5px}
+  .sv-snap-modal .sv-adjust .sv-read{min-height:35px}
+  .sv-snap-modal .sv-adjust p{font-size:12px;margin-top:4px}
+  .sv-pass-settings{padding:6px}
+  .sv-adjust-footer{grid-column:1/-1}
+}
+/* Keep actions in place while the release or tackle is committed. */
+.sv-drive .sv-buttons:is(.sv-tackling,.sv-passing){
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:1;align-items:stretch;
+  gap:5px;width:100%;max-width:min(76%,640px);min-width:0
+}
+.sv-drive .sv-buttons.sv-six-targets{grid-template-columns:repeat(4,minmax(0,1fr))}
+#sevens .sv-drive .sv-buttons:is(.sv-tackling,.sv-passing) button{
+  min-width:0;min-height:38px;line-height:1.05;padding:3px 2px;touch-action:manipulation;
+  letter-spacing:0;font-size:clamp(14px,2vw,18px)
+}
+.sv-controls:has(.sv-tackling,.sv-passing,.sv-in-pile) .sv-actions:empty{display:none}
+.sv-drive .sv-tackling .sv-dash:nth-child(7){grid-column:1/-1}
+.sv-drive .sv-passing .sv-route:only-child,.sv-drive .sv-passing .sv-route:first-child:has(+[data-s=arc]){grid-column:1/-1}
+#sevens .sv-drive .sv-buttons.sv-passing button{white-space:normal;overflow-wrap:anywhere}
+#sevens .sv-drive .sv-option-result{background:#0c3550;border-color:currentColor}
+#sevens .sv-drive .sv-impact{color:#ffd1b4;border-color:#bd7557;background:#51303a}
+#sevens .sv-drive .sv-delivery{color:#ffe69f;border-color:#94703a}
+#sevens .sv-drive .sv-tackling [aria-pressed=true]{color:#0a162d;background:#ffcf68;opacity:1}
+.sv-drive .sv-in-pile{color:#ffe28e;font:800 clamp(18px,4vw,26px)/1 var(--title);text-transform:uppercase}
+@media (max-width:760px){
+  .sv-drive:has(.sv-tackling,.sv-passing){padding-inline:0;gap:7px}
+  .sv-drive:has(.sv-tackling,.sv-passing) .sv-stick{height:clamp(78px,25vw,110px)}
+  .sv-drive .sv-buttons:is(.sv-tackling,.sv-passing){max-width:none}
+  #sevens .sv-drive .sv-buttons:is(.sv-tackling,.sv-passing) button{font-size:clamp(13px,3.8vw,17px);min-height:44px}
+}
+@media (min-width:681px) and (max-width:900px){
+  #sevens .sv-drive .sv-buttons:is(.sv-tackling,.sv-passing) button{min-height:37px;font-size:15px}
+}
+@media(max-height:540px) and (orientation:landscape){
+  .sv-drive .sv-buttons:is(.sv-tackling,.sv-passing){flex:none;max-width:100%;gap:4px}
+  .sv-drive:has(.sv-tackling,.sv-passing) .sv-stick{height:clamp(64px,21vh,94px)}
+  #sevens .sv-drive .sv-buttons:is(.sv-tackling,.sv-passing) button{font-size:14px;min-height:38px}
+}
+@media(max-width:450px),(max-height:540px) and (orientation:landscape){
+  #sevens .sv-drive .sv-buttons.sv-six-targets{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  #sevens .sv-drive .sv-buttons.sv-six-targets button{min-height:36px}
+  .sv-delivery span{display:none}
+}
+@media(max-height:340px) and (orientation:landscape){
+  #sevens .sv-drive .sv-buttons.sv-six-targets button{min-height:32px}
+}

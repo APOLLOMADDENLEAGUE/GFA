@@ -5,10 +5,10 @@ const SevensKeys=(()=>{
     swim:'KeyZ',spin:'KeyX',speed:'KeyC',bull:'KeyB',secure:'KeyJ',attack:'KeyK',rac:'KeyL',book:'KeyP',
     up:'KeyW',left:'KeyA',down:'KeyS',right:'KeyD',...Object.fromEntries(Array.from({length:6},(_,i)=>['pass'+(i+1),'Digit'+(i+1)]))};
   Object.assign(defaults,{stiff:'KeyF',hurdle:'KeyU',cutspin:'KeyI',pitch:'KeyO',jump:'KeyG',arc:'KeyH',adjust:'KeyM',
-    pass0:'Digit0',tricks:'KeyY',slide:'KeyN',onehand:'Digit7',toe:'Digit8'});
-  const labels={action:'Snap / kick / call for pass',adjust:'Pre-snap adjustments',switch:'Switch defender',run:'Scramble',away:'Throw away',book:'Playbook',secure:'Possession catch',attack:'Aggressive catch',rac:'Run after catch',speed:'Speed rush',bull:'Bull rush',
+    pass0:'Digit0',tricks:'KeyY',slide:'KeyN',onehand:'Digit7',toe:'Digit8',delivery:'Digit9'});
+  const labels={action:'Snap / kick / call for pass',adjust:'Pre-snap adjustments',switch:'Switch defender',run:'Scramble',away:'Throw away',book:'Playbook',secure:'Possession catch',attack:'Aggressive catch',rac:'Run after catch',speed:'Speed rush / strip',bull:'Bull rush / ankle',
     pass0:'Throw back to QB',tricks:'Trick plays',slide:'Fake slide',onehand:'One-handed catch',toe:'Toe tap',
-    dive:'Dive tackle / diving catch',swim:'Swim / swat',spin:'Spin rush / pick',stiff:'Stiff arm / rip back',hurdle:'Hurdle',cutspin:'Ball carrier spin',pitch:'Pitch back',jump:'Jump for ball',arc:'Pass trajectory'};
+    dive:'Dive tackle / diving catch',swim:'Swim / swat / wrap',spin:'Spin rush / pick / hit stick',stiff:'Stiff arm / rip / pump fake',hurdle:'Hurdle',cutspin:'Ball carrier spin',pitch:'Pitch back',jump:'Jump for ball',arc:'Pass trajectory',delivery:'Throwing motion'};
   const id='gfa-seven-keys-1',key=k=>k.replace(/^(Key|Digit)/,'').replace('ShiftLeft','Shift').replace('ShiftRight','R Shift');
   let keys={...defaults},pending;
   try{
@@ -35,7 +35,14 @@ const SevensKeys=(()=>{
   }
   function instructions(){
     const bind=a=>'<kbd>'+esc(key(keys[a]))+'</kbd>';
-    return `<h3>Trick plays</h3>
+    return `<h3>Before the snap</h3>
+      <p>Open Adjustments ${bind('adjust')} to set each receiver’s release. Speed wins the first step but risks a jam. Hesitation pauses then bursts. Diamond sells outside. Split jabs inside to beat press. Double move needs time to sell the first cut.</p>
+      <p>Tick <b>Option</b> to replace that route with a coverage read. The receiver comes back against a deep cushion, slants against outside leverage or runs vertical. Drawing a route turns off that read. On defense, choose Press and open Assignments ${bind('adjust')} to predict the release. The right read delays the receiver. A miss gives them a step.</p>
+      <h3>Pass from the pocket</h3>
+      <p>Cycle the throwing motion with ${bind('delivery')} or set it before the snap. Overhand has full range. Sidearm suits short passes, Jump helps against pressure and Off-platform works best on the move. Choose the ball’s arc separately with ${bind('arc')}. Pump fake ${bind('stiff')} once per snap to draw computer defenders, then throw when the passer resets.</p>
+      <h3>Bring down the runner</h3>
+      <p>Time a Wrap ${bind('swim')} to stop the runner safely. Steer forward to push through a wrap or bring in another defender to help. Line up a Hit stick ${bind('spin')} head-on, Strip ${bind('speed')} for a risky fumble attempt or go for an Ankle tackle ${bind('bull')} from behind. A hurdle beats an ankle tackle. Dive ${bind('dive')} still works.</p>
+      <h3>Trick plays</h3>
       <p>On offense, open Tricks ${bind('tricks')} in the playbook. Pick a call or use the receiver keys 1–5. Snap, watch the exchange, then pass or run. Standard restores a regular call.</p>
       <p><b>Flea flicker</b> sends WR2 up the middle and pitches back to your QB. <b>Double pass</b> throws backward to WR2. <b>Reverse pass</b> gives WR3 the ball on a loop across the backfield. When a receiver throws, the QB is target ${bind('pass0')}.</p>
       <p><b>Fake field goal</b> lets the holder throw as WR2 fakes a kick, from the opposing 43 or closer. <b>Hook &amp; ladder</b> needs a completion to WR1 with WR2 trailing for the automatic pitch. For extra laterals, tap Pitch ${bind('pitch')} whenever a teammate is open behind you. A backward pass is a live ball.</p>
@@ -96,12 +103,30 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
   // A trick play temporarily gives the throwing controls to a receiver.
   const canPass=()=>g.stage==='live'&&attack()&&!g.ball&&!exchanging()&&!g.party?.watch&&
     (g.trick?.ready||(!g.lockSlot&&captain()&&!g.runner&&!g.scramble));
+  const canThrow=()=>canPass()&&!g.qbMove?.busy;
+  const settingPass=()=>g.stage==='huddle'&&attack()&&captain()&&!g.party?.watch&&!g.ready&&g.meter==null&&(g.play<6||g.trick);
+  const deliveries=['Overhand','Sidearm','Jump','Off-platform'];
+  const tackleKeys={swim:'wrap',spin:'hitstick',speed:'strip',bull:'ankle'};
+  const tackleLabels={wrap:'Wrap',hitstick:'Hit stick',strip:'Strip',ankle:'Ankle'};
+  const tackling=()=>g.stage==='live'&&!attack()&&!g.party?.watch&&!g.ball&&!g.engaged&&!exchanging()&&
+    !g.trick?.ready&&!g.contact?.free&&(g.contact?.canTackle??(g.trick?.phase!=='throw'&&(!!g.runner||g.scramble||g.returning)));
+  const committed=()=>g.contact?.tackles?.find(([slot])=>slot===g.selected)?.[1];
+  const tackleReady=()=>tackling()&&!committed()&&!g.contact?.pile&&g.bound?.[g.side]!==g.selected&&g.dive!==g.selected&&
+    !g.burst?.some(([s,i])=>s===g.side&&i===g.selected)&&!g.contact?.jumps?.some(([s,i])=>s===g.side&&i===g.selected);
   const airborne=()=>g.stage==='live'&&!!g.ball&&!g.contact?.free&&!exchanging();
   const atBall=()=>!g.party?.watch&&(!attack()||(!locked()||g.lockSlot===g.target)&&(!g.party||g.party.slot===g.target));
   const trickOptions=()=>g.stage==='huddle'&&captain()&&attack()&&!g.ready&&g.meter==null&&!g.party?.watch&&g.tricks?.length;
   const press=(op,n=0,data={})=>{
     if(socket?.readyState===1)socket.send(JSON.stringify({op,n,...data}));
   };
+  function changeDelivery(){
+    if(g.qbMove&&(canThrow()||settingPass()))press('delivery',-1);
+  }
+  function pump(){
+    if(!canThrow()||!g.qbMove?.canPump)return;
+    if(aim){aim=aimPointer=null;press('focus',0)}
+    press('pump');
+  }
   const kicking=()=>g.stage==='kickoff'?!attack():attack()&&(g.stage==='try'||g.stage==='huddle'&&g.meter!=null);
   // Animate between authoritative meter samples, including after a reconnect.
   const meter=()=>{
@@ -208,6 +233,17 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
     if(trickPage&&/^pass[0-5]$/.test(k))return chooseTrick(Number(k[4]));
     if(canHammer()&&!trickPage&&/^pass[123]$/.test(k))return press('hammer',Number(k[4])-1);
     if(k==='book')return toggleBook();
+    if(k==='delivery')return changeDelivery();
+    if(canPass()){
+      if(k==='stiff')return pump();
+      if(!canThrow()&&(k.startsWith('pass')||['action','arc','away','run'].includes(k)))return;
+    }
+    if(tackling()&&tackleKeys[k]){
+      if(tackleReady())press(tackleKeys[k]);
+      return;
+    }
+    if(g.stage==='live'&&g.contact?.pile&&k!=='switch')return;
+    if(!attack()&&committed()&&['action','dash','dive'].includes(k))return;
     if(k==='adjust'&&g.stage==='huddle'&&captain()&&g.meter==null&&!g.ready){
       if(!attack()){release();return SevensCoverage.open(g,sides,press)}
       if(g.play<6||g.trick||canLock())return adjustments();
@@ -443,7 +479,7 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
         const [x,y]=g.o[slot];
         if(!drawSlot&&Math.hypot(p[0]-x,p[1]-y+2)>5)return;
         draft={slot,points:[]};addPoint(p);
-      }else if(canPass()){
+      }else if(canThrow()){
         start=[e.clientX,e.clientY];aim=p;press('focus',1);
       }else return;
       aimPointer=e.pointerId;canvas.setPointerCapture(e.pointerId);
@@ -459,7 +495,7 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
         addPoint(p);
         if(draft.points.length>=2||drawSlot)press('route',draft.slot,{points:draft.points});
         drawSlot=0;signature=null;draft=null;
-      }else if(aim&&canPass()){
+      }else if(aim&&canThrow()){
         if(assist()&&g.eligible.length&&Math.hypot(start[0]-e.clientX,start[1]-e.clientY)<9)press('throw',g.eligible[nearest(g.eligible.map(j=>g.o[j]),p)]);
         else press('aim',0,{x:p[0],y:p[1]});
         sound('pass');
@@ -496,7 +532,7 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
         <div class="sv-actions"></div></div><div class="sv-presentation" hidden></div><div class="sv-pause" hidden></div></div>`;
     const canvas=pick('.sv-grass canvas');
     broadcast=sevensBroadcast(pick('.sv-presentation'),sides,B,volume,audioContext);
-    if(typeof SevensBooth!=='undefined')booth=SevensBooth.create(pick('.sv-grass'),sides,volume,broadcast.spotlight.rival);
+    if(typeof SevensBooth!=='undefined')booth=SevensBooth.create(pick('.sv-grass'),sides,volume,broadcast.spotlight.rival,audioContext);
     if(typeof SevensIdentity!=='undefined')SevensIdentity.scoreboard(root,sides);
     pitch=Stadium.field(canvas,sides);fieldInput(canvas);padInput();listen();
     animate(t=>{
@@ -547,30 +583,69 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
     b.onclick=e=>{if(pressed&&e.detail)e.stopPropagation();pressed=false};
   }
 
+  const releaseTips=['Follow the play’s normal release.','Fast first step, easier to jam.','Pause, then burst past press.',
+    'Sell outside, then cut back inside.','Jab inside to beat a jam.','Sell an inside cut, then go deep. Needs time.'];
+  const deliveryTips=['Full range from a set pocket.','Quick on short passes, less accurate deep.',
+    'Beat pressure with a slower, shorter throw.','Throw on the move. Less reliable standing still.'];
+  const catchTips=['Let the receiver decide.','Protect the ball and end the play.','Reach farther through traffic.',
+    'Burst upfield with more risk in traffic.','Stretch for a tough pass with more drop risk.','Plant by the sideline and stop the clock.'];
+  const releaseSlots=()=>settingPass()&&!g.trick?g.eligible.filter(i=>i>=1&&i<=3):[];
+  const releaseAt=i=>g.releases?.[i]||[0,false];
   function adjustments(){
-    if(!captain()||g.stage!=='huddle'||g.ready||g.meter!=null)return;
+    if(!captain()||g.party?.watch||g.stage!=='huddle'||g.ready||g.meter!=null)return;
     release();
     const passing=attack()&&(g.play<6||g.trick),shift=passing&&!g.drill&&!g.trick;
     const player=i=>L.cards[sides[g.side].cards[i]]?.name||'Player '+(i+1);
     const roles=['QB / S','WR1 / CB1','WR2 / CB2','WR3 / CB3','LT / DE1','C / DT','RT / DE2'];
-    let body='<b class="sv-cover-clock"></b>';
-    if(shift)body+='<div class="sv-lanes"><label>Motion<select name="receiver">'+opt(-1,'No change')+
-      g.eligible.filter(i=>i<=3).map(i=>opt(i,'WR '+i+' · '+player(i))).join('')+'</select></label>'+
-      '<label>Move toward<select name="lane">'+['Top','Upper','Middle','Lower','Bottom'].map((name,i)=>opt(i,name,i===2)).join('')+'</select></label></div>'+
-      '<p>Snap during motion or wait for your receiver to reach the lane.</p>';
-    if(passing)body+='<label>Catch style<select name="catch">'+catches.map(([key,name])=>opt(key,name,key===g.approach)).join('')+'</select></label>'+
-      '<p><strong>Possession</strong> protects the ball and ends the play. <strong>Aggressive</strong> extends your reach. <strong>RAC</strong> gives a burst after the catch with more risk in traffic. <strong>One hand</strong> reaches farther with a higher drop risk. <strong>Toe tap</strong> plants near the boundary and gives up extra yards.</p>';
-    if(canLock())body+='<label>Position lock<select name="lock">'+opt(-1,'Keep switching')+
-      g.o.map((_,i)=>attack()&&g.bench===i?'':opt(i,roles[i]+' · '+player(i))).join('')+'</select></label>'+
-      '<p>Lock to this player on both sides for the rest of this game. Steer your own routes, call for the pass or block while teammates handle the ball.</p>';
+    const slots=releaseSlots(),style=g.qbMove?.style??0;
+    const setDelivery=g.qbMove&&(!locked()||g.lockSlot===(g.trick?.passer??0));
+    const select=(name,label,options)=>'<label>'+label+'<select name="'+name+'">'+options+'</select></label>';
+    let body='';
+    if(slots.length){
+      body+='<section class="sv-wideouts"><div class="sv-wr-row"><span>Receiver</span><span>Release</span><span>Option</span></div>'+
+        slots.map(i=>{
+          const [move,option]=releaseAt(i);
+          return `<div class="sv-wr-row" style="--stripe:${Stadium.colors[i-1]}"><label for="sv-off-${i}">WR${i}<span>${esc(player(i))}</span></label>
+            <select name="release${i}" id="sv-off-${i}">${SevensCoverage.releases.map((v,j)=>opt(j,v,move===j)).join('')}</select>
+            <label class="sv-read"><input type="checkbox" aria-label="Option route for WR${i}" name="option${i}" ${option?'checked':''}><span aria-hidden="true"></span></label></div>`;
+        }).join('')+
+        '<p class="sv-release-tip" aria-live="polite">Pick a release to change the receiver’s first steps.</p>'+
+        '<p><strong>Option</strong> replaces the route. Come back against deep coverage, slant against outside leverage or go vertical.</p></section>';
+    }
+    if(passing){
+      const index=Math.max(0,catches.findIndex(([key])=>key===g.approach));
+      body+='<section class="sv-pass-settings"><div class="sv-lanes">'+
+        (setDelivery?select('delivery','Throwing motion',deliveries.map((v,i)=>opt(i,v,style===i)).join('')):'')+
+        select('catch','Catch style',catches.map(([key,name])=>opt(key,name,key===g.approach)).join(''))+'</div>'+
+        (setDelivery?'<p><strong>Throw</strong>　<span class="sv-form-tip">'+deliveryTips[style]+'</span></p>':'')+
+        '<p><strong>Catch</strong>　<span class="sv-hand-tip">'+catchTips[index]+'</span></p></section>';
+    }
+    if(shift)body+='<div class="sv-lanes">'+select('receiver','Motion',opt(-1,'No change')+
+      slots.map(i=>opt(i,'WR '+i+' · '+player(i))).join(''))+
+      select('lane','Move toward',['Top','Upper','Middle','Lower','Bottom'].map((name,i)=>opt(i,name,i===2)).join(''))+'</div>';
+    if(canLock())body+=select('lock','Position lock · rest of game',opt(-1,'Keep switching')+
+      g.o.map((_,i)=>attack()&&g.bench===i?'':opt(i,roles[i]+' · '+player(i))).join(''));
     dialog(attack()?'Pre-snap adjustments':'Position lock','<section class="sv-adjust">'+body+
-      '<button type="button" class="primary">Apply</button></section>');
+      '<div class="sv-adjust-footer"><b class="sv-cover-clock"></b><button type="button" class="primary">Apply</button></div></section>','sv-snap-modal');
     const panel=modal.querySelector('.sv-adjust');
+    const input=name=>panel.querySelector('[name="'+name+'"]');
+    panel.onchange=e=>{
+      const {name,selectedIndex}=e.target;
+      if(name.startsWith('release'))panel.querySelector('.sv-release-tip').textContent=releaseTips[selectedIndex];
+      if(name==='delivery')panel.querySelector('.sv-form-tip').textContent=deliveryTips[selectedIndex];
+      if(name==='catch')panel.querySelector('.sv-hand-tip').textContent=catchTips[selectedIndex];
+    };
     panel.querySelector('button').onclick=()=>{
-      const values=name=>panel.querySelector('[name="'+name+'"]')?.value;
-      if(g.stage==='huddle'&&!g.ready){
+      const values=name=>input(name)?.value;
+      if(g.stage==='huddle'&&!g.ready&&captain()&&!g.party?.watch&&g.meter==null){
+        if(values('catch')&&values('catch')!==g.approach)press(values('catch'));
+        if(setDelivery&&g.qbMove&&values('delivery')!=null&&+values('delivery')!==g.qbMove.style)press('delivery',+values('delivery'));
         if(+values('lock')>=0)press('lock',+values('lock'));
-        if(values('catch'))press(values('catch'));
+        for(const i of releaseSlots()){
+          if(!slots.includes(i))continue;
+          const [last,read]=releaseAt(i),style=+values('release'+i),option=input('option'+i).checked;
+          if(last!==style||read!==option)press('release',i,{style,option});
+        }
         if(+values('receiver')>0)press('motion',+values('receiver'),{lane:+values('lane')});
       }
       modal.close();
@@ -581,7 +656,7 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
   function tickAdjustments(){
     const timer=modal.open&&modal.querySelector('.sv-adjust .sv-cover-clock');
     if(!timer)return;
-    if(g.stage!=='huddle'||g.ready)return modal.close();
+    if(g.stage!=='huddle'||g.ready||g.meter!=null||!captain()||g.party?.watch)return modal.close();
     timer.textContent=g.drill?'Practice':'Play '+g.remaining;
     timer.classList.toggle('urgent',!g.drill&&g.remaining<=4);
   }
@@ -678,6 +753,24 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
     if(live&&atk&&canPass()&&g.trick?.ready)hint=(g.trick.passer?'WR'+g.trick.passer:'QB')+' • Throw now or run';
     if(live&&g.duel?.result&&!g.contact?.free)hint=g.duel.result+(g.duel.collision?' • Midair contact':'');
     if(live&&atk&&g.canSlide&&g.contact?.pitch==null)hint='Fake slide to fool a pursuing CPU defender';
+    if(pre&&!opened&&!g.ready&&!g.waitDefense&&!g.party?.watch&&captain()&&!g.delay&&!drawSlot&&!canHammer()){
+      if(!atk&&g.call===3&&!g.penalties)hint=g.jamRead?'Press • Reading '+SevensCoverage.releases[g.jamRead]:'Press • Predict the release in Assignments';
+      if(settingPass()&&!g.trick&&!g.drill){
+        const changes=releaseSlots().map(i=>{
+          const [style,read]=releaseAt(i);
+          return style||read?'WR'+i+' '+[style&&SevensCoverage.releases[style],read&&'Option'].filter(Boolean).join(' + '):'';
+        }).filter(Boolean);
+        if(changes.length)hint=changes.join('  /  ');
+        else if(g.qbMove?.style)hint=deliveries[g.qbMove.style]+' • '+deliveryTips[g.qbMove.style];
+      }
+    }
+    const reads=canPass()?Object.entries(g.readsLive||{}):[];
+    if(reads.length&&g.heat<=.18)hint=reads.map(([i,route])=>'WR'+i+' · '+route).join('   /   ');
+    if(canPass()&&g.qbMove?.busy)hint=g.qbMove.phase==='pump'?'Pump fake • Resetting':'Releasing • '+deliveries[g.qbMove.style];
+    if(tackling()&&!g.contact?.pile&&g.bound?.[g.side]!==g.selected){
+      hint=committed()?tackleLabels[committed()]+' • Committed':'Wrap for control • Hit stick head-on • Ankle from behind';
+    }
+    if(live&&g.contact?.pile)hint=atk?'Wrapped up • Push forward →':'Wrap in progress • Steer into the pile';
     const show=showTiming();
     pick('.sv-hint').hidden=show;
     pick('.sv-catch-clock').hidden=!show;
@@ -685,7 +778,9 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
     setText('.sv-hint',g.party?SevensParty.hint(g,sides,hint):hint);
     const sig=[g.lockSlot,g.disguise,g.target,g.party?.slot,g.party?.seat,g.stage,atk,g.foot,g.caster,g.bench,g.hexPick,opened,g.approach,g.depth,g.shade,g.tempo,g.play,g.form,g.call,g.runner,g.scramble,g.dashes,g.canDash,g.onside,!!g.ball,g.selected,g.ready,g.waitDefense,g.jobs,drawSlot,timing,assist(),g.lane,g.engaged,g.spent,g.timeoutBy,g.trying].join(':');
     const motionKey=sig+':'+[g.storm?.plays,g.storm?.mode,canHammer(),g.contact?.arc,g.contact?.free,g.contact?.pitch!=null,g.contact?.ready,
-      trickPage,g.tricks,g.trick?.id,g.trick?.phase,g.trick?.ready,g.eligible,g.canSlide,g.duel?.rip].join('/');
+      trickPage,g.tricks,g.trick?.id,g.trick?.phase,g.trick?.ready,g.eligible,g.canSlide,g.duel?.rip,
+      g.qbMove?.style,g.qbMove?.canPump,g.qbMove?.busy,g.qbMove?.phase,reads,g.jamRead,!!g.contact?.pile,
+      tackling(),committed(),tackleReady()].join('/');
     if(signature===motionKey)return;
     signature=motionKey;
     const desk=pick('.sv-desk'),actions=pick('.sv-actions'),drive=pick('.sv-drive'),buttons=pick('.sv-buttons'),flash=pick('.sv-flash');
@@ -715,9 +810,8 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
       }
       if(conversion&&atk)actions.innerHTML=B('meter','Kick PAT • +1','','sv-main')+B('two','Go for two');
     }else if(pre){
-      const catchName=catches.find(([key])=>g.approach===key&&key!=='auto')?.[1]||'Catch';
-      const settings=g.play<6||g.trick||canLock()?B('adjust',g.play<6||g.trick?(g.drill||g.trick?'Catch style':
-        'Motion · '+catchName+(canLock()?' · Lock':'')):'Lock position'):'';
+      const settings=g.play<6||g.trick||canLock()?B('adjust',g.play<6||g.trick?
+        (g.trick?'QB · Catch':'WR · QB · Adjust'):'Lock position'):'';
       if(atk){
         const selected=g.trick?esc(g.trick.name):forms[g.form]+' / '+plays[g.play];
         desk.innerHTML=opened&&!trickPage?choice('form',g.minions?forms:forms.slice(0,5),g.form):
@@ -777,12 +871,21 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
       const change=locked()||g.party?'':B('switch','Switch');
       const rushMoves=B('speed','Speed')+B('bull','Bull')+B('swim','Swim','','r2')+B('spin','Spin','','r1');
       const arc=B('arc',['Touch','Bullet','Lob'][g.contact?.arc||0]+' ↻','','r2');
+      const qb=canPass()&&!!g.qbMove,targets=assist()?g.eligible:[];
+      const tackle=tackling(),pile=!!g.contact?.pile;
       const offBall=locked()&&g.lockSlot!==(g.ball?g.target:g.runner);
       const contest=airborne()&&atBall();
       buttons.classList.toggle('sv-contest',contest);
       buttons.classList.toggle('sv-moving-qb',atk&&!!g.canSlide);
       buttons.classList.toggle('sv-trick-pass',!!g.trick?.ready&&canPass());
+      buttons.classList.toggle('sv-passing',qb);
+      buttons.classList.toggle('sv-six-targets',qb&&targets.length>3);
+      buttons.classList.toggle('sv-tackling',tackle);
+      buttons.classList.toggle('sv-in-pile',pile);
       if(g.contact?.free||atk&&exchanging())buttons.innerHTML='<b>'+esc(g.note)+'</b>';
+      else if(pile){
+        buttons.innerHTML='<strong>'+(atk?'Push forward →':'Join the tackle')+'</strong>'+(atk?'':change);
+      }
       else if(contest){
         buttons.innerHTML=atk?
           leap+B('catchDive','Dive')+B('rip',g.duel?.rip?'Used':'Rip','','sv-rip')+hands+dash:
@@ -791,8 +894,17 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
       }else if(atk){
         if(offBall||g.party&&g.party.slot!==(g.ball?g.target:g.runner))buttons.innerHTML=(callBall()?B('callBall','Call for pass','','sv-main'):'')+dash;
         else if(running())buttons.innerHTML=moves+dash;
-        else buttons.innerHTML=(assist()?g.eligible.map(i=>B('throw',i?'Pass '+i:'QB',i,'sv-route r'+i)).join(''):'')+
-          arc+B('away','Away')+B('run','Run →','','sv-main')+dash;
+        else buttons.innerHTML=targets.map(i=>{
+          const read=g.readsLive?.[i];
+          const label=read?i+' · '+esc(read):i?'Pass '+i:'QB';
+          return B('throw',label,i,'sv-route r'+i+(read?' sv-option-result':''));
+        }).join('')+
+          arc+(qb?B('delivery',deliveries[g.qbMove.style]+' <span aria-hidden="true">↻</span>','','sv-delivery')+
+            B('pump',g.qbMove.canPump?'Pump fake':g.qbMove.phase==='pump'?'Faking':'Used'):'')+
+          B('away','Away')+B('run','Run →','','sv-main')+dash;
+      }else if(tackle){
+        buttons.innerHTML=B('wrap','Wrap','','sv-main')+B('hitstick','Hit stick','','sv-impact')+B('dive','Dive')+
+          B('strip','Strip')+B('ankle','Ankle')+change+dash;
       }else buttons.innerHTML=(rush?rushMoves:'')+change+(g.engaged?'':B('dive','Dive','','sv-main')+dash);
       for(const b of buttons.querySelectorAll('[data-s="stiff"],[data-s="cutspin"],[data-s="hurdle"]'))b.disabled=!g.contact?.ready;
       const pitchButton=buttons.querySelector('[data-s="pitch"]');
@@ -800,16 +912,33 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
       const key=buttons.querySelector('.sv-dash');
       if(key)key.disabled=!g.canDash;
       for(const button of buttons.querySelectorAll('[data-s]')){
-        const op=button.dataset.s,bind=op==='throw'?'pass'+button.dataset.v:({callBall:'action',rip:'stiff',catchDive:'dive',swat:'swim',pick:'spin'})[op]||op;
-        if(['jump','catchDive','swat','pick','rip','slide'].includes(op))quickButton(button);
+        const op=button.dataset.s,bind=op==='throw'?'pass'+button.dataset.v:({callBall:'action',rip:'stiff',catchDive:'dive',swat:'swim',pick:'spin',pump:'stiff',wrap:'swim',hitstick:'spin',strip:'speed',ankle:'bull'})[op]||op;
+        if(qb&&(g.qbMove.busy||op==='pump'&&!g.qbMove.canPump))button.disabled=true;
+        if(op==='delivery'){
+          button.setAttribute('title',deliveryTips[g.qbMove.style]+' Cycle throwing motion.');
+          button.setAttribute('aria-label',deliveries[g.qbMove.style]+'. Change throwing motion');
+        }
+        if(op==='pump')button.setAttribute('aria-label',g.qbMove.canPump?'Pump fake':'Pump fake used');
+        if(op in tackleLabels){
+          button.disabled=!tackleReady();
+          button.setAttribute('aria-pressed',String(op===committed()));
+        }
+        if(!atk&&committed()&&['dive','dash'].includes(op))button.disabled=true;
+        if(op in tackleLabels||['jump','catchDive','swat','pick','rip','slide','pump','delivery'].includes(op))quickButton(button);
         if(catches.some(([style])=>style===op))button.setAttribute('aria-pressed',String(op===g.approach));
         button.insertAdjacentHTML('beforeend','<kbd>'+esc(SevensKeys.label(bind))+'</kbd>');
       }
     }
     if(!live){
-      for(const cls of ['sv-contest','sv-moving-qb','sv-trick-pass'])buttons.classList.toggle(cls,false);
+      for(const cls of ['sv-contest','sv-moving-qb','sv-trick-pass','sv-passing','sv-six-targets','sv-tackling','sv-in-pile'])buttons.classList.toggle(cls,false);
     }
     if(g.party)SevensParty.controls(g,{root,actions,drive,buttons,desk},sides,B);
+  }
+  function liveActionBlocked(a){
+    if(g.stage!=='live')return false;
+    if(attack()&&g.qbMove?.busy&&['throw','run','away','arc','dash'].includes(a))return true;
+    if(!attack()&&committed()&&['dive','dash'].includes(a))return true;
+    return g.contact?.pile&&['dash','dive','pitch','stiff','cutspin','hurdle'].includes(a);
   }
   function click(a,v,b){
     if(a==='exitmatch'){leave();return}
@@ -834,6 +963,10 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
     if(a==='tricks')return toggleTricks();
     if(a==='trick')return chooseTrick(+v);
     if(a==='slide'){if(g.canSlide&&attack())press(a);return}
+    if(a==='delivery'){if(canPass())changeDelivery();return}
+    if(a==='pump')return pump();
+    if(a in tackleLabels){if(tackleReady())press(a);return}
+    if(liveActionBlocked(a))return;
     if(['swat','pick','catchDive','rip'].includes(a)){
       if(airborne()&&atBall()&&attack()===['catchDive','rip'].includes(a))press(a);
       return;
@@ -853,7 +986,10 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
       if(end||!attack()||g.stage!=='huddle'||g.ready)return toast('Choose a play in the next huddle');
       if(saved.form===5&&!g.minions)return toast('Minions needs Quan at QB');
       press('form',saved.form);press('play',saved.play);
-      saved.routes.forEach((points,i)=>press('route',i+1,{points}));drawSlot=0;
+      saved.routes.forEach((points,i)=>press('route',i+1,{points}));
+      // A manually drawn path ends the read, so restore optional reads last.
+      for(const [i,[style,option]] of Object.entries(saved.releases||{}))press('release',+i,{style,option});
+      drawSlot=0;
     });
     if(a==='cycle')return press('select',(g.selected+1)%g.d.length);
     if(['shade','depth','tempo','away','secure','attack','rac','onehand','toe','speed','bull','power','meter','cancel','kick','two','timeout','lane','onside','swim','spin'].includes(a))return press(a,+v);

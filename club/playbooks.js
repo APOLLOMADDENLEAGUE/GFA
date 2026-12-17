@@ -1,9 +1,12 @@
 'use strict';
-// Only formations, plays and relative routes travel in a share code. No roster,
+// Only formations, plays, releases and relative routes travel in a code. No roster,
 // handle, token, inventory or remote URL. Old one-play saves remain readable.
 const SevensBooks=(()=>{
   const key='sv-playbook-2',legacy='sevens-play-v1',limit=24;
   const label=p=>Object.keys(L.playbook.forms)[p.form]+' · '+Object.keys(L.playbook.plays)[p.play];
+  const styles=['Standard','Speed','Hesitation','Diamond','Split','Double move'];
+  const summary=p=>Object.entries(p.releases||{}).map(([i,[style,option]])=>
+    'WR'+i+' '+styles[style]+(option?' + option':'')).join(' · ');
   function check(p){
     if(!p||!Number.isInteger(p.form)||p.form<0||p.form>=Object.keys(L.playbook.forms).length||
        !Number.isInteger(p.play)||p.play<0||p.play>5||!Array.isArray(p.routes)||
@@ -16,7 +19,17 @@ const SevensBooks=(()=>{
         return q.map(v=>Math.round(v*10)/10);
       });
     });
-    return {form:p.form,play:p.play,routes,name:typeof p.name==='string'&&p.name.trim()?p.name.trim().slice(0,32):label(p)};
+    const releases={};
+    if(p.releases!==undefined){
+      if(!p.releases||typeof p.releases!=='object'||Array.isArray(p.releases))throw Error('Invalid release plan.');
+      for(const [i,move] of Object.entries(p.releases)){
+        if(!/^[123]$/.test(i)||+i>routes.length||!Array.isArray(move)||move.length!==2||
+           !Number.isInteger(move[0])||move[0]<0||move[0]>=styles.length||typeof move[1]!=='boolean')throw Error('Invalid release plan.');
+        if(move[0]||move[1])releases[i]=move;
+      }
+    }
+    return {form:p.form,play:p.play,routes,...(Object.keys(releases).length?{releases}:{}),
+      name:typeof p.name==='string'&&p.name.trim()?p.name.trim().slice(0,32):label(p)};
   }
   function read(){
     try{
@@ -39,7 +52,10 @@ const SevensBooks=(()=>{
   }
   function store(g){
     try{
-      const p=check({form:g.form,play:g.play,routes:g.routes.map(path=>path.map(([x,y])=>[x-g.x,y]))});
+      // Save the underlying routes. Otherwise the server adds the same
+      // footwork a second time when loading the play.
+      const p=check({form:g.form,play:g.play,releases:g.releases,
+        routes:(g.baseRoutes||g.routes).map(path=>path.map(([x,y])=>[x-g.x,y]))});
       toast(add([p])?'Saved '+p.name+' • Rename or share in Playbooks':'Already in your playbook');
     }catch(e){toast(e.message)}
   }
@@ -60,10 +76,10 @@ const SevensBooks=(()=>{
   }
   function page(B){
     const list=read();
-    return `<p>Save up to 24 plays on this device. Open Practice, draw your routes and hit Save. Pick Load in any offensive huddle to call a saved play.</p>
+    return `<p>Save up to 24 plays on this device. Open Practice, draw your routes, set releases and options in Adjustments, then hit Save. Pick Load in an offensive huddle.</p>
       <div class="sv-row">${B('mode','Go to practice','practice','sv-main')}${list.length?B('books','Share all','all'):''}${B('books','Import code','import')}</div>
       <div class="sv-box sv-defense-link"><div><h2>Defensive calls</h2><p>Pick a shell, assign each defender and save the call on this device. Open Assignments in the defensive huddle to use it.</p></div>${B('defenseBook','Build a defense','','sv-main')}</div>
-      <div class="sv-schemes">${list.map((p,i)=>`<div class="sv-box">${diagram(p)}<small>${esc(label(p))}</small><h3>${esc(p.name)}</h3><div class="sv-row">${['Rename','Share','Remove'].map(op=>B('books',op,op+i)).join('')}</div></div>`).join('')}</div>`;
+      <div class="sv-schemes">${list.map((p,i)=>`<div class="sv-box">${diagram(p)}<small>${esc(label(p))}</small><h3>${esc(p.name)}</h3>${p.releases?'<p>'+summary(p)+'</p>':''}<div class="sv-row">${['Rename','Share','Remove'].map(op=>B('books',op,op+i)).join('')}</div></div>`).join('')}</div>`;
   }
   function click(v,redraw){
     const list=read(),i=Number(v.match(/\d+$/)?.[0]);
@@ -97,7 +113,7 @@ const SevensBooks=(()=>{
   function load(run){
     const list=read();
     dialog('Call a saved play','<p>The play clock keeps running.</p><div class="sv-quickbook">'+list.map((p,i)=>
-      '<button data-call="'+i+'">'+diagram(p)+'<span>'+esc(p.name)+'</span></button>').join('')+'</div>','wide');
+      '<button data-call="'+i+'">'+diagram(p)+'<span>'+esc(p.name)+(p.releases?'<br><small>'+summary(p)+'</small>':'')+'</span></button>').join('')+'</div>','wide');
     modal.querySelector('.sv-quickbook').onclick=e=>{
       const b=e.target.closest('[data-call]');if(!b)return;
       modal.close();run(list[+b.dataset.call]);

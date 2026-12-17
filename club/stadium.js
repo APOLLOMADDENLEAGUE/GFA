@@ -1666,6 +1666,8 @@ const Stadium=(()=>{
       c.scale((Math.cos(angle)<0?-1:1)*(.48+.52*Math.abs(Math.cos(angle))),1);
     }
     if(illustrated?.draw(c,u,h,t,pose,held,dive,flip)){c.restore();return}
+    // A first visit can start a throw before the run atlas has decoded.
+    if(pose==='deliver')pose=held?'pass':'release';
     const img=sprite(u,boot?Math.round(bound(t/.86,0,1)*15):((Math.floor(t*2)%16)+16)%16,pose,held,flip);
     if(dive){c.translate(-h*.2,-h*.13);c.rotate(1.27)}
     c.drawImage(img,-AX*sc,-AY*sc,W0*sc,H0*sc);c.restore();
@@ -2749,6 +2751,11 @@ const Stadium=(()=>{
       const ringAt=(x,y,color)=>{ellipse(x,y,unit*.48,unit*.17,ink,6);ellipse(x,y,unit*.48,unit*.17,color,3)};
       const ring=(p,color)=>ringAt(X(p[0]),Y(p[1]),color);
       const contact=g.contact||{};
+      const delivery=g.qbMove;
+      const qbMotion=live&&delivery?.length>0&&delivery.age<delivery.length&&
+        (delivery.phase==='pump'||delivery.style>0)&&!reduceMotion?
+        {...delivery,progress:bound((delivery.age+(g.paused?0:bound((now-stamp)/1000,0,.05)))/delivery.length,0,1)}:null;
+      const pile=contact.pile;
       if(g.land){
         ring(g.land,contact.free==='fumble'?'#ff774a':'#ffce26');
         if(live&&contact.eta!=null){
@@ -2815,7 +2822,10 @@ const Stadium=(()=>{
         const challenged=duel?.collision&&duel.age<.38&&i===(off?duel.slot:duel.defender);
         const pose=kicker?(punt?'punt':'kick'):pre&&!off&&moving?'run':pre&&i<4&&illustrated?.key(kit)?'ready':effort?({speed:'run',bull:'block'}[effort[0]]||effort[0]):catchBall||reception&&g.catch!=='Catch & run'?'catch':i>=4&&(!live||!moving)?'block':held&&passing&&i===passer&&live&&aim?'pass':moving?'run':'idle';
         const seal=!off&&g.seal?.[0]===i;
-        const dive=diving||seal||reception&&g.catch==='Diving'||!off&&g.dive===i||held&&g.stage==='whistle'&&/Tackled|Sack/.test(g.note);
+        const inPile=pile&&(off?i===pile[0]:i===pile[1]||pile.includes(i,3));
+        const tackle=!off&&!pile&&contact.tackles?.find(([slot])=>slot===i);
+        const technique=tackle&&tackle[2]<({wrap:.56,hitstick:.31,ankle:.37,strip:.40})[tackle[1]]?tackle[1]:'';
+        const dive=technique==='ankle'||diving||seal||reception&&g.catch==='Diving'||!off&&g.dive===i||held&&g.stage==='whistle'&&/Tackled|Sack/.test(g.note);
         ellipse(x,y,unit*.4,unit*.13,'#042a37ac');
         if(active)ringAt(x,y,'#63ffed');
         if(effort)ring(p,effort[2]?'#ffdc54':'#ff7373');
@@ -2903,7 +2913,8 @@ const Stadium=(()=>{
         const shed=inContact&&!off&&contact.hit[0]==='broken';
         const raised=storm&&held&&!frozen&&!release&&(pre||flight>0||storm.mode===1&&storm.age<.46);
         const fakeSlide=move?.[0]==='slide';
-        const action=raised?'celebrate':fakeSlide?'juke':fakeKick&&off&&i===0?'ready':
+        const action=inPile?(off?'juke':'block'):technique==='strip'?'swim':technique?'block':
+          raised?'celebrate':fakeSlide?'juke':fakeKick&&off&&i===0?'ready':
           db?(db[1]==='swat'?'block':'sky'):soar?'sky':spin?'spin':arm?'juke':move?.[0]==='hurdle'?'run':jumped?'sky':
           jam?(off?'swim':'block'):shed?'juke':null;
         if(move&&!reduceMotion){
@@ -2950,8 +2961,19 @@ const Stadium=(()=>{
         const special=held&&!reduceMotion&&!frozen&&fx?.side===teamId&&fx.slot===i&&
           spectacular(c,suit,x+setBack,y,size,facingLeft,fx,fx.age+Math.max(0,(now-stamp)/1000),leap);
         if(!special&&flight>.05)presentation?.flight(c,x+setBack,y-leap,size,fxTime,facingLeft?-1:1,flight);
-        if(!special)drawPlayer(c,suit,x+setBack,y-leap,size,frozen?0:release?(g.t-g.ballStart)*26:spin?7*step:frameNo,
+        // Only the actual passer switches rigs, including a WR on a trick play.
+        // Anchor the lower body to the field while the throwing arm rotates.
+        const armMotion=qbMotion&&off&&i===passer&&!frozen;
+        const driving=(technique==='hitstick'||inPile)&&!reduceMotion;
+        if(driving){
+          const dir=facingLeft?-1:1,beat=inPile?Math.sin(pile[2]*38):Math.sin(Math.PI*tackle[2]/.31);
+          c.save();c.translate(x,y);c.rotate(dir*(inPile?.13+.05*beat:.33*beat));c.translate(-x,-y);
+          for(let j=0;j<3;j++)r(x-dir*(.31+j*.07)*size,y-(.17+j*.09)*size,-dir*size*(.13+.1*beat),2,inPile?'#fff4b3':'#ff9553');
+        }
+        if(armMotion)drawPlayer(c,{...suit,qbMotion},x,y,size,qbMotion.progress,'deliver',held,false);
+        else if(!special)drawPlayer(c,suit,x+setBack,y-leap,size,frozen?0:release?(g.t-g.ballStart)*26:spin?7*step:frameNo,
           frozen?'idle':release?'release':action||(juke?'juke':leap?'catch':pose),seal?g.seal[3]>=1:held,facingLeft,dive);
+        if(driving)c.restore();
         if(links?.length||posed)c.restore();
         if(cyclone)presentation?.cyclone(c,x,y-leap,size,fxTime,true);
         if(!off&&g.storm?.mode===1&&live&&g.storm.slot===i)
@@ -3002,7 +3024,10 @@ const Stadium=(()=>{
         c.save();
         const arc=[.64,.18,1.44][contact.arc]??.64;
         const rise=contact.free==='pitch'?.59+.17*z:contact.free==='fumble'?.10+.41*z:.62+arc*z;
-        c.translate(X(x),Math.max(12,Y(y)-unit*rise));
+        // Blend the ball from the delivery hand into the authoritative arc.
+        const hand=qbMotion?.phase==='release'?Math.max(0,1-qbMotion.progress*2):0;
+        const height=hand?[-.02,-.20,.40,.02][qbMotion.style]:0;
+        c.translate(X(x)+unit*.21*hand,Math.max(12,Y(y)-unit*(rise+height*hand)));
         if(contact.free==='fumble'){
           c.rotate(now/104);c.scale(unit/24,unit/24);football(c,0,0);
         }else{

@@ -4,7 +4,7 @@ const SevensCommunity=(()=>{
   const fields={
     passing:[['cmp','Comp'],['attempts','Att'],['passYds','Pass yd'],['passTD','Pass TD'],['passINT','INT thrown']],
     rushing:[['rushYds','Rush yd'],['rushTD','Rush TD'],['rec','Catches'],['recYds','Rec yd'],['recTD','Rec TD'],['td','Total TD']],
-    defense:[['tkl','Tackles'],['sacks','Sacks'],['int','INT'],['blk','Block wins']]
+    defense:[['tkl','Tackles'],['ast','Tackle assists'],['ff','Forced fumbles'],['sacks','Sacks'],['int','INT'],['blk','Block wins']]
   };
   let panel='friends',owner=null,seen='',loading=false,serial=0,statGroup='passing';
   const button=(B,label,v,cls='')=>B('community',label,v,cls);

@@ -66,6 +66,8 @@ async function test(){
   assert.match(host.innerHTML,/3 W · 1 L/);
   await click('stats:defense');
   assert.match(host.innerHTML,/Block wins/);
+  assert.match(host.innerHTML,/Tackle assists/);
+  assert.match(host.innerHTML,/Forced fumbles/);
   await click('stats:rushing');
   assert.match(host.innerHTML,/99/);
   const before=host.innerHTML;

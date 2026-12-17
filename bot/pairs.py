@@ -89,7 +89,7 @@ class Combos:
         a,b=self.members[g.attack][key]
         # Never replace a hand-drawn route or take the stick from a user.
         changed=(b,) if key=='hexxed' else (a,b)
-        if any(i in g.custom or g.locks[g.attack]==i for i in changed):return None
+        if any(i in g.custom or i in g.releases or g.locks[g.attack]==i for i in changed):return None
         return key
 
     def routes(self,g,key):

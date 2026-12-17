@@ -7,7 +7,7 @@ window.SevensGrandstand=(()=>{
   const letters={
     A:'0e111f1111',C:'0f1010100f',D:'1e1111111e',E:'1f101e101f',
     F:'1f101e1010',G:'0f1017110f',H:'11111f1111',I:'0e0404040e',
-    K:'11121c1211',N:'1119151311',O:'0e1111110e',P:'1e111e1010',
+    K:'11121c1211',L:'101010101f',N:'1119151311',O:'0e1111110e',P:'1e111e1010',
     S:'0f100e011e',T:'1f04040404',U:'111111110e',V:'11110a0a04',
     W:'111115151b'
   };
@@ -34,7 +34,9 @@ window.SevensGrandstand=(()=>{
     const tones=[0xc17950,0x84443e,0x693935,0xffc282,0xffd298,0xe29c6c];
     const hair=[0x311c31,0x532933,0xffae46,0x942c35,ink,ink];
     const sheet=document.createElement('canvas');
-    sheet.width=width;sheet.height=rows*6+belt*8;
+    const events=['GFA','TOUCHDOWN','SACK','PICK','GET LOUD'];
+    const lamps=rows*6+belt*events.length*2;
+    sheet.width=width;sheet.height=lamps+rows;
     const ctx=sheet.getContext('2d'),image=ctx.createImageData(sheet.width,sheet.height);
     const pixels=new Uint32Array(image.data.buffer);
     let base=0,seed;
@@ -202,8 +204,7 @@ window.SevensGrandstand=(()=>{
         r(0,0,width,1,ink);r(0,1,width,1,dark);
       }
     }
-    const events=['GFA','TOUCHDOWN','SACK','PICK'];
-    for(let frame=0;frame<8;frame++){
+    for(let frame=0;frame<events.length*2;frame++){
       base=(6*rows+frame*belt)*width;
       const event=frame>>1;
       r(0,0,width,belt,ink);
@@ -238,6 +239,16 @@ window.SevensGrandstand=(()=>{
         ctx.fillStyle='#fcffff';ctx.fillRect(sx-1,sy,3,1);ctx.fillRect(sx,sy-1,1,3);
       }
     }
+    // Bake a bank of floodlights once per section. Rendering the crowd at
+    // peak intensity still only adds one strip per visible seating section.
+    const tint='#'+blend(primary,ice,.32).toString(16).padStart(6,'0');
+    for(let x=42;x<width;x+=84){
+      const y=lamps+(near?rows-5:5),halo=ctx.createRadialGradient(x,y,0,x,y,37);
+      halo.addColorStop(0,'#ffffffd9');halo.addColorStop(.3,tint+'88');halo.addColorStop(1,tint+'00');
+      ctx.fillStyle=halo;ctx.fillRect(x-37,lamps,74,rows);
+      ctx.fillStyle='#ffffff';
+      for(let j=-2;j<=2;j++)ctx.fillRect(x+j*4-1,y,3,2);
+    }
     if(cache.size>=4)cache.delete(cache.keys().next().value);
     cache.set(key,sheet);
     return sheet;
@@ -247,21 +258,29 @@ window.SevensGrandstand=(()=>{
     function draw(c,{g,now,W,X,Y,top,bottom,place}){
       const event=g.celebrate?.[2]||(g.highlight?'TD':'');
       const scorer=g.celebrate?.[0]??g.attack;
-      const tick=reduceMotion?0:Math.floor(now/(event?136:248));
+      const momentum=typeof SevensMomentum!=='undefined'?SevensMomentum.at(g):null;
       c.save();c.imageSmoothingEnabled=false;
       for(let i=0;i<2;i++){
         const h=Math.round(i?bottom:top);if(!(h>0))continue;
-        const cheering=!!event&&scorer===i;
+        const level=momentum?.side===i?momentum.level:0;
+        const cheering=(!!event&&scorer===i)||level>=2;
+        const tick=reduceMotion?0:Math.floor(now/(cheering?level===3?120:154:level?200:248));
         const y=Math.round(Y(i?50:0))-(i?0:h);
         const gap=Math.round(h*belt/height),span=Math.max(1,Math.round(width*h/height));
         const mid=place?W/2:W/2+(X(50)-W/2)*(i ? .98 : .82);
         const start=Math.round(mid-span/2);
         const f=cheering?4+tick%2:tick%4;
-        const led=event==='TD'?1:event==='SACK'?2:event==='PICK'?3:0;
+        const led=event==='TD'?1:event==='SACK'?2:event==='PICK'?3:level>=2?4:0;
         const phase=(Math.floor(tick/(cheering?2:6))+i)%2;
         for(let x=start-Math.ceil(start/span)*span;x<W;x+=span){
           c.drawImage(seats[i],0,f*rows,width,rows,x,y+(i?gap:0),span,h-gap);
           if(gap)c.drawImage(seats[i],0,rows*6+(led*2+phase)*belt,width,belt,x,y+(i?0:h-gap),span,gap);
+          if(level){
+            const alpha=c.globalAlpha;
+            c.globalAlpha=alpha*level*(reduceMotion?.22:.22+.07*Math.sin(now*.005));
+            c.drawImage(seats[i],0,seats[i].height-rows,width,rows,x,y+(i?gap:0),span,h-gap);
+            c.globalAlpha=alpha;
+          }
         }
       }
       c.restore();

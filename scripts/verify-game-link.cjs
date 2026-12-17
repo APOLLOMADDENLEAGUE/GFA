@@ -7,7 +7,7 @@ const stages={0:'kickoff',4:'huddle',6:'live'};
 const script = new vm.Script(fs.readFileSync('club/link.js', 'utf8')+'\nglobalThis.openGame=gameLink;', {filename:'club/link.js'});
 const API = 'https://example.invalid/club/', LIVE = 'wss://example.invalid/club/live';
 const ticket = 'simulated-opaque-ticket-12345678901234567890';
-const paid = {kind:'solo',mode:'seven',sevens:12,team:'fang',home:'mine',token:'fake',paid:true};
+const paid = {kind:'solo',mode:'seven',sevens:13,team:'fang',home:'mine',token:'fake',paid:true};
 const demo = {...paid,kind:'demo',home:'pink-kangaroos',drill:'lab',paid:false,token:''};
 const frame = i => ({stage:stages[i],mode:'seven',type:'game',solo:true,demo:false,fee:25});
 const rejection = {type:'error',message:'Not enough GFA coins for that.'};
@@ -95,7 +95,7 @@ function setup(request=demo,opts={}) {
   class DateMock extends Date {static now(){return 1760000000000+time}}
   const random=()=> '10000000-0000-4000-9000-'+String(++seq).padStart(12,'0');
   const ctx=vm.createContext({WebSocket,API,console,random,crypto:{randomUUID:random},AbortController,DOMException,
-    fetch:mockFetch,token:()=>request.token,SEVENS_VERSION:12,Date:DateMock,performance:{now:()=>time},
+    fetch:mockFetch,token:()=>request.token,SEVENS_VERSION:13,Date:DateMock,performance:{now:()=>time},
     setTimeout,clearTimeout,setInterval:(fn,ms,...a)=>schedule(fn,ms,true,...a),clearInterval:clearTimeout,
     navigator:{onLine:true},document:{hidden:false},queueMicrotask,URL,addEventListener(){},removeEventListener(){}});
   if(opts.https)ctx.location={href:'https://example.invalid/club/?connection=https#sevens'};
