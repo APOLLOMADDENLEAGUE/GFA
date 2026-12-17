@@ -175,7 +175,7 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
     paused=true;release();
     if(g.solo)press('pause',1);
     pick('.sv-pause').innerHTML=`<div class="sv-box"><h2>${g.solo?'Game paused':'Online • Clock running'}</h2>
-      <div class="sv-row">${B('resume','Resume','','sv-main')+B('assist','Tap throws • '+(assist()?'ON':'OFF'))+B('sound','Sound • '+(volume()?'ON':'OFF'))}</div>
+      <div class="sv-row">${B('resume','Resume','','sv-main')+B('camera','Camera • '+SevensVenues.camera())+B('assist','Tap throws • '+(assist()?'ON':'OFF'))+B('sound','Sound • '+(volume()?'ON':'OFF'))}</div>
       ${g.drill?B('finish','Finish practice','','sv-main'):''}
       ${g.solo&&lastClip?player():''}${boosts()}${summary(g.stats,g.side)}${help()}${B('quit',g.drill?'Quit without recap':request.kind==='demo'?'End exhibition':'Forfeit match','','sv-danger')}</div>`;
     pick('.sv-pause').hidden=false;
@@ -363,11 +363,12 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
     pad.onlostpointercapture=e=>{if(e.pointerId===joystick){joystick=null;move(0,0);knob.style.transform=''}};
   }
   function startGame(){
-    root.innerHTML=`<div class="sv-field">
-      <div class="sv-scores">${sides.map((s,i)=>`<div class="sv-score" data-side="${i}">${logo(s.team)}<span>${i===g.side?'YOU':esc(s.name)}</span><b>0</b><i class="sv-tos"></i></div>`).join('')}
+    const venue=SevensVenues.info();
+    root.innerHTML=`<div class="sv-field" data-venue="${venue.id}" style="--zone:${venue.accent}">
+      <div class="sv-scores">${sides.map((s,i)=>`<div class="sv-score" style="--club:${team(s.team).color}" data-side="${i}">${logo(s.team)}<span>${i===g.side?'YOU':esc(s.name)}</span><b>0</b><i class="sv-tos"></i></div>`).join('')}
         <div class="sv-time"></div><div class="sv-down"></div>${B('pause','Ⅱ<span class="sv-sr">Pause</span>','','sv-break')}</div>
-      <div class="sv-grass"><canvas aria-label="Football field. Draw receiver routes before the snap. Aim a pass by holding and releasing on the field."></canvas>
-        <div class="sv-sky" hidden></div><section class="sv-book" aria-label="Playbook" hidden></section><div class="sv-playtime" hidden></div><div class="sv-buffs" hidden></div><div class="sv-clock-btn" hidden>${B('timeout','Timeout')}</div><div class="sv-flash" hidden></div></div>
+      <div class="sv-grass"><canvas aria-label="${venue.name}. Football field. Draw receiver routes before the snap. Aim a pass by holding and releasing on the field."></canvas>
+        <div class="sv-sky" title="${venue.name} forecast" hidden></div><section class="sv-book" aria-label="Playbook" hidden></section><div class="sv-playtime" hidden></div><div class="sv-buffs" hidden></div><div class="sv-clock-btn" hidden>${B('timeout','Timeout')}</div><div class="sv-flash" hidden></div></div>
       <div class="sv-controls"><div class="sv-hint"></div><div class="sv-desk"></div>
         <div class="sv-drive" hidden><div class="sv-stick" aria-label="Drag to steer"><div class="sv-knob"></div></div><div class="sv-buttons"></div></div>
         <div class="sv-actions"></div></div><div class="sv-presentation" hidden></div><div class="sv-pause" hidden></div></div>`;
@@ -526,6 +527,7 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
     if(a==='finish'&&g.drill)return press('finish');
     if(a==='pause')return pause();
     if(a==='resume')return resume();
+    if(a==='camera')return SevensVenues.switchCamera(b);
     if(a==='sound'){toggleVolume();b.textContent='Sound • '+(volume()?'ON':'OFF');return}
     if(a==='assist'){setAssist(!assist());b.textContent='Tap throws • '+(assist()?'ON':'OFF');return}
     if(a==='quit'){
@@ -578,7 +580,8 @@ function sevensMatch(root,{button:B,sound,home,help,assist,setAssist,volume,togg
     pitch.update(m);pitch.stamp(performance.now());ui();
   }
   function connect(d){
-    root.innerHTML=`<section class="sv-center"><div class="sv-box sv-result"><small>GFA SEVENS</small><h2>Taking the field…</h2><p>Connecting to the stadium</p>${B('exitmatch','Back')}</div></section>`;
+    const venue=SevensVenues.info();
+    root.innerHTML=`<section class="sv-center sv-arrival" style="--scene:url('${venue.src}')"><div class="sv-box sv-result"><small>GFA SEVENS &nbsp; / &nbsp; ${venue.area}</small><h2>${venue.name}</h2><p>Connecting to the stadium</p>${B('exitmatch','Back')}</div></section>`;
     const entry={...d,attempt:socket?.attempt,sevens:SEVENS_VERSION,token:d.kind==='demo'&&d.home!=='mine'?'':token()};
     const ws=socket=gameLink(entry,m=>{
       if(socket===ws&&!end)message(m);

@@ -6,6 +6,7 @@ const Sevens=(()=>{
   const setAssist=on=>localStorage.setItem('sv-assist',on?'1':'0');
   const toggleVolume=()=>localStorage.setItem('sv-muted',volume()?'1':'0');
   const iconPaths={
+    stadiums:'M2 8Q12 1 22 8L20 17Q12 23 4 17ZM2 8Q12 15 22 8M8 12L9 19M16 12L15 19M12 6V1L16 2L12 4',
     practice:'M3 4V20H21V4ZM3 12H21M12 4V20M6 8H9M15 16H18',
     kickoff:'M3 18Q1 3 17 2L21 3Q23 19 7 21L3 20Z M3 12L11 20M13 3L21 11M9 15L15 9M9 12L12 15M12 9L15 12',
     online:'M2 16V12L6 8H18L22 12V19L19 20L15 16H9L5 20L2 19ZM6 12H10M8 10V14M15 12H16M18 11H19M12 8V4H16',
@@ -84,13 +85,14 @@ const Sevens=(()=>{
       <p>Tap a lineman before the snap. Speed rush off the edge or swim early. Bull through the middle or spin after contact. Each rusher gets one move per play. A missed move costs time. Once free, dash to close on the QB. Switching players keeps each defender’s remaining dashes.</p>
       <h3>Kicks and scoring</h3><p>Choose a lane and start the meter. Lock power on the right, then stop accuracy in the center. Use the same button or your context key for each step. Steer right to return a short kick. A touchback starts at the 25. In regulation, select Onside before the meter starts. Only a kick in the gold zone can be recovered, with at most a 12% chance. A miss gives away a short field. Punt on fourth down or attempt a field goal from the opposing 43 or closer. Stop the meter in gold for three.</p>
       <p>A touchdown scores six. Take a 33-yard PAT for one, or call a single play from the two. Conversion plays are untimed.</p>
+      <h3>Game broadcast</h3><p>Online games start with the top three starters from each side and a coin toss. Solo games go straight to the kickoff. After Q2, Marrero and Aidan break down the first half.</p>
       <h3>Clock and overtime</h3><p>Four downs to gain 20 yards. Online quarters last one minute, solo quarters 45 seconds. The clock keeps running after an in-bounds tackle. Get out of bounds or use T/O to stop it. You have three timeouts per half. Snap within 12 seconds online or 16 solo. Delay costs five yards or half the distance. After a delay the next expiry snaps automatically. In OT both teams receive a kickoff and get a possession. If still tied, next score wins. Two timeouts each in OT.</p>
       <h3>Earned abilities</h3><p>Signature powers and standard cards rated ${L.playbook.abilityOvr}+ OVR have an X under their feet. A silver X turns gold when a boost is ready and glows bright white when it activates. Each boost triggers automatically once per game. Pause to see progress.</p>
       <p>Inspect a special card for its signature power. Signatures replace the standard pass, catch or rush ability. A special playing out of position gets a boost for its assigned role. Quarterbacks rated 96+ also earn Phantom.</p>
       <p><b>Cannon</b> • Three completions give the next pass 12 more yards of range and faster flight.<br><b>Phantom</b> • Rush for 20 yards at QB to burst through the next scramble with an afterimage.<br><b>High Point</b> • Two catches give that receiver more reach and a better shot in traffic on their next target.<br><b>Surge</b> • Get a sack with a lineman to shed faster next snap.</p>
       <h3>Shortcuts</h3><p>The context key breaks the huddle, snaps, sets defense, starts or stops each kick meter, runs, dashes with the ball or dives. Esc opens the menu. Online games keep running.</p></div>`;
   }
-  const titles={practice:'Practice',kickoff:'Kick off',season:'Season',online:'Head to head',locker:'My team',gear:'Gear shop',legends:'Special editions',controls:'Controls'};
+  const titles={stadiums:'Stadiums',practice:'Practice',kickoff:'Kick off',season:'Season',online:'Head to head',locker:'My team',gear:'Gear shop',legends:'Special editions',controls:'Controls'};
   function top(){
     return `<div class="sv-bar">${B(screen==='home'?'exit':'back',screen==='home'?'← Club':'← Menu','','sv-plain')}
       <span class="sv-brand"><img src="/assets/logo.png" alt="">GFA &nbsp;/&nbsp; SEVENS</span>
@@ -101,12 +103,16 @@ const Sevens=(()=>{
   function menu(){
     const tiles=[['kickoff','Play now',owned()?'Your seven vs CPU':'Free exhibition'],['season','Season',me?.campaign&&!me.campaign.final?me.campaign.wins+' wins • Continue':'Road to the title'],['online','Online','Private or quick'],['locker','My team',owned()?me.inventory.length+' cards':'Free starter pack'],['gear','Gear shop','Try on gear'],['legends','Special cards',Object.values(L.cards).filter(c=>c.foil).length+' editions']];
     return `<section class="sv-home"><div class="sv-hero"><canvas aria-hidden="true"></canvas>
+      ${B('mode',icon('stadiums')+'<span><small>Stadiums</small>'+SevensVenues.info().name+'</span><b>›</b>','stadiums','sv-map')}
       <div class="sv-title"><div><i></i> GFA FOOTBALL</div><h1>SEVENS</h1><small>7 ON 7 &nbsp; / &nbsp; SEASON I</small></div>
       ${B('try','<span>FREE EXHIBITION</span><strong>Try MvP + CSN　›</strong>','eclipse','sv-headliner')}</div>
       <div class="sv-strip"><span>${owned()?logo(me.kit)+esc(team(me.kit).name):'<em>★</em> Exhibition open'}</span>
       ${B('mode','Practice','practice','sv-lab')}
       <span>${owned()?esc(me.handle)+' • '+Math.round(squadCards().reduce((sum,c)=>sum+c.ovr,0)/7)+' OVR':'Play as a guest'}</span></div>
       <div class="sv-tiles">${tiles.map(([key,name,sub],i)=>B('mode','<i>0'+(i+1)+'</i><canvas width="36" height="32" aria-hidden="true"></canvas>'+`<span><b>${name}</b><small>${sub}</small></span>`,key,'tile-'+key)).join('')}</div></section>`;
+  }
+  function stadiums(){
+    return SevensVenues.picker(true)+'<div class="sv-row">'+B('mode','Play now →','kickoff','sv-main')+B('camera','Camera • '+SevensVenues.camera())+B('back','Back to menu')+'</div>';
   }
   let drill='lab',offense=0,defense=0;
   function coachPanel(){
@@ -149,7 +155,7 @@ const Sevens=(()=>{
       ${B('join',!c||c.final?'Start new season →':'Play '+esc(team(c.teams[n]).name)+' →','season','sv-main')}${weeks}</div>`;
   }
   function online(){
-    return `<div class="sv-box"><h2>Head to head</h2><p>Find a coach or share a six-character code. Both coaches must choose the same entry. Entry is taken at midfield. Leaving from then on forfeits the match. The visiting coach calls the toss and the winner chooses whether to kick or receive.</p>
+    return `<div class="sv-box"><h2>Head to head</h2><p>Find a coach or share a six-character code. Both coaches must choose the same entry. Entry is taken at midfield. Leaving from then on forfeits the match. Your top three starters meet at midfield. The visitor calls the toss and the winner chooses to kick or receive. Each coach sees their own stadium. Weather and play conditions are shared.</p>
       ${coinSwitch()}<div class="sv-row">${B('join','Find a match','quick','sv-main')+B('join','Create room','private')}</div>
       <label>Room code<input id="sv-code" maxlength="6" autocapitalize="characters" placeholder="ABC123" autocomplete="off"></label>${B('join','Join room','join')}</div>`;
   }
@@ -227,7 +233,7 @@ const Sevens=(()=>{
     const canvas=$s('.sv-stage canvas'),ctx=canvas.getContext('2d'),look=kit(preview);
     let frame=-1;
     const draw=t=>{
-      const n=runPreview?Math.floor(t/46)%16/2:0;
+      const n=runPreview?t/70:0;
       if(frame===n)return;
       frame=n;
       ctx.clearRect(0,0,320,320);
@@ -253,8 +259,9 @@ const Sevens=(()=>{
     if((page==='kickoff'||page==='practice')&&homeId==='mine'&&!owned())homeId='pink-kangaroos';
     const body=page==='home'?menu():`<section class="sv-page">
       <div class="sv-head">${icon(page)}<h1>${titles[page]}</h1></div>
+      ${['kickoff','practice','season','online'].includes(page)?SevensVenues.picker():''}
       ${['season','online','locker'].includes(page)&&!owned()?welcome():
-        ({practice,kickoff:versus,season:seasonPage,online,locker,gear:gearPage,legends:gallery,controls:settings})[page]()}</section>`;
+        ({stadiums,practice,kickoff:versus,season:seasonPage,online,locker,gear:gearPage,legends:gallery,controls:settings})[page]()}</section>`;
     root.innerHTML=top()+body;
     root.scrollTop=keepY;document.title='GFA Sevens • '+(titles[page]||'Main menu');
     if(page==='home'){
@@ -293,6 +300,8 @@ const Sevens=(()=>{
       case 'enter':clearTimeout(loading);sound('boot');return show(v);
       case 'exit':return go('play');
       case 'back':paid=false;return show();
+      case 'camera':return SevensVenues.switchCamera(b);
+      case 'venue':return SevensVenues.choose(root,v);
       case 'drill':drill=v;return show('practice');
       case 'mode':
         if(v==='practice'&&screen==='home'){homeId=owned()?'mine':'pink-kangaroos';qb='';paid=false}

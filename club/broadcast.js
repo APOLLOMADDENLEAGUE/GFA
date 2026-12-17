@@ -2,6 +2,14 @@
 // Each clock, roster index, toss result and halftime vote comes from the match.
 function sevensBroadcast(panel,sides,B){
   const name=i=>esc(sides[i].name),face=v=>v==='heads'?'Heads':'Tails';
+  const venue=window.SevensVenues?.current()||'classic',info=window.SevensVenues?.info();
+  if(info)panel.style.setProperty('--location','url("'+info.src+'")');
+  const hosts=['Marrero','Aidan'],pictures=hosts.map(person=>'art/venues/'+person.toLowerCase()+'.webp?v=1');
+  let fieldArt,portraits,preloaded=false;
+  function masthead(title){
+    return `<header><small>GFA <em>SEVENS</em></small><strong>${title}</strong>
+      <span class="sv-air"><span>${esc(info?.name||'')}</span><time></time></span></header>`;
+  }
   const outfits=sides.map((s,i)=>s.cards.map((k,j)=>{
     const p=L.cards[k];
     return Stadium.uniform(s.team,i?!sides[0].away:!!s.away,s.gear[j],p.num||[7,11,88,81,72,55,74][j],p.ovr,p.foil,p);
@@ -11,10 +19,12 @@ function sevensBroadcast(panel,sides,B){
   function lineup(g,i){
     const cards=g.show.captains[i].map(j=>{
       const p=L.cards[sides[i].cards[j]];
-      return `<div class="sv-top-player"><canvas width="96" height="96" aria-hidden="true"></canvas><b>${p.ovr} <small>${esc(p.pos)}</small></b><strong>${esc(p.name)}</strong>
-        <span>${esc(p.edition||team(p.team).name)}</span></div>`;
+      const copy=esc(p.name),edition=esc(p.edition||team(p.team).name);
+      return `<div class="sv-top-player" title="${copy} · ${edition}">
+        <div><b>${p.ovr} <small>${esc(p.pos)}</small></b><canvas width="152" height="152" aria-hidden="true"></canvas></div>
+        <strong>${copy}</strong><span>${edition}</span></div>`;
     });
-    return `<section style="--stripe:${team(sides[i].team).color}"><header>${logo(sides[i].team)}${name(i)}${i===g.side?'<small>YOU</small>':''}</header>
+    return `<section style="--stripe:${team(sides[i].team).color}"><header>${logo(sides[i].team)}<span>${name(i)}</span>${i===g.side?'<small>YOU</small>':''}</header>
       <div class="sv-top-three">${cards.join('')}</div></section>`;
   }
   function ceremony(g){
@@ -39,30 +49,67 @@ function sevensBroadcast(panel,sides,B){
       copy=label(1-s.receiver,g)+(g.side===1-s.receiver?' get':' gets')+' the second half';
     }
     el.innerHTML=`<div class="sv-call"><strong>${title}</strong><span>${copy}</span></div><div class="sv-buttons">${actions}</div>`;
-    panel.querySelector('.sv-coin').className='sv-coin '+(stage==='flip'?'spin':s.coin||'rest');
-    panel.querySelector('.sv-coin').textContent=s.coin==='tails'?'7':'G';
+    const coin=panel.querySelector('.sv-coin');
+    coin.className='sv-coin '+(stage==='flip'?'spin':s.coin||'rest');
+    coin.style.animationDelay=stage==='flip'?(-g.t)+'s':'';
+  }
+  // Paint the fifty once per aspect ratio. Leave a lane for the coin
+  // between the two captains on the narrowest portrait screens.
+  function midfield(w,h){
+    const tile=document.createElement('canvas');
+    tile.width=w;tile.height=h;
+    const c=tile.getContext('2d'),mid=w/2;
+    const mark=info?.ink||'#e3ffdc',source=info&&window.SevensVenues.surface(info);
+    const scale=Math.max(2,Math.ceil(w/(source?.width||w))),yards=(source?.width||1440)*scale/24;
+    if(source){
+      const span=source.width*scale;
+      c.imageSmoothingEnabled=false;
+      c.drawImage(source,mid-span/2,0,span,h);
+    }else{
+      c.fillStyle='#107252';c.fillRect(0,0,w,h);
+    }
+    for(let x=mid-yards*Math.ceil(mid/yards);x<w;x+=yards){
+      c.fillStyle=mark+'4d';c.fillRect(x-2,0,4,h);
+      for(let j=0;j<5;j++)for(const y of [21,h-38])c.fillRect(x+j*yards/5,y,3,17);
+    }
+    const glow=c.createRadialGradient(mid,h/2,96,mid,h/2,Math.max(mid,380));
+    glow.addColorStop(0,mark+'0c');glow.addColorStop(1,'#030d3066');c.fillStyle=glow;c.fillRect(0,0,w,h);
+    c.fillStyle=mark+'bc';c.fillRect(mid-3,0,6,h);
+    c.strokeStyle=mark+'87';c.lineWidth=4;
+    for(const r of [86,98]){c.beginPath();c.arc(mid,h/2,r,0,7);c.stroke()}
+    if(mid>410){
+      c.font='italic 900 78px "Barlow Condensed",sans-serif';c.textAlign='center';c.textBaseline='middle';
+      c.fillStyle=mark+'99';
+      for(const sign of [-1,1])c.fillText('50',mid+sign*(mid+268)/2,h/2);
+    }
+    return tile;
   }
   function field(g,now){
-    const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
-    const age=(now-midfieldAt)/1000;
-    const walk=reduce?1:Math.min(1,age/1.7);
-    c.fillStyle='#136447';c.fillRect(0,0,w,h);
-    for(let j=-5;j<=5;j++){
-      const x=w/2+j*96;
-      c.fillStyle='#20855a';c.fillRect(x-48,0,48,h);
-      c.fillStyle=j?'#ffffff57':'#edfff4';c.fillRect(x-1,0,j?2:4,h);
-      for(let k=0;k<5;k++)for(const y of [23,h-31])c.fillRect(x+k*19,y,2,8);
+    const c=canvas.getContext('2d'),h=canvas.height;
+    const w=Math.round(h*canvas.clientWidth/Math.max(1,canvas.clientHeight));
+    if(!w)return;
+    if(!fieldArt||canvas.width!==w){
+      canvas.width=w;
+      fieldArt=midfield(w,h);
     }
-    for(const i of [0,1]){
-      const dir=i?1:-1;
-      c.fillStyle='#cfffe7a3';c.textAlign='center';c.font='italic 900 44px "Barlow Condensed",sans-serif';
-      c.fillText('50',w*.5+dir*224,h*.5+14);
-      for(const j of [2,1,0]){
-        const kit=outfits[i][g.show.captains[i][j]];
-        const x=w*.5+dir*((j===0?48:110)+(1-walk)*(240+j*26)),y=h*.5+(j===0?34:j===1?-3:75);
-        c.fillStyle='#00163185';c.beginPath();c.ellipse(x,y,32,7,0,0,Math.PI*2);c.fill();
-        Stadium.drawPlayer(c,kit,x,y,72,reduce?2:age*10,walk<1?'run':'idle',false,!!i);
+    c.drawImage(fieldArt,0,0);
+    const age=Math.max(0,(now-midfieldAt)/1000),time=reduce?0:age;
+    if(venue==='reef'){
+      c.strokeStyle='#c7ffff88';c.lineWidth=2;
+      for(let j=0;j<25;j++){
+        const x=(j*137.4%w)+Math.sin(time*2+j)*9,y=h+8-(j*109+time*(28+5*(j%6)))%(h+16);
+        c.beginPath();c.arc(x,y,2+j%6,0,7);c.stroke();
       }
+    }
+    // Stagger the arrivals so the three silhouettes stay readable on approach.
+    const spread=Math.min(1.42,Math.max(1,w/1024));
+    for(const j of [1,0,2])for(const i of [0,1]){
+      const kit=outfits[i][g.show.captains[i][j]];
+      const walk=reduce?1:Math.min(1,Math.max(0,age-.12*j)/1.65);
+      const x=w/2+(i?1:-1)*((j===0?121:237)*spread+(1-walk)*(w/2-94));
+      const y=[240,161,327][j];
+      c.fillStyle='#05142f77';c.beginPath();c.ellipse(x,y,59,11,0,0,7);c.fill();
+      Stadium.drawPlayer(c,kit,x,y,139,reduce?2:age*10+j,walk<1?'run':'idle',false,!!i);
     }
   }
   function report(g){
@@ -71,7 +118,7 @@ function sevensBroadcast(panel,sides,B){
     const last=g.show.last;
     const key=['picks','sacks','passYds','rushYds','firsts'].find(k=>stats[0][k]!==stats[1][k]);
     const better=key?+(stats[1][key]>stats[0][key]):0,high=stats[better][key],low=stats[1-better][key];
-    const detail=last?' The latest big play was '+esc(last.line)+' for '+name(last.side)+'.':
+    const detail=last?' Last big play for '+name(last.side)+' — '+esc(last.line)+'.':
       ' The offenses have combined for '+(g.yards[0]+g.yards[1])+' yards.';
     const analysis={
       picks:'Watch the coverage. '+name(better)+' has '+high+' interception'+(high===1?'':'s')+' to '+low+'.',
@@ -85,11 +132,16 @@ function sevensBroadcast(panel,sides,B){
   }
   function desk(g){
     const lines=report(g);
-    return `<div class="sv-studio"><header><small>GFA &nbsp; / &nbsp; SEVENS</small><strong>HALFTIME</strong><time></time></header>
-      <div class="sv-tvscore">${logo(sides[0].team)}<span>${name(0)}</span><b>${g.score[0]} – ${g.score[1]}</b><span>${name(1)}</span>${logo(sides[1].team)}</div>
-      <div class="sv-hosts">${['Marrero','Aidan'].map((person,i)=>`<section>
-        <canvas width="104" height="75" aria-hidden="true"></canvas><h3>${person}</h3><p>${lines[i]}</p></section>`).join('')}</div>
-      <footer><span>${g.yards[0]} – ${g.yards[1]} &nbsp; TOTAL YARDS</span><div class="sv-vote"></div></footer></div>`;
+    const scoreboard=sides.map((side,i)=>`<div style="--stripe:${team(side.team).color}">
+        ${logo(side.team)}<span>${name(i)}</span><b>${g.score[i]}</b></div>`);
+    const stat=(title,a,b)=>`<span><b>${a}</b>${title}<b>${b}</b></span>`;
+    return `<div class="sv-studio">${masthead('HALFTIME')}
+      <div class="sv-tvscore">${scoreboard.join('')}</div>
+      <div class="sv-hosts">${hosts.map((person,i)=>`<section>
+        <div class="sv-onair"><canvas width="104" height="75" aria-hidden="true"></canvas><img alt="" hidden></div>
+        <h3>${person}<span aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></h3><p>${lines[i]}</p></section>`).join('')}</div>
+      <footer>${stat('Total yards',...g.yards)}${stat('First downs',g.stats[0].firsts,g.stats[1].firsts)}
+        <div class="sv-vote"></div></footer></div>`;
   }
   // Two original pixel broadcasters with headsets, blinking and alternating speech.
   function host(c,i,t,speaking){
@@ -122,17 +174,31 @@ function sevensBroadcast(panel,sides,B){
     box(44,45,3,2,trim);c.restore();
   }
   function update(g){
-    if(!g.show){if(stage)panel.replaceChildren();stage='';panel.hidden=true;return}
+    if(!preloaded&&!g.drill&&g.q===2){
+      preloaded=true;pictures.forEach(src=>Stadium.picture(src));
+    }
+    if(!g.show){
+      if(stage){panel.replaceChildren();fieldArt=canvas=portraits=null;panel.hidden=true;stage=''}
+      return;
+    }
     const next=g.stage;
     if(!stage||next==='halftime'&&stage!==next){
       panel.hidden=false;halftime=next==='halftime';
       panel.innerHTML=halftime?desk(g):`<div class="sv-meet">
-        <header><small>GFA &nbsp; / &nbsp; SEVENS</small><strong>HEAD TO HEAD</strong><time></time></header>
+        ${masthead('HEAD TO HEAD')}
         <div class="sv-rosters">${lineup(g,0)}${lineup(g,1)}</div>
-        <div class="sv-fifty"><canvas width="680" height="173" aria-label="Both teams’ three top starters meet at the fifty"></canvas><b class="sv-coin" aria-hidden="true"></b></div>
+        <div class="sv-fifty"><canvas width="1080" height="360" aria-label="Both teams’ three top starters meet at the fifty"></canvas>
+          <b class="sv-coin" aria-hidden="true"><span>GFA</span><span>7</span></b></div>
         <div class="sv-toss" aria-live="polite"></div></div>`;
       canvas=panel.querySelector('.sv-fifty canvas');
-      if(!halftime)panel.querySelectorAll('.sv-top-player canvas').forEach((el,k)=>{
+      if(halftime){
+        portraits=Array.from(panel.querySelectorAll('.sv-hosts section'),(card,i)=>{
+          const el=card.querySelector('canvas'),img=card.querySelector('img');
+          img.onload=()=>{el.hidden=true;img.hidden=false};
+          img.src=pictures[i];
+          return {card,el};
+        });
+      }else panel.querySelectorAll('.sv-top-player canvas').forEach((el,k)=>{
         const side=Math.floor(k/3),slot=g.show.captains[side][k%3];
         Stadium.portrait(el,outfits[side][slot],slot===0?'pass':slot>=4?'block':'run');
       });
@@ -150,10 +216,10 @@ function sevensBroadcast(panel,sides,B){
   function paint(g,now){
     if(!halftime)return field(g,now);
     const t=reduce?1:(now-started)/1000;
-    panel.querySelectorAll('.sv-hosts canvas').forEach((el,i)=>{
+    portraits.forEach(({card,el},i)=>{
       const active=!reduce&&+(t>=6)===i;
-      el.parentElement.classList.toggle('speaking',active);
-      host(el.getContext('2d'),i,t+i*1.4,active);
+      card.classList.toggle('speaking',active);
+      if(!el.hidden)host(el.getContext('2d'),i,t+i*1.4,active);
     });
   }
   return {update,paint};

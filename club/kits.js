@@ -1,4 +1,93 @@
 'use strict';
+// Shared sprint rig. A stride spans eight animation units. The two legs
+// are half a cycle apart, so either plant produces the same compression.
+const SevensStride=(()=>{
+  // Leave extra room behind the runner for trailing capes.
+  const count=40,rad=Math.PI/180,origin=140;
+  // Keep the sole planted through loading, then roll around the forward
+  // stud. The pitch advances one stride (378 units on a 224-unit runner).
+  function plant(t){
+    const u=Math.max(0,(t-.10)/.15),a=48*u*u,rot=a*rad;
+    return [28-378*t+24*(1-Math.cos(rot))+11*Math.sin(rot),
+      -11*Math.cos(rot)-24*Math.sin(rot),a];
+  }
+  // Recover the heel, fold through, lift the knee, then extend for landing.
+  // Interpolate the ankle path, not the character art. Ghost samples at
+  // both ends follow the planted foot so the loop has continuous motion.
+  const path=[
+    [.2499,...plant(.2499)],[.25,...plant(.25)],
+    [.32,-69,-46,64],[.40,-71,-75,79],[.48,-50,-86,86],
+    [.56,-31,-72,79],[.65,-3,-54,61],[.75,24,-48,33],
+    [.822,46,-45,9],[.89,51,-34,-7],[.955,43,-20,-6],
+    [1,...plant(0)],[1.0001,...plant(.0001)]
+  ];
+  function ankle(t){
+    if(t<=.25)return plant(t);
+    const j=path.findIndex(k=>k[0]>t),[a,b,c,d]=path.slice(j-2,j+2);
+    const span=c[0]-b[0],u=(t-b[0])/span;
+    return [1,2,3].map(i=>{
+      const db=j===2?(b[i]-a[i])*span/(b[0]-a[0]):(c[i]-a[i])*span/(c[0]-a[0]);
+      const dc=j===path.length-2?(d[i]-c[i])*span/(d[0]-c[0]):(d[i]-b[i])*span/(d[0]-b[0]);
+      return b[i]+u*(db+u*((3-2*u)*(c[i]-b[i])+(u-2)*db+(u-1)*dc));
+    });
+  }
+  function step(t){
+    const phase=t*Math.PI*2,load=Math.cos(2*(phase-.66));
+    const hip=-100+6.5*load;
+    const [x,y,toe]=ankle(t);
+    // Solve the forward-facing knee once. Both painted bones stay rigid
+    // during the short support phase and throughout the airborne arc.
+    const upper=49,lower=46,d=Math.hypot(x,y-hip);
+    const bend=Math.acos(Math.min(1,(d*d+upper*upper-lower*lower)/(2*upper*d)));
+    const a=Math.atan2(x,y-hip)+bend;
+    const kx=upper*Math.sin(a),ky=upper*Math.cos(a)+hip;
+    const b=Math.atan2(x-kx,y-ky);
+    const swing=Math.cos(phase+.95);
+    // The shoulders rotate against the hips. Damp the head at impact
+    // so the gaze holds steady while the legs load and spring back.
+    return {hip,phase,swing,lean:17+2.8*load,neck:1.9*load,nod:6+2*Math.sin(2*phase),
+      x,y,toe,kx,ky,thigh:a/rad,shin:b/rad};
+  }
+  const phases=Array.from({length:count},(_,i)=>step(i/count));
+  // Reuse evicted buffers. The field pool holds one full stride for each
+  // player plus possession changes. The larger viewer uses a separate pool.
+  const runs=new Map(),portraits=new Map();
+  function draw(c,t,h,key,paint){
+    const f=(Math.round(t*count/8)%count+count)%count;
+    // Viewer canvases draw in scaled design units. Keep their details
+    // sharp without allocating a high-resolution pool for the whole field.
+    const large=h>112||h>72&&Math.abs(c.getTransform?.().a)>1.2;
+    const pool=large?portraits:runs,size=large?256:128;
+    const id=key+'#'+f;
+    let frame=pool.get(id);
+    if(frame){
+      pool.delete(id);pool.set(id,frame);
+    }else{
+      if(pool.size>=(large?64:16*count)){
+        const first=pool.keys().next().value;
+        frame=pool.get(first);pool.delete(first);
+        frame.getContext('2d').clearRect(0,0,size,size);
+      }else{
+        frame=document.createElement('canvas');frame.width=frame.height=size;
+      }
+      const pen=frame.getContext('2d');
+      pen.save();pen.scale(size/256,size/256);pen.translate(origin,244);
+      const ready=paint(pen,phases[f],phases[(f+count/2)%count]);
+      pen.restore();
+      if(ready!==false)pool.set(id,frame);
+    }
+    const unit=h/224;
+    c.drawImage(frame,-origin*unit,-244*unit,256*unit,256*unit);
+  }
+  // Separate the far arm and leg when they cross the nearer ones.
+  function shade(c){
+    c.save();c.globalCompositeOperation='source-atop';
+    c.fillStyle='rgba(12,20,55,.20)';
+    c.fillRect(-origin,-244,256,256);c.restore();
+  }
+  return {draw,shade};
+})();
+
 // Standard players wear four interchangeable builds. Each special edition
 // has a full action sheet and matching articulated sprint parts.
 const SevensKit=(()=>{
@@ -93,12 +182,6 @@ const SevensKit=(()=>{
       }
     }
   }
-  const stride=[
-    [36,10,0,0],[28,0,0,4],[16,-12,0,6],[3,-25,8,4],
-    [-12,-34,25,0],[-26,-43,42,-4],[-34,-61,58,-8],[-32,-90,72,-10],
-    [-19,-115,78,-10],[1,-123,70,-7],[25,-111,54,-3],[53,-84,38,1],
-    [74,-57,22,1],[78,-30,7,-4],[68,-4,-5,-8],[52,13,-7,-7]
-  ];
   // Helmet socket (x, y, diameter, tilt) and chest print in 256px action cells.
   const hats={
     skill:[[127,28,56,0],[177,33,68,11],[147,31,63,5],[111,28,61,4],[112,27,61,-6],[102,37,49,-12],[125,44,49,-8],[121,33,65,10],[156,43,60,7],[175,91,54,5],[126,27,58,0],[108,43,55,-5],[180,68,56,0],[150,52,56,9],[165,31,61,9],[160,28,56,7]],
@@ -188,7 +271,7 @@ const SevensKit=(()=>{
     if(store.size>=limit)store.delete(store.keys().next().value);
     store.set(id,value);return value;
   }
-  const uniforms=new Map(),runs=new Map(),actionSize=256,runSize=224;
+  const uniforms=new Map(),actionSize=256,runSize=224;
   function identity(u,id,flip){
     if(u.art)return id;
     return [id,u.blank?'':u.num,flip?1:0,u.look,u.accent,u.gear?.shell,u.gear?.visor,...colors(u)].join('|');
@@ -272,16 +355,7 @@ const SevensKit=(()=>{
   const builds={
     skill:[67,69],woman:[62,68],power:[87,74],womanPower:[79,72]
   };
-  // Keep all 16 phases of the 14 field players available. Viewer-sized
-  // frames are substantially larger and use their own smaller pool.
-  const portraits=new Map();
-  function runner(img,u,id,tag,f,held,large,flip){
-    const k=tag+(held?'+':'-')+(large?'H':'L')+f;
-    const pool=large?portraits:runs;
-    if(pool.has(k))return pool.get(k);
-    const scale=large?1:.5;
-    const b=buffer(320*scale,272*scale),c=b.getContext('2d');
-    c.scale(scale,scale);c.translate(160,252);
+  function runner(c,near,far,img,u,id,tag,held,flip){
     const dim=motion[id],art=u.art,[w,h]=art?.body||builds[id];
     const weight=w/69,bulk=Math.pow(weight,.92);
     function joint(i,x,y,angle,width,height,px,py){
@@ -291,17 +365,12 @@ const SevensKit=(()=>{
       else c.drawImage(dyed(img,u,id,tag,i,true),sx,sy,sw,sh,-px*width,-py*height,width,height);
       c.restore();
     }
-    const hip=-102+stride[f][3],phase=f*Math.PI/8;
-    function leg(far){
-      const [thigh,shin,foot]=stride[(f+(far?8:0))%16];
-      const x=(far?5:-5)*bulk;
-      const kx=x+Math.sin(thigh*rad)*49,ky=hip+Math.cos(thigh*rad)*49;
-      const ax=kx+Math.sin(shin*rad)*46,ay=ky+Math.cos(shin*rad)*46;
-      joint(0,x,hip,-thigh,33*bulk,70,.47,.17);
-      joint(1,kx,ky,-shin-5,22*bulk,58,.56,.14);
-      joint(2,ax,ay,foot,39*Math.sqrt(bulk),22,.28,.48);
+    const {phase,hip,swing,lean,nod,neck}=near;
+    function leg(p,x){
+      joint(0,x,hip,-p.thigh,33*bulk,70,.47,.17);
+      joint(1,x+p.kx,p.ky,-p.shin-5,22*bulk,58,.56,.14);
+      joint(2,x+p.x,p.y,p.toe,39*Math.sqrt(bulk),22,.28,.48);
     }
-    const swing=Math.cos(phase+1.05),lean=18+Math.sin(phase*2)*2;
     const shoulder=hip-h*.65;
     if(art?.cape&&parts){
       c.save();c.translate(-5,shoulder-7);c.rotate((25+Math.sin(phase*2)*7)*rad);
@@ -323,9 +392,10 @@ const SevensKit=(()=>{
       }
       c.restore();
     }
-    leg(true);
-    joint(3,17+w*.23,shoulder+1,-10-47*swing,57*bulk,58,.27,.23);
-    leg(false);
+    leg(far,4*bulk);
+    joint(3,16+w*.23+4*swing,shoulder+1-swing,1-57*swing,57*bulk,58,.27,.23);
+    SevensStride.shade(c);
+    leg(near,-4*bulk);
     const chest=held?6:5,top=hip+4;
     joint(chest,0,top,lean,w*(held?1.12:1),h,held?.60:.54,.92);
     if(!art){
@@ -333,14 +403,13 @@ const SevensKit=(()=>{
       print(c,u,w*.13,-h*(held?.54:.49),w*(held?.56:.86),flip);
       c.restore();
     }
-    if(!held)joint(3,14-w*.34,shoulder-3,9+56*swing,57*bulk,58,.28,.22);
-    const angle=6+Math.sin(phase*2)*3;
+    if(!held)joint(3,14-w*.34-4*swing,shoulder-3+swing,6+61*swing,57*bulk,58,.28,.22);
+    const headY=hip-h*.77-neck;
     if(art){
       const [width,height,px,py]=art.head;
-      joint(4,24,hip-h*.77,angle,width,height,px,py);
-    }else helmets.draw(c,u,26,hip-h*.77-19,53*Math.sqrt(bulk),angle*rad);
-    if(art?.cape&&!parts&&pending)return b;
-    return remember(pool,k,b,large?40:256);
+      joint(4,23+neck,headY,nod,width,height,px,py);
+    }else helmets.draw(c,u,25+neck,headY-19,53*Math.sqrt(bulk),nod*rad);
+    return !(art?.cape&&!parts&&pending);
   }
   const offsets=[
     [1.02,0],[.86,.03],[.94,.01],[.98,0],[.98,.075],[1.09,.02],[1.1,.02],[.90,.03],
@@ -356,8 +425,8 @@ const SevensKit=(()=>{
     const tag=identity(u,id,flip),f=(Math.floor(t*2)%16+16)%16;
     c.imageSmoothingEnabled=true;
     if(run){
-      const unit=h/224;
-      c.drawImage(runner(img,u,id,tag,f,held,h>88,flip),-160*unit,-252*unit,320*unit,272*unit);
+      SevensStride.draw(c,t,h,tag+(held?'+':'-'),(pen,near,far)=>
+        runner(pen,near,far,img,u,id,tag,held,flip));
       return true;
     }
     let i=held?2:0,dy=0;
