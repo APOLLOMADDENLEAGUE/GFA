@@ -83,13 +83,15 @@ const SevensAtmosphere=(()=>{
     c.fillStyle='#fff';c.fillRect(2,1,2,1);c.fillRect(5,5,1,1);
   }
 
-  function create(venue,reduceMotion){
+  function create(venue,reduceMotion,mode){
     const reef=venue==='reef',moon=venue==='moon';
     let drift=0,lastTime;
     const tracks=[],anchors=[];
     // Placekicks use a low camera. Keep cloud cover behind the uprights.
     function sky(c,{g,W,H,now}){
       const {label,amount=0,snow}=g.weather||{};
+      const artW=Math.max(W,3*H);
+      SevensDestinations.skyline(c,venue,{x:(W-artW)/2,y:(H-artW/3)*.32,width:artW,height:artW/3},now,mode);
       const haze=label==='Mist';
       if(!amount&&!haze)return;
       c.save();
@@ -152,6 +154,7 @@ const SevensAtmosphere=(()=>{
       const top=Y(0),h=v*50,x=X(-10),width=120*k;
       c.save();
       c.beginPath();c.rect(x,top,width,h);c.clip();
+      SevensDestinations.accent(c,venue,mode,ctx,reduceMotion);
       if(reef){
         // Submerged turf catches wavering caustics, never puddles.
         const web=texture('ripple',700,192,ripple);

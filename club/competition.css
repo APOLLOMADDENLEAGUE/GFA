@@ -1,0 +1,61 @@
+.sv-fastlane{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+#sevens .sv-fastlane button{display:flex;justify-content:center;align-items:center;gap:9px;color:#effffe;font-size:clamp(16px,1.45vw,21px);min-height:48px;letter-spacing:.04em;border-radius:4px;background:linear-gradient(120deg,#133f4f,#102040);border-color:#3c7387}
+#sevens .sv-fastlane button.sv-fast-ranked{color:#ffe9a7;background:linear-gradient(130deg,#46301c,#271e2e);border-color:#84602d}
+#sevens .sv-fastlane button.sv-fast-winter{background:linear-gradient(120deg,#225895,#16244a);border-color:#57afff}
+#sevens .sv-fastlane button.sv-fast-books{background:#1b2542;border-color:#5a6685}
+#sevens .sv-fastlane svg{width:21px;height:21px}
+.sv-fastlane+.sv-tiles{margin-top:10px}
+.sv-contender{display:flex;align-items:center;justify-content:space-between;padding:clamp(18px,4vw,46px);position:relative;border:1px solid #596a98;background:linear-gradient(100deg,#0c152efc 15%,#1e2054ac 62%,#06082420),url(art/venues/moon.webp) center 40%/cover;border-radius:8px;isolation:isolate;overflow:hidden}
+.sv-contender.sv-frost{background:linear-gradient(90deg,#041631ef 0%,#053570a6 52%,transparent 100%),url(art/venues/valhalla.webp) center/cover,#163c5e}
+.sv-contender.sv-frost:before,.card.sv-drop .face:after{content:"";position:absolute;inset:-40% 0;pointer-events:none;z-index:-1;background-image:radial-gradient(#f1ffffce 1px,transparent 2px),radial-gradient(#d1f9ffad 1px,transparent 2px);background-size:39px 47px,61px 74px;background-position:7px 14px,36px 31px;animation:sv-flurry 8s linear infinite}
+@keyframes sv-flurry{to{transform:translate(12px,94px)}}
+#sevens .sv-contender h2{font:italic 1000 clamp(42px,6vw,84px)/1 var(--title);margin:.12em 0 .2em;color:#fff;text-transform:uppercase;text-shadow:0 3px 0 #315397}
+.sv-contender small{font:800 clamp(14px,1.8vw,19px) var(--title);letter-spacing:.1em;color:var(--ice)}
+.sv-contender>div{max-width:630px}
+.sv-contender strong{font:800 21px var(--title);color:var(--gold)}
+.sv-contender progress,.sv-page .sv-box progress{display:block;accent-color:var(--ice);height:14px;margin:12px 0 4px;width:min(400px,100%)}
+.sv-medal{margin:0 4%;width:160px;text-align:center;position:relative}
+.sv-medal i,.sv-medal i:after{position:absolute;inset:0;clip-path:polygon(50% 0,99% 19%,90% 69%,50% 100%,10% 69%,1% 19%);background:linear-gradient(60deg,#e18b13,#fffbbe 36%,#bd6700 62%,#ffec91);z-index:-1}
+.sv-medal i:after{content:"";inset:8px;background:repeating-linear-gradient(135deg,#141936 0 12px,#26244a 13px 26px)}
+.sv-medal b{font:italic 950 64px/1 var(--title);color:#ffe181;display:block;margin-top:32px}
+.sv-medal small{display:block;padding:4px 0 41px;font-size:13px}
+.sv-level{display:grid;grid-template-columns:1fr 1.45fr auto;align-items:center;gap:6px;padding:13px 0;border-bottom:1px solid #495c7a;font-size:14px}
+.sv-level b{font:800 19px var(--title);text-transform:uppercase}
+.sv-earned b,.sv-self span{color:var(--ice)}
+.sv-level small,.sv-leaders small{font:700 14px var(--title)}
+.sv-prizecard{display:flex;align-items:center;gap:1.5em}
+.sv-prizecard .card{width:143px}
+.sv-calendar{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:15px 0}
+.sv-calendar span{font:850 20px var(--title);padding:6px;text-align:center;background:#0b193b;color:#a7bfe6;border-radius:3px;border:1px solid #304667}
+.sv-calendar span:nth-child(5n){color:var(--gold)}
+.sv-calendar .now{background:#93fbff;border-color:white;color:#001433!important}
+.sv-calendar .got{background:#135950;color:#99ffd4!important}
+.sv-winter-cards{max-width:640px;grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0}
+.card.sv-drop{--edge-glint:#92ecff;isolation:isolate;background:linear-gradient(130deg,#1784cf,#0d1850 63%,#84eefa);outline:2px solid var(--edge-glint);outline-offset:-4px;box-shadow:0 0 16px #84dcff55}
+.card.sv-drop.sv-ranked{--edge-glint:#ffdc74;background:linear-gradient(115deg,#a87111,#231542 50%,#6f49a5)}
+.card.sv-drop .face{background:radial-gradient(ellipse at center,#a4e7ffcc,transparent 69%),repeating-linear-gradient(68deg,transparent 0 17px,#e9ffff24 17px 19px);overflow:hidden}
+.card.sv-drop .face:after{z-index:1;background-size:23px 39px,44px 57px}
+.card.sv-ranked .face:after{background:linear-gradient(120deg,transparent 29%,#ffe9af44,transparent 60%)}
+.card.sv-drop .identity small{color:var(--edge-glint)}
+.banner.rush,.banner.cup{background:linear-gradient(108deg,#090e2b 20%,transparent,#050929),repeating-linear-gradient(115deg,#004265 0 22px,#66ebe7 24px 27px,#096191 28px 55px);background-size:190% 100%;animation:sv-stream 6s ease-in-out infinite alternate}
+.banner.cup{background:linear-gradient(95deg,#051736,#13315db5),url(art/venues/valhalla.webp) 55%/cover;animation:none}
+.plate.elite{color:#ffde78;text-shadow:0 1px 10px #ffa822}
+@keyframes sv-stream{to{background-position:100% 0}}
+.sv-schemes,.sv-quickbook{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+.sv-quickbook{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
+.sv-quickbook button{overflow-wrap:anywhere;max-width:225px}
+.sv-schemes .sv-box h3{margin:4px 0;overflow-wrap:anywhere}
+#sevens .sv-schemes .sv-row button{font-size:15px;min-height:40px;padding:6px}
+#sevens .sv-schemes svg.sv-diagram,.sv-quickbook svg.sv-diagram{display:block;width:100%;height:140px;background:repeating-linear-gradient(90deg,#0f3c36 0 10%,#10453e 10% 20%);margin-bottom:9px}
+.sv-quickbook svg.sv-diagram{height:82px}
+#sv-import,#sv-export{display:block;width:100%;padding:12px;font-size:16px;border-radius:4px;background:#101f39;color:white;border:1px solid #405075;margin-bottom:10px}
+@media(max-width:650px){
+ .sv-fastlane{grid-template-columns:repeat(2,1fr);gap:7px}
+ #sevens .sv-fastlane button{min-height:42px;font-size:17px;padding:7px 2px}
+ .sv-medal{display:none}
+ #sevens .sv-contender strong{font-size:17px}
+ .sv-leaders .sv-listrow{gap:6px;font-size:14px}
+ .sv-leaders .sv-listrow span{overflow-wrap:anywhere;min-width:0}
+ .sv-winter-cards{gap:7px}
+}
+@media(prefers-reduced-motion:reduce){.sv-frost:before,.card.sv-drop .face:after,.banner.rush{animation:none!important}}

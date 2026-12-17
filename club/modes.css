@@ -1,0 +1,63 @@
+.ex-grid,.ex-stories,.ex-squads,.ex-ladder,.ex-offers{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#sevens button.ex-tile,.ex-hero{display:flex;align-items:center;position:relative;isolation:isolate;text-align:left;overflow:hidden;min-height:clamp(133px,17vh,180px);border:1px solid color-mix(in srgb,var(--ex) 50%,#101426);border-left:4px solid var(--ex);background:linear-gradient(120deg,color-mix(in srgb,var(--ex) 20%,#0b132a),#101325 75%);padding:18px 6%;border-radius:5px;box-shadow:0 5px #06091d}
+.ex-tile>img,.ex-hero>img{position:absolute;right:-2%;top:0;width:57%;height:100%;object-fit:cover;object-position:50% 32%;z-index:-2;mask-image:linear-gradient(90deg,transparent,#000 50%)}
+.ex-tile:before,.ex-hero:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(75deg,#09102cbb 0 45%,transparent 70%),repeating-linear-gradient(-55deg,transparent 0 15px,#ffffff08 15px 17px)}
+.ex-tile:after{content:"";position:absolute;left:6%;bottom:15%;width:52px;height:5px;transform:skew(-30deg);background:repeating-linear-gradient(90deg,var(--ex) 0 10px,transparent 10px 14px)}
+.ex-tile>span,.ex-hero>span,.ex-story>span{display:grid;gap:5px;z-index:1;text-shadow:0 1px 3px #080a1d,0 0 12px #080a1d}
+.ex-tile strong,.ex-hero strong,.ex-story strong{font:italic 900 clamp(27px,3.1vw,40px)/.95 var(--title);text-transform:uppercase;letter-spacing:-.02em;max-width:11ch}
+.ex-hero strong{font-size:clamp(33px,6vw,62px);max-width:17ch}
+.ex-tile small,.ex-hero small,.ex-story small,.ex-counter{font:900 clamp(13px,1.35vw,17px)/1.1 var(--title);color:var(--ex);letter-spacing:.09em;text-transform:uppercase}
+.ex-tile>i,.ex-story>i{font:900 34px/.92 var(--title);color:var(--ex);margin-left:auto}
+.ex-tile>i{position:absolute;right:4%;bottom:12%;background:#061131dc;padding:0 7px 4px;border-radius:6px}
+#sevens .ex-hero button.sv-plain{align-self:start;margin-left:auto;background:#090e25ee;border:1px solid #a0b7d55e;font-size:16px;white-space:nowrap}
+.ex-detail>p,.ex-grid+p{margin:18px 0;line-height:1.45;max-width:75ch}
+#sevens .ex-story{display:flex;gap:14px;align-items:center;text-align:left;padding:14px;min-height:140px}
+.ex-battle{display:grid;align-items:center;justify-items:center;gap:6px;grid-template-columns:1fr 1fr}
+.ex-battle b{grid-column:1/-1;grid-row:2;white-space:nowrap;font:900 22px/1 var(--title)}
+.ex-battle img,.ex-ladder img{max-height:40px;width:40px;object-fit:contain}
+.ex-story em{font:500 15px/1.25 Barlow,sans-serif;letter-spacing:0;text-transform:none;color:#cee0f9}
+.ex-story strong{font-size:27px;max-width:none}
+.ex-counter{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 14px}
+.ex-counter b{font-size:22px;background:var(--ex);color:#030935;transform:skew(-9deg);padding:3px 12px}
+.ex-offers,.ex-squads{grid-template-columns:repeat(3,minmax(0,1fr));max-width:790px;margin:auto}
+.ex-offers{max-width:690px}
+.ex-offers>div{display:grid;gap:7px;text-align:center;grid-template-rows:auto 1fr auto;overflow-wrap:anywhere;min-width:0}
+.ex-offers>div>small,.ex-squads small{font:600 14px/1.1 Barlow,sans-serif;text-transform:none;display:block;letter-spacing:0;color:#cbddff}
+.ex-offers>div>button.card{width:100%;min-width:0}
+#sevens .ex-offers button.sv-main{width:100%;min-height:44px;font-size:clamp(15px,2.2vw,19px);padding:7px 3px;overflow-wrap:anywhere}
+.ex-roster{margin:20px 0;display:flex;justify-content:center;flex-wrap:wrap;gap:6px}
+.ex-pick{font:700 16px/1.2 var(--title);padding:8px 13px;background:#152543;border:1px solid #405680;border-radius:5px}
+.ex-pick i{font-weight:900;color:var(--ex);margin-right:4px}
+.ex-pick b{color:#ffe274;margin-left:5px}
+.ex-squads small{margin-top:7px}
+.ex-ladder{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:18px 0}
+.ex-ladder>div{display:grid;justify-items:center;align-items:center;grid-template-rows:auto auto 1fr auto;gap:7px;padding:12px 5px;background:#152442;color:#eff6ff;border:1px solid #32456a;border-radius:6px;text-align:center}
+.ex-ladder small{font:800 15px/1 var(--title);color:#a6bddf}
+.ex-ladder>div.next{border:2px solid var(--ex);box-shadow:inset 0 -3px var(--ex);background:#293652}
+.ex-ladder b{font:800 18px/1.1 var(--title)}
+.ex-ladder .cleared small{color:#6df7ba}
+.ex-ladder .next small{color:var(--ex)}
+#sevens .ex-detail .sv-row{margin-top:18px}
+@media(max-width:760px){
+ .ex-grid,.ex-stories{grid-template-columns:1fr;gap:10px}
+ #sevens button.ex-tile,.ex-hero{min-height:114px;padding:13px 16px}
+ .ex-tile strong{max-width:12ch;font-size:28px}
+ .ex-tile>img,.ex-hero>img{width:51%;object-position:50% 29%}
+ .ex-tile:after{left:16px;bottom:10%}
+ .ex-detail>p,.ex-grid+p{font-size:15px;margin:14px 0}
+ .ex-squads,.ex-offers{gap:6px}
+ .ex-squads small,.ex-offers>div>small{font-size:12px}
+ #sevens .ex-squads button{padding:8px 3px;font-size:17px}
+ .ex-ladder{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .ex-ladder>div{gap:4px;padding:7px 4px}
+ .ex-ladder b{font-size:16px}
+ .ex-pick{padding:5px 8px;font-size:14px}
+ #sevens .ex-story{padding:12px 9px;min-height:110px;gap:10px}
+ .ex-story strong{font-size:24px}
+ .ex-battle img{width:34px;max-height:34px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #sevens button.ex-tile,.ex-hero{min-height:101px}
+ .ex-tile:after{bottom:8%}
+ .ex-offers{max-width:470px}
+}

@@ -74,3 +74,49 @@
   .sv-places img{transition:transform .23s ease-out}
   .sv-places [aria-pressed=true] img{transform:scale(1.08)}
 }
+
+/* Nine stadiums in the tour. Keep pregame choices in a single scrolling rail. */
+.sv-venues:not(.sv-tour) .sv-places {
+  display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 24px)/3);
+  overflow-x:auto;padding:3px 1px 7px;scroll-snap-type:x proximity;scrollbar-color:#627392 transparent;
+}
+.sv-places button {scroll-snap-align:center}
+.sv-places b {
+  position:absolute;right:7px;top:7px;padding:3px 8px;
+  font:800 15px/1 var(--title);color:#ffdc77;letter-spacing:.015em;
+  border:1px solid #ffc57891;border-radius:3px;background:#0c102af2;
+}
+#sevens .sv-places button.sv-sample{border-color:var(--zone);border-style:dashed}
+.sv-venue-heading{justify-content:space-between}
+#sevens .sv-venue-heading button {min-height:30px;padding:5px 10px;color:#91fff0;font-size:14px}
+.sv-destination canvas{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.sv-destination div{background:linear-gradient(105deg,#04102de6,transparent 69%)}
+.sv-destination strong{color:white;text-shadow:0 2px 4px #07152b}
+.sv-destination small{color:var(--zone);text-shadow:1px 2px 3px #07152b}
+.sv-next{display:flex;align-items:center;gap:6px 12px;margin-bottom:16px}
+.sv-next .sv-local-view {margin:0;flex:1}
+.sv-tour .sv-venue-heading{margin:22px 0 10px}
+.sv-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#sevens .sv-fields button{display:flex;align-items:center;gap:10px;text-transform:uppercase;font-size:18px;justify-content:center;min-height:60px;padding:6px}
+#sevens .sv-fields button[aria-pressed=true]{border-color:var(--ice);box-shadow:inset 0 -3px var(--ice)}
+.sv-fields small{color:#ffdf85;font-size:13px}
+.sv-fields i{width:34px;height:22px;display:block;box-shadow:0 0 0 1px #ffffff60;
+  background:repeating-linear-gradient(90deg,#e1fffd66 0 1px,transparent 1px 25%),linear-gradient(40deg,#167d4c,#6bdb66)}
+.sv-fields [data-v=midnight] i{background:linear-gradient(40deg,#163765,#548af7)}
+.sv-fields [data-v=winter] i{background:linear-gradient(40deg,#4a7daa,#d9ffff)}
+.sv-fields [data-v=aurora] i{background:linear-gradient(40deg,#b46bfc,#34ffdc)}
+@media(max-width:760px){
+  .sv-next{align-items:stretch;flex-direction:column;margin-bottom:12px}
+  .sv-next .sv-local-view{font-size:15px}
+  .sv-fields{gap:5px}
+  #sevens .sv-fields button{flex-direction:column;gap:5px;font-size:14px}
+  .sv-places b{font-size:12px;right:4px;top:4px;padding:2px 4px}
+  .sv-venues:not(.sv-tour) .sv-places{grid-auto-columns:calc((100% - 12px)/3)}
+  .sv-tour .sv-places {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sv-tour .sv-places strong{font-size:clamp(17px,4.7vw,23px)}
+}
+@media(max-width:420px){
+  .sv-destination strong{font-size:31px}
+  #sevens .sv-fields button{font-size:13px}
+  .sv-fields small{font-size:11px}
+}

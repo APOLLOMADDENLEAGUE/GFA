@@ -6,7 +6,7 @@ const SevensHelmets=(()=>{
   const shells=['team','glacier','carbon','royal','nova','falcon','comet','ronin','orca','circuit','ram','cherry'];
   const glass={
     clear:[180,219,236],black:[49,59,89],ice:[0,180,255],flare:[255,96,9],
-    toxic:[170,255,10],rose:[255,52,127],violet:[150,82,255],csn:[172,7,255]
+    toxic:[170,255,10],rose:[255,52,127],violet:[150,82,255],chrome:[226,237,255],csn:[172,7,255]
   };
   const spectrum=[[136,41,255],[40,112,255],[0,255,247],[149,255,39],[255,184,52],[255,56,113]];
   const variants=new Map(),hair=new Map();
@@ -60,25 +60,29 @@ const SevensHelmets=(()=>{
       const r=data[i],g=data[i+1],b=data[i+2];
       if(g-r<9||b-r<9||g-b>64||b-g>64)continue;
       const k=((x+y*.4-146)/9)|0;
-      const tone=visor==='prism'?spectrum[k<0?0:k>5?5:k]:glass[visor];
+      const tone=visor==='prism'?spectrum[k<0?0:k>5?5:k]:
+        visor==='sunset'?spectrum[y<105?5:y<115?4:3]:
+        visor==='aurora'?spectrum[(Math.floor((x+y)*.07)%3)]:glass[visor];
       const shade=(g-r)/245;
       for(let j=0;j<3;j++)data[i+j]=r+tone[j]*shade;
     }
   }
   function helmet(u){
-    const n=Math.max(0,shells.indexOf(u.gear?.shell));
+    const {shell,mask}=u.gear||{};
+    const n=Math.max(0,shells.indexOf(shell==='ice'?'team':shell==='champion'?'carbon':shell));
     const csn=u.look==='prism';
     const lens=u.gear?.visor;
-    const visor=csn&&(!lens||lens==='clear')?'csn':lens==='prism'||Object.hasOwn(glass,lens)?lens:'clear';
+    const visor=csn&&(!lens||lens==='clear')?'csn':['prism','aurora','sunset'].includes(lens)||Object.hasOwn(glass,lens)?lens:'clear';
     const accent=csn?'#ff126b':u.accent||'#ff126b',band=csn?'#ffffff':u.band||'#ffffff';
-    const id=n+'|'+visor+(n?'':'|'+accent+band);
+    const id=[shell,mask,visor,n?'':accent+band].join('|');
     if(variants.has(id))return variants.get(id);
     const b=canvas(cell,cell),c=b.getContext('2d',{willReadFrequently:true});
     c.drawImage(sheet,n%4*cell,Math.floor(n/4)*cell,cell,cell,0,0,cell,cell);
     const pixels=c.getImageData(0,0,cell,cell);
-    if(!n)colourTeam(pixels.data,accent,band);
+    if(!n)colourTeam(pixels.data,shell==='ice'?'#2363ce':accent,shell==='ice'?'#9cffff':band);
     colourGlass(pixels.data,visor);
     c.putImageData(pixels,0,0);
+    if(typeof SevensGear!=='undefined')SevensGear.helmet(c,shell,mask);
     if(variants.size>=64)variants.delete(variants.keys().next().value);
     variants.set(id,b);
     return b;

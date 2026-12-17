@@ -25,7 +25,8 @@ window.SevensGrandstand=(()=>{
     const key=venue+':'+color+':'+near;
     if(cache.has(key))return cache.get(key);
     const moon=venue==='moon',reef=venue==='reef',space=moon||reef;
-    const accent=moon?0xffb153:reef?0x48ffec:0xffdc8c;
+    const accent=({moon:0xffb153,reef:0x48ffec,underworld:0xff6822,tokyo:0xff3dae,
+      valhalla:0x71fcdd,void:0xb88dff,gfa:0xffca46})[venue]||0xffdc8c;
     const steel=moon?0x647194:reef?0x237086:0x575783;
     const primary=parseInt(color.slice(1),16),flash=blend(primary,ice,.60);
     const dark=blend(primary,ink,.54),deep=blend(primary,ink,.81);
@@ -116,7 +117,20 @@ window.SevensGrandstand=(()=>{
           r(x-1,y+3,1,1,ink);r(x+1,y+3,1,1,ink);
           if(up)r(x,y+5,1,1,ink);
         }
-        if(hat<3){
+        if(venue==='valhalla'||venue==='underworld'){
+          const iron=venue==='valhalla';
+          r(x-3,y,7,2,iron?0x91a4bb:0x661835);
+          r(x-2,y-1,5,2,iron?0x5579a1:0x8e123b);r(x-2,y-1,3,1,accent);
+          for(const side of [-1,1]){
+            r(x+side*3,y-1,1,2,iron?ice:accent);r(x+side*4,y-2,1,2,iron?ice:accent);
+            if(!iron&&!near)r(x+side,y+3,1,1,0xffc934);
+          }
+        }else if(venue==='tokyo'||venue==='void'){
+          r(x-2,y,5,1,hat%2?accent:0x55faff);
+          if(!near){
+            r(x-3,y+2,7,2,ink);r(x-2,y+2,5,1,hat%2?accent:0x55faff);
+          }
+        }else if(hat<3){
           r(x-2,y,5,2,coat);r(x-1,y-1,3,1,shiny);
           r(x-3,y+1,near?6:7,1,shadow);r(x-1,y,1,1,ice);
         }else if(hat===3){

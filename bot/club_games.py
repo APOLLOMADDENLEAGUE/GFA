@@ -9,9 +9,12 @@ import time
 from datetime import datetime
 from aiohttp import web, WSMsgType
 
+import extra_modes
 from club_league import arrange, EAST
+import competition
 from sevens import BOOK,Seven
 from club_arcade import Series, phrase
+from party import Party
 from club_store import member, move, now, one, require, get_lineup, Problem, mint, hashed
 
 R=random.SystemRandom()
@@ -83,7 +86,10 @@ class Match:
     def start(self):
         self.playing=True
         self.started=time.monotonic()
-        if self.mode=='seven':self.seven=Seven(self.sides,self.solo)
+        if self.mode=='seven':self.seven=getattr(self,'engine',Seven)(self.sides,self.solo)
+        if self.kind=='winter':
+            self.seven.winter=True
+            self.seven.conditions=self.seven.forecast()
         if self.mode=='dash':self.text=phrase()
         if self.mode in ('kick','read'):
             self.series=Series(self.mode,len(self.sides),self.scores)
@@ -127,6 +133,9 @@ class Match:
         if self.mode=='seven':
             game=self.seven
             game.tick(dt)
+            if getattr(self,'variant',None)=='night':
+                game.timeouts=[min(1,v) for v in game.timeouts]
+                if max(game.score)>=21 and game.stage=='whistle' and game.t>=.5:game.final=True
             if game.final:
                 self.scores=game.score[:]
                 self.winner=None if game.score[0]==game.score[1] else int(game.score[1]>game.score[0])
@@ -143,6 +152,9 @@ class Match:
         if not self.playing:return dict(type='wait',code=self.code if self.kind=='private' else '',mode=self.mode,fee=self.fee)
         output=dict(type='game',mode=self.mode,side=i,solo=self.solo,fee=self.fee,demo=self.demo)
         if initial:
+            # Reconnects enter via 'resume' without the original mode selection.
+            if self.kind=='winter':output['venue']='valhalla'
+            elif getattr(self,'variant',None)=='night':output['venue']='tokyo'
             output['sides']=[dict(name=s['name'],team=s['team'],away=s['away'],
                 cards=[c['id'] for c in arrange(s['players'])] if s['players'] else [],
                 gear=[c.get('gear',{}) for c in arrange(s['players'])] if s['players'] else []) for s in self.sides]
@@ -151,6 +163,12 @@ class Match:
             output.update(text=self.text if self.clock>=3 else '',progress=self.progress,time=round(self.clock-3,3),
                           splits=self.splits[i],typos=self.typos[i],typed=self.typed[i],clean=self.clean[i])
         else:output.update(self.series.view(i,self.clock))
+        if getattr(self,'variant',None):
+            output['variant']=self.variant
+            if initial:
+                for view,side in zip(output['sides'],self.sides):
+                    for key in ('cards','gear'):view[key]=view[key][:self.seven.slots]
+                    if 'neon' in side:view['neon']=side['neon']
         return output
 
     def recap(self,i):
@@ -166,6 +184,7 @@ class Match:
         if self.demo and self.mode!='seven':
             return [dict(type='end',mode=self.mode,title='Practice complete',demo=True,
                          detail='',earned=0,**self.recap(0))]
+        if self.demo and getattr(self,'variant',None):return extra_modes.result(self,forfeit,refund)
         if self.demo and self.seven.drill:
             return [dict(type='end',title='Practice complete',earned=0,mode='seven',demo=True,
                          detail=BOOK['drills'][self.seven.drill][0]+' • Training only',
@@ -175,6 +194,7 @@ class Match:
             return [dict(type='end',title=title,earned=0,mode='seven',detail='Free exhibition',
                          score=self.seven.score,stats=self.seven.stats,scoring=self.seven.scoring,analytics=self.seven.analytics)]
         with store.transaction() as db:
+            awards=competition.record(db,self,forfeit,refund)
             for i,side in enumerate(self.sides):
                 uid=side['uid']
                 if not uid:continue
@@ -213,6 +233,7 @@ class Match:
                 if self.mode=='dash' and self.solo and not self.fee and won and not refund:title='Finished'
                 if self.mode=='dash' and self.solo and not value and not refund:title='Time expired'
                 if forfeit is not None:title='Forfeit' if i==forfeit else 'Opponent left'
+                if awards[i]:desc+=' • '+awards[i].lstrip(' •')
                 results.append(dict(type='end',title=title,detail=desc,earned=earned,mode=self.mode))
                 if self.mode=='seven':results[-1].update(score=self.seven.score,stats=self.seven.stats,scoring=self.seven.scoring,analytics=self.seven.analytics)
                 else:results[-1].update(**self.recap(i))
@@ -275,6 +296,7 @@ class Arena:
         self.initial=set()
         self.tasks=set()
         self.links={}
+        self.runs=extra_modes.Runs()
 
     def enter(self,token,d):
         league=self.club.league
@@ -324,13 +346,16 @@ class Arena:
                 return dict(uid=owner,name=league.teams[team]['name'],team=team,away=not owner,players=players)
             match=Match(mode,kind,0,exhibition(tid,uid))
             match.sides.append(exhibition(opponent,None))
-            match.start()
-            match.seven.coach(d)
-            if drill:match.seven.practice(drill)
+            if d.get('variant'):
+                extra_modes.launch(match,d,league,self.club.catalog['extraModes'],self.runs)
+            else:
+                match.start()
+                match.seven.coach(d)
+                if drill:match.seven.practice(drill)
             match.demo_key=demo_key
             self.games[uid]=match
             return uid
-        if mode=='seven':require(not d.get('drill'))
+        if mode=='seven':require(not d.get('drill') and not d.get('variant'))
         with self.club.store.transaction() as db:
             u=member(db,token)
             uid=u['id']
@@ -338,7 +363,7 @@ class Arena:
                 require(mode==self.games[uid].mode,'Finish your other game first.')
                 return uid
             require(kind!='resume','That game has ended. Choose a new game.')
-            require(mode in MODES and kind in ('solo','season','quick','private','join'))
+            require(mode in MODES and kind in ('solo','season','quick','private','join','party','ranked','winter'))
             if attempt:
                 # Even if the game ended or the service restarted before an
                 # acknowledgement arrived, never charge or start this entry twice.
@@ -352,6 +377,12 @@ class Arena:
                       players=get_lineup(db,u,league) if mode=='seven' else [])
             if mode!='seven' and u['favorite']:
                 with suppress(Problem):side['players']=get_lineup(db,u,league)
+            if kind in ('ranked','winter'):
+                require(mode=='seven' and not fee,'Competitive games are free.')
+                competition.prepare(db,side,kind)
+            if kind=='party':
+                require(mode=='seven')
+                return Party.enter(self,side,d)
             match=Match(mode,kind,fee,side)
             if kind=='season':
                 match.season=campaign(db,u,league)
@@ -361,6 +392,8 @@ class Arena:
                 require(opponent in league.alltime,'Select an opponent.')
                 match.sides.append(dict(uid=None,name=league.teams[opponent]['name'],team=opponent,
                     away=not u['away'],players=[league.cards[k] for k in league.alltime[opponent]]))
+            if kind in ('ranked','winter'):
+                match=competition.find(set(self.games.values()),self.sockets,side,kind,time.monotonic()) or match
             if kind in ('quick','join'):
                 code=str(d.get('code','')).strip().upper()
                 for other in set(self.games.values()):
@@ -398,6 +431,7 @@ class Arena:
         self.sockets.pop(uid,None)
         if uid in self.games:
             game=self.games[uid]
+            if isinstance(game,Party):game.disconnect(uid)
             if game.demo and not game.demo_key:self.close(game,0)
             else:self.left[uid]=time.monotonic()
 
@@ -405,6 +439,12 @@ class Arena:
         require(isinstance(d,dict))
         self.club.limit(('ws',uid),90,1)
         match=self.games[uid]
+        if isinstance(match,Party):
+            if d.get('op')=='leave':
+                match.leave(self,uid)
+                return False
+            match.action(self,uid,d)
+            return True
         i=int(match.sides[0]['uid']!=uid)
         if d.get('op')=='leave':
             self.close(match,i)
@@ -422,7 +462,8 @@ class Arena:
             self.attach(uid,peer)
             # Return the full initial view immediately, even in a paused huddle.
             match=self.games[uid]
-            await peer.send_json(match.view(int(match.sides[0]['uid']!=uid),True))
+            seat=uid if isinstance(match,Party) else int(match.sides[0]['uid']!=uid)
+            await peer.send_json(match.view(seat,True))
             return dict(link=key,**await peer.read(0))
         key=d.get('link')
         peer=self.links.get(key) if isinstance(key,str) else None
@@ -475,6 +516,7 @@ class Arena:
         return ws
 
     def close(self,match,forfeit=None,refund=False):
+        if isinstance(match,Party):return match.finish(self,'Party interrupted.')
         results=match.finish(self.club.store,self.club.league,forfeit,refund) if match.playing else [{'type':'error','message':'Search ended. No coins were taken.'}]
         for side,r in zip(match.sides,results):
             uid=side['uid']
@@ -492,8 +534,35 @@ class Arena:
             if end:await ws.close()
         except (ConnectionError,RuntimeError,asyncio.TimeoutError):pass
 
+    def expand_search(self,current):
+        waiting={m for m in self.games.values() if m.kind=='ranked' and not m.playing
+                 and m.sides[0]['uid'] in self.sockets and current-m.created<180}
+        for first in sorted(waiting,key=lambda m:m.created):
+            if first not in waiting:continue
+            waiting.remove(first)
+            # Give the longest-waiting coach the widest search. Re-evaluate
+            # queued players even if no additional coach joins.
+            eligible=[m for m in waiting if m.sides[0]['seasonId']==first.sides[0]['seasonId']]
+            if not eligible:continue
+            def gap(other):return abs(other.sides[0]['rating']-first.sides[0]['rating'])
+            other=min(eligible,key=lambda m:(gap(m),m.created))
+            age=current-first.created
+            if not competition.in_range(gap(other),age):continue
+            waiting.remove(other)
+            side=other.sides[0]
+            first.sides.append(side)
+            try:first.begin(self.club.store)
+            except Exception:
+                first.sides.pop()
+                self.close(first)
+                self.close(other)
+                continue
+            self.games[side['uid']]=first
+            self.initial.update(s['uid'] for s in first.sides)
+
     async def run(self):
         last=time.monotonic()
+        search_at=last
         while True:
             await asyncio.sleep(.05)
             current=time.monotonic()
@@ -504,8 +573,14 @@ class Arena:
                 if current-peer.last>6:
                     self.links.pop(key,None)
                     self.detach(peer.uid,peer)
+            if current>=search_at:
+                self.expand_search(current)
+                search_at=current+1
             for match in set(self.games.values()):
                 try:
+                    if isinstance(match,Party):
+                        match.pump(self,current,dt,send)
+                        continue
                     absent=[i for i,s in enumerate(match.sides) if current-self.left.get(s['uid'],current)>15]
                     if match.playing and match.mode=='seven' and current-match.started>2700:
                         self.close(match,0 if match.solo else None,not match.solo)

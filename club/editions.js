@@ -43,7 +43,7 @@ const SevensEditions=(()=>{
     if(!id)return u;
     if(id==='halloween'||id==='turkey'||id==='icczz'){
       const autumn=id!=='halloween',lens=lenses[u.motif]||(autumn?'rose':'toxic');
-      return {...u,skin:null,look:id==='icczz'?'twintail':'',gear:{visor:lens},
+      return {...u,skin:null,look:id==='icczz'?'twintail':'',gear:{...u.gear,visor:lens},
         kit:autumn?'#af1027':'#461174',accent:autumn?'#ce202b':'#fc5711',pants:'#f7f5ff',
         dyes:{sleeves:autumn?'#661833':'#251043',gloves:u.band,cleats:autumn?'#dc263e':'#ff6d0b'}};
     }
