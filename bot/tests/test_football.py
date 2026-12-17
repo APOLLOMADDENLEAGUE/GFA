@@ -99,7 +99,7 @@ class Football(unittest.TestCase):
         self.assertEqual(g.tendency(0),0)
         g.tape[0].append(23)
         g.huddle()
-        self.assertEqual(g.call,1)
+        self.assertIn(g.call,(1,5,6))  # Shell, Cover 3 or Quarters against deep shots.
         g.tape[0].extend([-1,4,2,7,5,6])
         g.huddle()
         self.assertLess(g.bias,0)

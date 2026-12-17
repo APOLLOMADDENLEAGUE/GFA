@@ -117,6 +117,38 @@ class CatchDuels(unittest.TestCase):
         g.bound[1]=1
         self.assertFalse(g.contest_defender(point)[2])
 
+    def test_ordinary_catch_does_not_phase_through_the_tackle(self):
+        g=self.snap(choice='rac')
+        g.d[0][0]+=.7
+        g.input(1,'move',data={'x':-1})
+        self.land(g)
+        self.assertEqual(g.stats[0]['completions'],1)
+        g.tick(.05)
+        self.assertEqual(g.stage,'whistle')
+        self.assertEqual(g.box[1,0]['tkl'],1)
+        self.assertLessEqual(g.analytics[0]['yac'],1)
+
+    def test_clean_breakup_is_neither_a_pick_nor_a_receiver_drop(self):
+        g=self.snap()
+        g.grades[1][0]['Ball skills']=80
+        g.grades[0][1]['Contested catch']=80
+        self.assertEqual(self.land(g,.215)['result'],'Swatted')
+        self.assertEqual(g.stats[1]['picks'],0)
+        self.assertEqual(g.analytics[0]['drops'],0)
+        self.assertEqual(g.stats[0]['completions'],0)
+        g=self.snap(covered=False)
+        self.assertNotEqual(self.land(g,.215)['result'],'Swatted')
+        self.assertEqual(g.stats[0]['completions'],1)
+
+    def test_reaching_for_a_swat_can_save_a_ball_outside_pick_range(self):
+        for move,covered in [('swat',True),('pick',False)]:
+            g=self.snap()
+            g.d[0][0]+=2.92
+            g.t=g.ball[4]-.22
+            g.input(1,move)
+            g.t=g.ball[4]
+            self.assertEqual(g.contest_defender(g.ball[3])[2],covered)
+
     def test_no_post_catch_rac_or_second_rip(self):
         g=self.snap(covered=False)
         self.land(g)

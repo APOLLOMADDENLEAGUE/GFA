@@ -2748,6 +2748,7 @@ const Stadium=(()=>{
       if(!atk&&pre&&!place&&!g.party?.watch){
         if(g.plan)SevensCoverage.field(g,o,d,{path,ellipse,X,Y,k,v});
       }
+      if(live&&!atk&&g.zonePairs)SevensCoverage.training(g,o,d,path);
       const ringAt=(x,y,color)=>{ellipse(x,y,unit*.48,unit*.17,ink,6);ellipse(x,y,unit*.48,unit*.17,color,3)};
       const ring=(p,color)=>ringAt(X(p[0]),Y(p[1]),color);
       const contact=g.contact||{};

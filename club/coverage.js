@@ -75,6 +75,16 @@ const SevensCoverage=(()=>{
     });
   }
 
+  // The zone drill shows the current match, never a future route.
+  function training(g,o,d,path){
+    if(g.drill!=='zone'||g.party||g.side===g.attack||g.stage!=='live'||g.ball||g.scramble)return;
+    for(const [i,j] of g.zonePairs||[]){
+      if(i===g.selected||!d[i]||!o[j])continue;
+      path([d[i],o[j]],'#0a1631bf',5,[6,6]);
+      path([d[i],o[j]],'#85fff0',2.5,[6,6]);
+    }
+  }
+
   function close(){
     if(modal.open&&modal.querySelector('.sv-cover-live'))modal.close();
   }
@@ -131,7 +141,7 @@ const SevensCoverage=(()=>{
         group('depth',['Shallow','Normal','Deep'],p.depth,'Depth',-1)+
         group('shade',['Top','Even','Bottom'],p.shade,'Shade',-1)+
         (live&&p.call===3?group('jamRead',['Neutral',...releases.slice(1)],jamRead,'Predict WR release'):'')+'</div>'+
-        '<p>'+(live?p.call===3?'A correct read strengthens the jam. A miss gives the receiver a step. Neutral takes no risk.':'Show a different look until the snap. The arrows show your actual assignments.':'A disguise changes starting positions only. Auto follows the base shell. Choose Man to mark a receiver, or Flat, Hook and Deep for zones at 5, 10 and 15 yards.')+'</p></div>'+
+        '<p>'+(live?p.call===3?'A correct read strengthens the jam. A miss gives the receiver a step. Neutral takes no risk.':'Zone defenders pick up receivers and pass them to nearby help. A disguise only changes the starting look.':'A disguise changes starting positions only. Auto follows the base shell. Choose Man to mark a receiver, or Flat, Hook and Deep for zones at 5, 10 and 15 yards.')+'</p></div>'+
         '<div class="sv-cover-grid"><div class="sv-cover-slot sv-cover-head"><span>Defender</span><span>Job</span><span>Target</span></div>'+
         p.jobs.map(player).join('')+'</div></div>'+
         '<div class="sv-cover-footer"><input type="text" autocomplete="off" maxlength="28" aria-label="Call name" placeholder="Name this call" value="'+esc(label)+'">'+
@@ -197,5 +207,5 @@ const SevensCoverage=(()=>{
     };
     render();
   }
-  return {diagram,title,field,describe,open,library:()=>open(),tick,close,read,releases};
+  return {diagram,title,field,training,describe,open,library:()=>open(),tick,close,read,releases};
 })();

@@ -103,6 +103,7 @@ const Sevens=(()=>{
       <h3>Win the contact</h3><p>Cycle Touch, Bullet and Lob with ${SevensKeys.label('arc')}. Time a jump with ${SevensKeys.label('jump')} to meet a pass or try for an interception. Use ${SevensKeys.label('stiff')} for a stiff arm, ${SevensKeys.label('hurdle')} for a hurdle or ${SevensKeys.label('cutspin')} to spin with the ball. Pitch back with ${SevensKeys.label('pitch')}. Watch for loose balls after contact.</p>
       <h3>Change the call</h3><p>Switch plays or formations before the snap. Hurry shortens the break and reuses your routes at the next spot. On defense, cycle Even to shade the upper or lower sideline and Depth to play shallow or deep.</p>
       <h3>Play defense</h3><p>Pick a shell, then use Assignments to give each defender a man, zone, rush or spy assignment. Save your calls in Playbooks → Build a defense. Tap a defender or use Switch. You control every step with the stick or movement keys, even before the snap. Lock with Set defense. When the offense locks first, the game clock stops until the defense locks or the play clock expires.</p>
+      <p>Zone teammates pick up receivers entering their area and carry them until another defender can take over. Try Zone coverage in Practice to see those matchups. Stay over the top as the safety or control a lineman to let the CPU handle the secondary.</p>
       <p>Tap a lineman before the snap. Speed rush off the edge or swim early. Bull through the middle or spin after contact. Each rusher gets one move per play. A missed move costs time. Once free, dash to close on the QB. Switching players keeps each defender’s remaining dashes.</p>
       <h3>Kicks and scoring</h3><p>Choose a lane and start the meter. Lock power on the right, then stop accuracy in the center. Use the same button or your context key for each step. Steer right to return a short kick. A touchback starts at the 25. In regulation, select Onside before the meter starts. Only a kick in the gold zone can be recovered, with at most a 12% chance. A miss gives away a short field. Punt on fourth down or attempt a field goal from the opposing 43 or closer. Stop the meter in gold for three.</p>
       <p>A touchdown scores six. Take a 33-yard PAT for one, or call a single play from the two. Conversion plays are untimed.</p>
@@ -151,7 +152,7 @@ const Sevens=(()=>{
   function practice(){
     const [name,tip]=L.playbook.drills[drill];
     return `<div class="sv-drills">${Object.entries(L.playbook.drills).map(([key,[title]],i)=>
-      B('drill','<small>0'+(i+1)+'</small> '+esc(title),key,key===drill?'is-chosen':'')).join('')}</div>
+      B('drill','<small>'+String(i+1).padStart(2,'0')+'</small> '+esc(title),key,key===drill?'is-chosen':'')).join('')}</div>
       <div class="sv-training"><span>UNLIMITED REPS</span><h2>${esc(name)}</h2><p>${esc(tip)} Finish anytime to review your plays. No coins or records.</p></div>
       ${versus()}`;
   }

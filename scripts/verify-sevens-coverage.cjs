@@ -4,7 +4,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 const read=file=>fs.readFileSync(path.join(root,'club',file),'utf8');
-const {book,defense,held,offense,live}=JSON.parse(require('node:child_process').execFileSync('python3',['-B','-c',`
+const {book,defense,held,offense,live,zone}=JSON.parse(require('node:child_process').execFileSync('python3',['-B','-c',`
 import json,sys
 sys.path.insert(0,'bot')
 sys.path.insert(0,'bot/tests')
@@ -23,6 +23,11 @@ for _ in range(20):
     g.tick(.05)
     if g.stage=='live':break
 data['live']=show(1)
+g=Seven([squad(),squad()],True)
+g.practice('zone')
+g.snap()
+g.tick(.05)
+data['zone']=show(0)
 print(json.dumps(data))
 `],{cwd:root}));
 assert.equal(book.cover.length,8);assert.equal(held.waitDefense,true);
@@ -67,6 +72,15 @@ for(const n of [4,7]){
   assert.equal(cover.read(n).length,1);
   assert.deepEqual(JSON.parse(JSON.stringify(cover.read(n)[0].jobs.slice(0,4))),[[1,n-1],[6,4],[2,0],[3,0]]);
   modal.close();
+}
+// Draw only the explicitly matched defenders in the new solo drill.
+const lines=[];
+const trace=(points,color,width,dash)=>{if(width<4)lines.push(JSON.stringify(points))};
+assert.equal(zone.zonePairs.length,3);
+cover.training(zone,zone.o,zone.d,trace);
+assert.deepEqual(lines,zone.zonePairs.map(([i,j])=>JSON.stringify([zone.d[i],zone.o[j]])));
+for(const patch of [{side:1},{party:{watch:true}},{drill:''},{ball:[48,25]},{stage:'whistle'}]){
+  cover.training({...zone,...patch},zone.o,zone.d,assert.fail);
 }
 // Exercise the real thunder envelope without starting browser audio.
 let soundOn=true,thunderCount=0;

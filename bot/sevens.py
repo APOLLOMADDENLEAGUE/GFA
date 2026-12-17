@@ -12,6 +12,7 @@ from trick_plays import TrickPlays, TRICKS, TRICK_ROUTES
 from route_reads import RouteReads, DOUBLE
 from contact import Contact, ARC_SPEED, TECHNIQUES
 from tackling import TACKLES
+from zone_match import MatchCoverage, JOBS, AUTO, MAN, RUSH_JOB, SPY, FLAT, HOOK, DEEP, ZONE_DEPTH
 from catch_skills import APPROACHES, EDGE, RIP_WINDOW
 from qb_moves import QuarterbackMoves, OFF_PLATFORM, DELIVERIES
 
@@ -37,8 +38,6 @@ PLAYS={
     'Draw':[[[12,0]],[[9,0]],[[12,0]]],
 }
 COVER=['Man','Shell','Blitz','Press','Cover 2','Cover 3','Quarters','Robber']
-JOBS=['Auto','Man','Rush','Spy','Flat','Hook','Deep']
-AUTO,MAN,RUSH_JOB,SPY,FLAT,HOOK,DEEP=range(len(JOBS))
 # [job, receiver or lane]. Defense is always ordered S, CBs 1–3, then line.
 # A four-player game uses just the first four assignments.
 _BASE_MAN=[(DEEP,2),(MAN,1),(MAN,2),(MAN,3)]
@@ -52,7 +51,6 @@ BASE_PLANS=[back+[(RUSH_JOB,0)]*3 for back in [
     [(DEEP,1),(DEEP,0),(DEEP,3),(DEEP,4)],
     [(HOOK,2),*_BASE_MAN[1:]],
 ]]
-ZONE_DEPTH={FLAT:5,HOOK:10,DEEP:15}
 QUARTER=45
 ONLINE_QUARTER=60
 FIRST_DOWN=20
@@ -110,6 +108,7 @@ DRILLS={
     'reads':('Option routes','Read WR1 after the snap. The corner changes leverage each rep.',0,1,0,38),
     'delivery':('QB motions','Try each throwing motion. Fake once, reset, then lead a receiver.',0,0,1,36),
     'tackle':('Open-field tackles','Set defense, steer toward the runner and time a tackle. Wrap is safest.',1,6,0,42),
+    'zone':('Zone coverage','Play safety. Dashed lines show who your zone teammates pick up.',1,1,1,35),
 }
 BOOK=dict(tricks=TRICKS,trickRoutes=TRICK_ROUTES,version=13,drills={k:v[:2] for k,v in DRILLS.items()},offense=['Balanced','Pass first','Run heavy'],
           defense=['Balanced','Man','Zone','Blitz','Conservative'],playClock=PLAY_CLOCK,onsideZone=ONSIDE_ZONE,signatures=BY_NAME,forms=FORMATIONS,plays=PLAYS,cover=COVER,jobs=JOBS,basePlans=BASE_PLANS,goals=GOALS,abilityOvr=ABILITY_OVR)
@@ -141,7 +140,7 @@ def pace(card):
 def window(x):
     return round(max(12,47-(100-x)*.81))
 
-class Seven(TrickPlays, Contact, RouteReads, QuarterbackMoves):
+class Seven(TrickPlays, Contact, RouteReads, QuarterbackMoves, MatchCoverage):
     slots=7
 
     def __init__(self,sides,solo):
@@ -324,6 +323,7 @@ class Seven(TrickPlays, Contact, RouteReads, QuarterbackMoves):
         self.disguise=-1
         self.pass_gap=0
         self.frames=deque(maxlen=18)
+        self.zone_matches=None
         self.error=self.bias=0
         self.celebrate=None
         self.beat=None
@@ -517,6 +517,10 @@ class Seven(TrickPlays, Contact, RouteReads, QuarterbackMoves):
             self.alignments[1]=[[self.x+15,6],[self.x+4,1],[self.x+2,6]][turn]
             self.call_release(1,dict(style=0,option=True))
         if drill=='delivery':self.select_delivery(self.rep%len(DELIVERIES))
+        if drill=='zone':
+            # Rotate between verticals, crossing routes and a sideline flood.
+            self.form,self.play,self.call=((0,1,1),(1,2,5),(0,3,4))[(self.rep-1)%3]
+            self.ai_throw=1.68
         if drill=='tackle':
             # Give the user the first shot at the runner before help arrives.
             self.form=0
@@ -545,7 +549,7 @@ class Seven(TrickPlays, Contact, RouteReads, QuarterbackMoves):
         if not self.attack:
             if defense:self.call=R.choice({1:(0,0,7,3),2:(1,4,5,6),3:(2,2,2,3),4:(1,5,6,1)}[defense])
             if defense==4:self.depth=1
-            if self.bias>.45 or self.down>=3 and self.line-self.x>=14:self.call=1
+            if self.bias>.45 or self.down>=3 and self.line-self.x>=14:self.call=R.choice((1,5,6))
             elif self.bias<-.45:self.call=R.choice((0,2,3))
             return
         if self.urgent(1) or self.down>=3 and self.line-self.x>=10:
@@ -859,53 +863,6 @@ class Seven(TrickPlays, Contact, RouteReads, QuarterbackMoves):
         else:return role,j,iq,1  # Rushers and QB spies keep normal reads and pace.
         return role,j,.4*iq+.6*skill,1+clamp((skill-80)*.0016,-.05,.035)
 
-    def cover_mark(self,i,read=None):
-        # Coverage sees past positions, never the opponent's private waypoints.
-        role,j,skill,_=read or self.coverage_read(i)
-        lag=clamp(.11+(98-skill)*.005,.09,.4)
-        seen=next((p for t,p in reversed(self.frames) if t<=self.t-lag),self.origins)
-        earlier=next((p for t,p in reversed(self.frames) if t<=self.t-lag-.12),self.origins)
-        seen,earlier=self.combos.decoy(self,seen,earlier)
-        style=self.style(1-self.attack,i)
-        if role==RUSH_JOB:return self.o[0]
-        if role==SPY or (role==MAN and j==0):
-            x,y=seen[0]
-            return [max(self.x+3,x+6)+self.depth,clamp(y+self.shade,1,49)]
-        if role in ZONE_DEPTH:
-            # Each zone has both a lane and a drop depth. Match routes entering
-            # this area, then pass them off instead of tailing a decoy forever.
-            lane=5+j*10+self.shade*3
-            depth=ZONE_DEPTH[role]+self.depth*2
-            if self.down>=3 and role==HOOK:depth=clamp(self.line-self.x,6,14)+self.depth
-            anchor=min(106,self.x+depth)
-            span=(16 if role==DEEP else 12)+(2 if style=='Coverage specialist' else 0)
-            best=-math.inf
-            threat=None
-            for k in range(1,self.slots):
-                x,y=seen[k]
-                if k==self.bench or k>=4 and x<self.x+2:continue
-                if abs(y-lane)>span:continue
-                if role!=DEEP and x>anchor+8:continue
-                space=min(distance(q,seen[k]) for n,q in enumerate(self.d) if n!=i)
-                value=-abs(y-lane)-abs(x-anchor)*.42+min(7,space)*.58
-                if role==DEEP:value+=.92*(x-self.x)
-                if value>best:best,threat=value,k
-            if threat is None:return [anchor,lane]
-            j=threat
-        x,y=seen[j]
-        dx,dy=(clamp((seen[j][k]-earlier[j][k])*.5,-1,1) for k in (0,1))
-        cushion=clamp((skill-40)/55,.15,1)*self.bias
-        holding=self.urgent(self.attack) and self.score[1-self.attack]>self.score[self.attack]
-        dx+=cushion*1.7+(.85 if holding else 0)+self.depth*1.5
-        dy+=self.shade*1.2
-        if style=='Shutdown corner':dx-=.42
-        if self.down>=3 and self.line-6<x<self.line and not holding:dx+=min(1.6,(self.line-x)*.42)
-        if role in ZONE_DEPTH:
-            if role==DEEP:
-                return [max(anchor+cushion*3,x+2+dx),lane*.3+(y+dy)*.7]
-            return [clamp(x+1+dx,anchor-5,anchor+5),lane*.22+(y+dy)*.78]
-        return [x+(.64 if self.call==3 else 1.48)+dx,y+dy]
-
     def adjust_route(self,i,dt):
         point=self.path(i,self.t)
         iq=self.grade(self.attack,i,'Awareness')
@@ -1066,6 +1023,26 @@ class Seven(TrickPlays, Contact, RouteReads, QuarterbackMoves):
                 self.launch=offset
             else:self.kick('pat' if self.stage=='try' else 'kickoff',offset)
 
+    def switch_defender(self):
+        # Pick a playable angle, without moving the selected defender or
+        # reading the ball carrier's stick. A pass has a fixed landing point.
+        side=1-self.attack
+        target=self.ball[3] if self.ball else self.trick_lob['q'] if self.trick_lob else self.o[self.runner]
+        chasing=self.tackle_play()
+        ahead=[min(100,target[0]+2.5),target[1]]
+        def available(i):
+            if i in (self.selected,self.bound[side]) or self.t<self.stunned.get(i,-1):return False
+            if self.engaged(i) or self.tackle_frame(i):return False
+            if self.pile and (i==self.pile['lead'] or i in self.pile['helpers']):return False
+            return not (self.seal and i==self.seal[0] and self.t>=self.seal[3])
+        def angle(i):
+            gap=distance(self.d[i],target)
+            # A defender already in wrap range beats an upfield pursuit angle.
+            if not chasing or gap<=TACKLES['wrap'].reach:return (0,gap)
+            return (1,distance(self.d[i],ahead))
+        options=(i for i in self.on_field(side) if available(i))
+        self.selected=min(options,key=angle,default=self.selected)
+
     def input(self,side,op,n=-1,data=None):
         data=data or {}
         atk=side==self.attack
@@ -1179,9 +1156,7 @@ class Seven(TrickPlays, Contact, RouteReads, QuarterbackMoves):
         if not atk:
             if op in TACKLES:return self.commit_tackle(op)
             if op in ('spin','swim','speed','bull') and self.recover<=0:self.rush_move(self.selected,op)
-            if op=='switch' and self.recover<=0:
-                target=self.ball[3] if self.ball else self.o[self.runner]
-                self.selected=min((i for i in range(self.slots) if i!=self.selected),key=lambda i:distance(self.d[i],target))
+            if op=='switch' and self.recover<=0:self.switch_defender()
             if (op=='dive' and self.recover<=0 and not self.engaged(self.selected)
                     and self.t-self.leaps.get((side,self.selected),-10)>=.54 and not self.bursting(side,self.selected)):
                 self.tackle=self.selected
@@ -1798,6 +1773,7 @@ class Seven(TrickPlays, Contact, RouteReads, QuarterbackMoves):
         success=self.magic(1-self.attack,i).get('rip',False) or R.random()<clamp(odds,.1,.93)
         change=-win if success else .24
         floor=.75 if self.magic(1-self.attack,i).get('shed',0)>1 else .45 if self.scramble else 1.43 if i>=4 else 1.75
+        if b.get('chip'):floor=1.26
         b['release']=max(floor,self.t+.18,b['release']+change)
         self.moves[i]=(move,self.t,success)
         if not self.trying and self.play<6 and not self.scramble:
@@ -1828,9 +1804,17 @@ class Seven(TrickPlays, Contact, RouteReads, QuarterbackMoves):
         if self.pocket() and not self.ball and i not in self.blocks:
             line=[j for j in range(4,self.slots) if j not in self.receivers() and not self.trapped(j)]
             if not line:return False
-            nearest=min(line,key=lambda j:distance(p,self.o[j]))
+            busy={b['ol'] for k,b in self.blocks.items() if self.engaged(k)}
+            free=[j for j in line if j not in busy and distance(p,self.o[j])<3.8]
+            nearest=min(free or line,key=lambda j:distance(p,self.o[j]))
             if p[0]<=self.x+3 and (distance(p,self.o[nearest])<3.8 or abs(p[1]-25)<6.5):
                 self.assign(i,nearest)
+                if nearest in busy:
+                    # A blocker already occupied by the front can only chip
+                    # an extra rusher. Keep enough time to throw a quick pass.
+                    block=self.blocks[i]
+                    block['chip']=True
+                    block['release']=max(1.31,self.t+.48+.16*block['edge'])
         if not self.engaged(i):return False
         b=self.blocks[i]
         j=b['ol']
@@ -1857,7 +1841,7 @@ class Seven(TrickPlays, Contact, RouteReads, QuarterbackMoves):
             x=p[0]+vx*step
             if vx<0 and (abs(p[1]-self.o[j][1])<3.7 or abs(p[1]-25)<6.5):
                 limit=self.x+.45-min(2.55,self.t*(1.26-.54*b['edge']))
-                if i<4:limit+=1.4
+                if i<4 and not b.get('chip'):limit+=1.4
                 if i in self.moves and self.moves[i][2] and self.moves[i][0]=='bull':limit-=.42
                 x=max(x,min(p[0],limit))
                 if i==j and not self.scramble and self.locks[self.attack]!=j:
@@ -1873,10 +1857,12 @@ class Seven(TrickPlays, Contact, RouteReads, QuarterbackMoves):
                 kind,start,won=self.moves[i]
                 if won:shift=(1 if j!=4 else -1)*{'spin':1.8,'swim':1.1,'speed':2.35,'bull':0}[kind]
             if i<4:
-                lane=clamp(p[1],19,31)
-                shift+=2
+                # Work around the center once. Adding a new lateral shift
+                # every step used to send the blitzer away from the pocket.
+                lane=self.o[j][1]
+                shift=clamp(shift+1.7,-3,3)
             mark=[self.x+.45-min(2.55,self.t*(1.26-.54*b['edge'])),lane+shift]
-            if i<4:mark[0]+=1.4
+            if i<4 and not b.get('chip'):mark[0]+=1.4
             if i in self.moves and kind=='bull' and won:mark[0]-=.42
             if i==j and self.locks[self.attack]!=j:chase(self.o[j],[min(self.x-1,mark[0]-1.38),lane],5,dt)
         chase(p,mark,pace(self.cards[1-self.attack][i]),dt)
@@ -1972,6 +1958,7 @@ class Seven(TrickPlays, Contact, RouteReads, QuarterbackMoves):
         if not running:
             self.observe()
             self.read_options()
+            if not self.ball:self.zone_matches=self.match_zones()
             if not self.ball and self.heat()>.18:self.pressure_seen()
         if not self.ball and not self.exchanging():
             dx,dy=(0,0) if ai else self.sticks[self.attack]
@@ -2096,16 +2083,30 @@ class Seven(TrickPlays, Contact, RouteReads, QuarterbackMoves):
             read=self.coverage_read(i)
             role,_,reaction,footwork=read
             rushing=role==RUSH_JOB
+            gap=distance(p,carrier)
             # Only scale footwork while covering a pass. User direction and
             # a neutral stick still come entirely from the controller.
             if not running:sp*=footwork
+            elif p[0]<carrier[0] and gap<12:
+                # Carry pursuit through contact. A trailing defender used to
+                # slow down just beyond tackle range, even at equal speed.
+                vx,vy=self.defender_input(i) if manual else (1,0)
+                if vx*(carrier[0]-p[0])+vy*(carrier[1]-p[1])>0:
+                    sp*=1+clamp((self.grade(1-self.attack,i,'Tackling')-45)*.0012,.022,.065)
             rusher=rushers.get(i,{})
-            gap=distance(p,carrier)
-            lag=clamp(.17+(95-reaction)*.005,.14,.42)
+            lag=clamp(.14+(95-reaction)*.005,.115,.39)
             if self.ball and not rushing:
                 left=max(0,self.ball[1]+self.ball[4]-t)
                 if t-self.ball[1]>lag and 2<distance(p,self.ball[3])<left*sp+3:
                     self.ai_dash(1-self.attack,i,'close',.67)
+            elif not running and not self.ball and not manual and not rushing:
+                # Spend a real dash to recover against a visible vertical.
+                # Never use the receiver's route plan or his dash input.
+                assignment=read[1] if role==MAN else self.zone_matches.get(i)
+                if assignment and t>.5:
+                    x,y=self.snapshot(reaction)[0][assignment]
+                    if x>p[0]-.25 and abs(y-p[1])<6:
+                        self.ai_dash(1-self.attack,i,'recover',.87)
             elif running and 2.5<gap<10:
                 self.ai_dash(1-self.attack,i,'pursuit',.8)
             elif not self.ball and rushing and 2.3<gap<9 and t>1.45:
@@ -2143,15 +2144,16 @@ class Seven(TrickPlays, Contact, RouteReads, QuarterbackMoves):
                     reach_ball={'Ball hawk':3.4,'Shutdown corner':1.9}.get(self.style(1-self.attack,i),2.2)
                     mark=point if distance(p,point)<eta*sp+reach_ball else [point[0]+1.4,point[1]]
             elif running:
-                if p[0]<carrier[0]-2:sp*=1.035
-                mark=[carrier[0]+clamp((p[0]-carrier[0])*.62,0,5),carrier[1]]
+                lead=clamp((p[0]-carrier[0])*.62,0,5)
+                drift=(carrier[1]-start[1])*min(6,lead/max(.01,dt*12))
+                mark=[carrier[0]+lead,clamp(carrier[1]+drift,0,50)]
                 if any(distance(p,b)<1.65 for j,b in enumerate(self.o[4:],4) if not self.trapped(j)):sp*=.58
                 if self.play==6 and i==3 and t<1:sp*=.55
             elif rushing:
                 mark=carrier
             else:
                 mark=self.cover_mark(i,read)
-                sp*=1.04 if self.call==3 and t<1.45 else .95
+                sp*=1.04 if self.call==3 and t<1.45 else .985
             if not manual and not technique:chase(p,mark,sp,dt)
             p[0]=clamp(p[0],-9,108)
             p[1]=clamp(p[1],0,50)
@@ -2239,7 +2241,10 @@ class Seven(TrickPlays, Contact, RouteReads, QuarterbackMoves):
                     self.earn(self.attack,i,self.move_name(self.attack,i,'High Point'))
             self.combos.catch(self,i)
             self.caught_at=self.t
-            self.evade=max(.14,*(p.get('phase',0) for p in powers))
+            # Ordinary catches are live on the next step. Preserve special
+            # powers and the short window for a designed hook-and-ladder.
+            grace=.14 if self.trick_id==5 and i==1 else 0
+            self.evade=max(grace,*(p.get('phase',0) for p in powers))
             self.note='Ripped back!' if result=='Ripped back' else kind+'!'
             if point[0]>=100:return self.end('Touchdown',100)
             if self.approach=='toe' and kind=='Toe tap':return self.end('Out of bounds',self.o[i][0])
@@ -2280,7 +2285,11 @@ class Seven(TrickPlays, Contact, RouteReads, QuarterbackMoves):
                    slot=self.struck,age=round(self.t,3) if self.stage=='live' else None) if plays else None
         plan=self.stage=='huddle' and self.attack==side and self.play<6
         routes=self.release_paths(self.combos.routes(self,self.combos.route_call(self))) if plan else []
-        return dict(stage=self.stage,show=self.show(),fx=fx,burst=burst,**self.combos.view(self,side),
+        training={}
+        if (self.drill=='zone' and self.solo and side!=self.attack and self.stage=='live'
+                and self.pocket() and not self.ball and self.zone_matches):
+            training['zonePairs']=[[i,j] for i,j in self.zone_matches.items() if not self.human_defender(i)]
+        return dict(stage=self.stage,**training,show=self.show(),fx=fx,burst=burst,**self.combos.view(self,side),
             releases=self.releases.copy() if plan else {},
             baseRoutes=(self.paths[:1] if self.drill=='duel' else self.paths) if plan and self.releases else None,
             jamRead=self.jam_read if side!=self.attack and self.stage=='huddle' else None,

@@ -184,6 +184,11 @@ class Contact(Tackling,CatchSkills):
             # Positive closing speed on the collision normal penalizes contact
             # head-on, while an ankle grab from behind is much easier to shed.
             dx,dy=(q[0]-p[0],q[1]-p[1])
+            # On the first step after a catch, players can cross centers
+            # before this frame resolves. Score the angle they came in on.
+            ox=defense_start[i][0]-carrier_start[0]
+            oy=defense_start[i][1]-carrier_start[1]
+            if dx*ox+dy*oy<=0 and (ox or oy):dx,dy=ox,oy
             closing=((vx-u)*dx+(vy-v)*dy)/max(.15,hypot(dx,dy))
             angle=clamp(closing/21,0,1)
             drive=(.60*self.grade(1-a,i,'Tackling')+.27*self.grade(1-a,i,'Strength')

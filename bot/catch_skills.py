@@ -116,8 +116,9 @@ class CatchSkills:
         for k in self.on_field(s):
             if k==self.bound[s] or self.t<self.stunned.get(k,-1):continue
             gap=dist(self.d[k],point)
-            reach=1.85+.77*self.jump_value(s,k)
-            if self.ball_plays.get(k)=='swat':reach+=.28
+            jump=self.jump_value(s,k)
+            reach=1.85+.77*jump
+            if self.ball_plays.get(k)=='swat':reach+=.28+.2*max(0,jump)
             if self.dive and k==self.tackle:reach=2.7
             choices.append((gap-reach,gap,k))
         # The matchup code reads a valid slot for base attributes even when
@@ -185,7 +186,19 @@ class CatchSkills:
             if intent=='pick':
                 pick=clamp(pick+.16*db,.025,.62)
                 drop*=.67
-            if miss>radius or random()<pick:
+            # Getting to the spot on time earns a chance to bat it away.
+            # Securing a passive interception takes ball skills. A deliberate
+            # pick or timed jump keeps the full interception window.
+            roll = 0 if miss>radius else random()
+            if live and intent is None and (1-a,k) not in self.leaps:
+                skill = self.grade(1-a,k,'Ball skills')
+                hands = self.grade(a,i,'Contested catch')
+                secure = clamp(.57+(skill-82)*.017,.36,1)
+                tight = clamp(1-gap/1.85,0,1)
+                breakup = tight*clamp(.13+(skill-hands)*.003,.025,.21)
+                if 'High Point' in self.effects:breakup *= .5
+                if pick*secure <= roll < pick+breakup:return result('Swatted')
+            if miss>radius or roll<pick:
                 # The hands meet once. Losing this contest credits only the
                 # interception. A successful rip keeps the ball with the WR.
                 if miss<=radius and self.rip_eta is not None and self.rip_eta<=RIP_WINDOW:
