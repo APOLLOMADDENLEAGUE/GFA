@@ -376,7 +376,7 @@ for gid, (week,home,away,home_yards,away_yards) in {
 for gid, pid, expected in [
     ('i-r06-g01','gunslinger',[472,6,25,0,3]), ('i-r06-g01','djkay',[357,1,14,0,6]),
     ('i-r04-g03','gunslinger',[434,6,35,0,4]), ('i-r04-g03','matteh',[374,5,72,0,4]),
-    ('i-r07-g08','lunar',[385,4,99,1,6]), ('i-r07-g08','miskie',[408,4,123,0,4]),
+    ('i-r07-g08','lunar',[385,4,99,1,6]), ('i-r07-g08','miskie',[408,4,123,0,5]),
     ('i-r09-g01','djkay',[439,6,167,2,2]), ('i-r09-g01','darksubject',[484,3,96,2,3]),
     ('i-r09-g05','jipper',[739,8,62,1,1]), ('i-r09-g05','blurry',[310,3,208,1,5]),
 ]:
@@ -399,6 +399,8 @@ assert players['devil']['teamId']=='mambas' and players['devil']['position']=='W
 assert games['i-r09-g05']['statIdentityNotes']['devil']['status']=='confirmed'
 assert line('i-r09-g05','devil')['Pancakes']==1 and line('i-r09-g05','devil')['Sacks']==1
 # Week 3, two scroll positions of the same Hexxed–Primetime box score.
+assert line('i-r07-g08','coleworld')['INTs']==2
+assert games['i-r07-g08']['teamStats']['pink-kangaroos']['INTs']==5
 hx_pt = 'i-r08-g05'
 match = games[hx_pt]
 assert (match['week'], match['homeTeamId'], match['awayTeamId'], match['homeScore'], match['awayScore']) == (3, 'hexxed', 'primetime', 74, 28)

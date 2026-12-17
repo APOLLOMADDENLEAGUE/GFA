@@ -237,7 +237,7 @@
         "YAC": 263,
         "Tackles": 63,
         "Sacks": 1,
-        "INTs": 16,
+        "INTs": 17,
         "Blocks": 44,
         "Pancakes": 1,
         "Recorded TDs": 15,
@@ -2836,7 +2836,7 @@
         "Attempts": 230,
         "Pass Yards": 2972,
         "Pass TDs": 30,
-        "Pass INTs": 33,
+        "Pass INTs": 34,
         "Rush Attempts": null,
         "Rush Yards": 668,
         "Rush TDs": 6,
@@ -10172,7 +10172,7 @@
           "Rush Yards": 99,
           "Tackles": 48,
           "Sacks": 7,
-          "INTs": 4,
+          "INTs": 5,
           "Blocks": 240,
           "Pancakes": 1,
           "YAC": 84,
@@ -10202,7 +10202,8 @@
       ],
       "statNotes": [
         "The commissioner confirmed Pink Kangaroos (Phantoms) beat Burger People (Coolers) 34–27.",
-        "Lunar threw 4 TDs, ran for 1 and threw 6 interceptions. Miskie threw 4 TDs and 4 interceptions.",
+        "Lunar threw 4 TDs, ran for 1 and threw 6 interceptions. Miskie threw 4 TDs and 5 interceptions.",
+        "The commissioner credited ColeWorld with one additional interception, bringing him to 2 and Pink Kangaroos to 5.",
         "Jettatron left the match. His stats are retained with the same provisional link to Jett as in Week 2. The six defenders listed, including Jettatron, account for all Burger People defensive totals."
       ],
       "resultOrder": 27,
@@ -30358,7 +30359,7 @@
         "Rec TDs": 1,
         "Tackles": 10,
         "Sacks": 0,
-        "INTs": 1,
+        "INTs": 2,
         "Blocks": 6,
         "Pancakes": 0,
         "Recorded TDs": 1,
@@ -30561,7 +30562,7 @@
         "Pancakes": 1,
         "Recorded TDs": 4,
         "Comp %": "60.0%",
-        "Pass INTs": 4
+        "Pass INTs": 5
       },
       "gameId": "i-r07-g08",
       "statSources": [

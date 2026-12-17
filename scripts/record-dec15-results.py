@@ -97,17 +97,18 @@ burger_logs = rows(bp, [
 next(log for log in burger_logs if log['playerId'] == 'jett')['sourceStatus'] = 'LEFT'
 game = record('i-r07-g08', 3, '109775243341198238-9584', {pk:34, bp:27}, rows(pk, [
     ['lunar','bus jibber','QB',[20,37,385,4],[0,99,1],None,[8,0,0],[1,0]],
-    ['coleworld','Coleworld','WR',None,None,[8,160,36,1],[10,0,1],[6,0]],
+    ['coleworld','Coleworld','WR',None,None,[8,160,36,1],[10,0,2],[6,0]],
     ['csn','csn','WR',None,None,[8,124,10,1],[5,0,3],[5,0]],
     ['spxrks','sparks','WR',None,None,[4,101,38,2],[7,0,0],[31,0]],
     ['ganstagary','Gangsta Gary','OL',None,None,None,[8,2,0],[62,0]],
     ['punisher','PunisherF5','OL',None,None,None,[7,3,0],[62,0]],
     ['yfi','YFI','OL',None,None,None,[3,2,0],[73,1]],
 ]) + burger_logs, {
-    pk:[20,37,385,99,48,7,4,240,1,84,484], bp:[15,25,408,123,48,9,6,220,1,151,531]},
+    pk:[20,37,385,99,48,7,5,240,1,84,484], bp:[15,25,408,123,48,9,6,220,1,151,531]},
     ['Screenshot 2026-12-15 232551(1).webp','Screenshot 2026-12-15 232558(1).webp'], [
         'The commissioner confirmed Pink Kangaroos (Phantoms) beat Burger People (Coolers) 34–27.',
-        'Lunar threw 4 TDs, ran for 1 and threw 6 interceptions. Miskie threw 4 TDs and 4 interceptions.',
+        'Lunar threw 4 TDs, ran for 1 and threw 6 interceptions. Miskie threw 4 TDs and 5 interceptions.',
+        'The commissioner credited ColeWorld with one additional interception, bringing him to 2 and Pink Kangaroos to 5.',
         'Jettatron left the match. His stats are retained with the same provisional link to Jett as in Week 2. The six defenders listed, including Jettatron, account for all Burger People defensive totals.',
     ])
 game['statIdentityNotes'] = deepcopy(games['i-r06-g07']['statIdentityNotes'])
