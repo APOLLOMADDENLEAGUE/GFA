@@ -201,8 +201,9 @@ function card(id,a='card',v=id,extra=''){
   const signature=L.playbook?.signatures?.[c.signature]||c.print;
   const portrait=c.foil&&signature?Sevens.foilArt(c):'';
   const foil=portrait?' foil foil-'+esc(c.foil):'';
-  const art=id==='I:csn'?'csn':id==='legend:eclipse'?'eclipse':'';
-  const cover=art?`<img class="sv-cover" loading="lazy" decoding="async" src="art/${art}-cover.webp?v=1" alt="">`:'';
+  const art=id==='I:csn'?'csn-cover':id==='legend:eclipse'?'eclipse-cover':
+    c.foil&&/^(legend|event):[a-z0-9-]+$/.test(id)?'covers/'+id.split(':')[1]:'';
+  const cover=art?`<img class="sv-cover" loading="lazy" decoding="async" src="art/${art}.webp?v=1" alt="">`:'';
   return `<button type="button" data-a="${a}" data-v="${esc(v)}" data-rarity="${esc(c.rarity)}" class="card${foil}${cover?' sv-painted':''} ${extra}" style="--team:${esc(t.color)};--accent:${esc(t.trim)};${foil?'--shine:'+esc(signature.color):''}" aria-label="${esc(c.name)} · ${c.ovr} · ${esc(c.edition)||(c.season==='I'?'Season I • Live':'Archive '+c.season)}${hasAbility(c)?' · Ability eligible':''}">
   ${foil?'<span class="sv-hall" aria-hidden="true"><b>GFA</b></span>':''}
   <span class="face">${portrait||(c.photo?`<img loading="lazy" src="${esc(c.photo)}" alt="">`:`<sv-athlete data-player="${esc(c.id)}" aria-hidden="true"></sv-athlete>`)}${cover}</span>

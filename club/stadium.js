@@ -208,7 +208,8 @@ const Stadium=(()=>{
     const motif=card?.print?.fx||(card?.signature&&typeof L!=='undefined'&&L?.playbook?.signatures?.[card.signature]?.fx)||'';
     const worn=custom?{}:Object.fromEntries(Object.entries(gear||{}).filter(([,v])=>!['standard','team'].includes(v)));
     return {team:tid,kit,band,pants,accent,glass,skin,gear:worn,num:String(number===100?1:number||7).slice(-2),goldCleats:ovr>=99,
-      role:card?.role,editionId:card?.id,motif,look:skin?'':identities[name]||'',seed};
+      dyes:{gloves:clothTones[worn.gloves],sleeves:clothTones[worn.sleeves],cleats:clothTones[worn.cleats]},
+      model:card?.model,role:card?.role,editionId:card?.id,motif,look:skin?'':identities[name]||'',seed};
   }
 
   const clothTones={lemon:'#baf51f',candy:'#f62c8b',gold:'#ffa90f',plasma:'#be59ff',glacier:'#57d9fc',
@@ -1622,7 +1623,7 @@ const Stadium=(()=>{
       c.translate(0,-Math.abs(Math.sin(angle))*h*.08);
       c.scale((Math.cos(angle)<0?-1:1)*(.48+.52*Math.abs(Math.cos(angle))),1);
     }
-    if(illustrated?.draw(c,u,h,t,pose,held,dive)){c.restore();return}
+    if(illustrated?.draw(c,u,h,t,pose,held,dive,flip)){c.restore();return}
     const img=sprite(u,((Math.floor(t*2)%16)+16)%16,pose,held,flip);
     if(dive){c.translate(-h*.2,-h*.13);c.rotate(1.27)}
     c.drawImage(img,-AX*sc,-AY*sc,W0*sc,H0*sc);c.restore();
@@ -1642,7 +1643,9 @@ const Stadium=(()=>{
     const pose=front?['block','idle','swim','run'][variant]:qb?'idle':variant===2?'juke':'run';
     const frame=front?[1,0,2,5][variant]:qb?0:[1,2,6.5,7][variant];
     const c=canvas.getContext('2d'),{box:r,beam:l}=toolbox(c);
-    canvas.width=96;canvas.height=100;
+    const factor=illustrated?.key(u)?2:1;
+    canvas.width=96*factor;canvas.height=100*factor;c.scale(factor,factor);
+    illustrated?.ready(u,()=>{if(canvas.isConnected)standardPortrait(canvas,card)});
     const halo=c.createRadialGradient(48,43,4,48,43,51);
     halo.addColorStop(0,shade(u.accent,.72));halo.addColorStop(1,'#09162e00');
     r(0,0,96,100,halo);
@@ -1651,7 +1654,7 @@ const Stadium=(()=>{
       l(x,31+i*7,x+8+i,26+i*7,1,i%2?'#fff8ca85':'#d2edff60');
       r(x+12,24+i*7,1,1,'#ffffff93');
     }
-    const anchor=pose==='idle'?[48,158]:pose==='block'||pose==='swim'?[23,130]:pose==='juke'?[20,144]:[31,158];
+    const anchor=pose==='idle'?[48,158]:pose==='block'||pose==='swim'?[23,130]:pose==='juke'?[55,144]:[31,158];
     drawPlayer(c,u,...anchor,144,frame,pose,!front);
   }
   // A close-up uses the live player atlas at native resolution. Drawing it
@@ -1686,7 +1689,7 @@ const Stadium=(()=>{
     const move=pose==='run'&&power?.fx==='cut'?'juke':pose;
     const frame=move==='sky'?2:move==='run'||move==='juke'?time/94:time/200;
     if(power)magic(c,power,x,y,84,time,1);
-    if(illustrated?.key(kit))actionPreview(c,suit,move,time,y);
+    if(illustrated?.key(kit))actionPreview(c,suit,move==='juke'?'cut':move,time,y);
     else drawPlayer(c,suit,x,y,112,frame,move,move==='pass'||move==='sky'||(move==='run'||move==='juke')&&kit.role!=='OL');
     c.restore();
   }
@@ -1728,7 +1731,8 @@ const Stadium=(()=>{
         c.fillRect((i*91+7*Math.sin(i+time/137))%156,phase(240,1840)*(161+i%4*17)-24,2,4);
       }
     }
-    drawPlayer(c,kit,x,y,h,time/(pose==='run'?94:200),pose,held,false,dive);
+    const frame=pose==='release'?phase(910,1230)*6:time/(pose==='run'?94:200);
+    drawPlayer(c,kit,x,y,h,frame,pose,held,false,dive);
     if(move==='pass'&&ms>=910&&ms<1170){
       const travel=phase(910,1170);
       spiralPreview(c,122+travel*62,48-travel*22,time);
@@ -1738,6 +1742,8 @@ const Stadium=(()=>{
     c.save();c.translate(x,y);c.scale(.82,.82);spiral(c,time*.02,false);c.restore();
   }
   function swatch(canvas,u,slot){
+    if(illustrated?.swatch(canvas,u,slot))return;
+    illustrated?.ready(u,()=>{if(canvas.isConnected)swatch(canvas,u,slot)});
     const c=canvas.getContext('2d'),img=sprite(u,0,'idle',false);
     const [x,y,w,h]=({visor:[68,30,35,21],gloves:[45,81,26,19],cleats:[47,117,32,23],sleeves:[42,65,32,24]})[slot]||[48,11,62,49];
     const z=Math.min(canvas.width/w,canvas.height/h);
@@ -2129,7 +2135,7 @@ const Stadium=(()=>{
       const {box:r}=toolbox(c),x=w*(loading?.50:.705),y=h*(loading?.80:.91);
       const index=loading?0:Math.floor(age/4700)%roster.length;
       const main=roster[index];
-      const duo=!loading&&qb&&illustrated?.key(main)==='csn';
+      const duo=!loading&&qb&&main.editionId==='I:csn'&&illustrated?.key(main);
       const half=loading?54:Math.min(w*.155,112);
       c.imageSmoothingEnabled=false;
       // Sweep two banks of lights across the upper deck.

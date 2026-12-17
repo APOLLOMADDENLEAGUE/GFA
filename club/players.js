@@ -4,12 +4,10 @@
 const SevensPlayers=(()=>{
   const sheets=new Map(),strideFrames=new Map();
   const cell=280,columns=6;
+  const regular=typeof SevensKit==='undefined'?null:SevensKit;
+  const editions=typeof SevensEditions==='undefined'?null:SevensEditions;
   function key(u){
-    if(u.skin==='eclipse')return 'eclipse';
-    // The illustrated #11 wears the Pink Kangaroos home kit. Keep purchased
-    // gear, away colours and every other edition on the customisable rig.
-    if(u.editionId==='I:csn'&&!u.skin&&u.num==='11'&&u.team==='pink-kangaroos'&&
-      u.kit==='#ff0066'&&!u.goldCleats&&Object.keys(u.gear).every(k=>k==='visor'&&u.gear[k]==='clear'))return 'csn';
+    return u.skin||regular?.key(u);
   }
   function sheet(id){
     if(!sheets.has(id)){
@@ -30,6 +28,11 @@ const SevensPlayers=(()=>{
     if(entry.loaded)return entry.img;
   }
   function ready(u,paint){
+    if(u.skin!=='eclipse'){
+      const kit=editions?.resolve(u)||u;
+      if(kit.art)editions.image(kit.art,paint);
+      return regular?.ready(kit,paint);
+    }
     const id=key(u);
     if(id&&!sheet(id))sheets.get(id).waiting?.add(paint);
   }
@@ -40,7 +43,6 @@ const SevensPlayers=(()=>{
   // arm, head, open jersey, jersey with a secured ball, and a sprint still.
   // Joint pivots are measured on the respective illustrations.
   const joints={
-    csn:[[139,57,74],[150,44,62],[78,137,44],[75,68,66],[120,237,50],[145,255,71],[166,252,73]],
     eclipse:[[138,54,75],[154,52,61],[73,138,43],[76,67,66],[203,180,94],[159,212,91],[174,211,91]]
   };
   // One complete step per leg. Angles in degrees from vertical; toe
@@ -57,7 +59,7 @@ const SevensPlayers=(()=>{
     if(strideFrames.has(tag))return strideFrames.get(tag);
     const b=document.createElement('canvas');
     b.width=320;b.height=272;
-    const c=b.getContext('2d'),gold=id==='eclipse',parts=joints[id];
+    const c=b.getContext('2d'),parts=joints[id];
     c.translate(160,252);
     function joint(i,x,y,angle){
       const [ax,ay,size]=parts[i];
@@ -76,25 +78,24 @@ const SevensPlayers=(()=>{
       joint(2,ax,ay,foot);
     }
     const swing=Math.cos(phase+1.05),lean=18+Math.sin(phase*2)*2;
-    const shoulder=hip-(gold?42:45);
+    const shoulder=hip-42;
     leg(true);
     joint(3,32,shoulder+1,-10-47*swing);
     leg(false);
-    joint(held?6:5,0,hip+(gold?4:-3),lean);
-    if(!held)joint(3,gold?1:0,shoulder,9+56*swing);
-    joint(4,gold?27:24,hip-(gold?52:60),gold?5+Math.sin(phase*2)*3:9);
+    joint(held?6:5,0,hip+4,lean);
+    if(!held)joint(3,1,shoulder,9+56*swing);
+    joint(4,27,hip-52,5+Math.sin(phase*2)*3);
     strideFrames.set(tag,b);
     return b;
   }
   // Baseline-relative scale and horizontal corrections. The field point
   // stays under the hips on the plants, not the centre of the hair or arm.
   const offsets={
-    csn:[[1.02,-.02],[.85,.02],[.91,.02],[.97,0],[.96,.07],[1.07,.03],[1.1,.03],[.87,.04],
-      [1.02,.04],[1.16,0],[.96,.11],[1.09,0],[1.17,0],[1.09,0],[.96,0],[.98,0]],
     eclipse:[[1.04,.075],[.87,.04],[1.02,0],[1.03,.01],[1.02,0],[1.11,0],[1.1,0],[.96,.015],
       [.99,.01],[1.17,0],[1.01,.06],[1.08,0],[1.17,0],[1.1,0],[1.01,0],[.99,0]]
   };
-  function draw(c,u,h,t,pose,held,dive){
+  function draw(c,u,h,t,pose,held,dive,flip){
+    if(u.skin!=='eclipse')return regular?.draw(c,editions?.resolve(u)||u,h,t,pose,held,dive,flip);
     const id=key(u),img=id&&sheet(id);if(!img)return false;
     const f=(Math.floor(t*2)%16+16)%16;
     c.imageSmoothingEnabled=true;
@@ -115,9 +116,9 @@ const SevensPlayers=(()=>{
     else if(pose==='block'||pose==='swim'||pose==='spin')i=held?2:8;
     const [s,x]=offsets[id][i],size=h*s;
     // Flight poses have their centre of mass close to the ground.
-    const ground=i===9?.725:i===12?(id==='csn'?.815:.778):i===8?(id==='csn'?.93:.95):i===1&&id==='eclipse'?.95:.99;
+    const ground=i===9?.725:i===12?.778:i===8?.95:i===1&&id==='eclipse'?.95:.99;
     tile(c,img,i,x*h-size/2,h*dy-size*ground,size);
     return true;
   }
-  return {key,ready,draw};
+  return {key,ready,draw,swatch:(c,u,slot)=>regular?.swatch(c,u,slot)};
 })();
