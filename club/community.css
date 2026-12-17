@@ -1,0 +1,57 @@
+/* Clubhouse */
+.ch-card{background:#0b1730;border-radius:8px;padding:12px;margin:14px 0}
+.ch-card summary{color:var(--mint)}
+.ch-card .stats{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));margin-top:10px}
+#sv-community{max-width:900px;margin:auto;overflow-wrap:anywhere}
+#sv-community .sv-box{max-width:none}
+#sv-community button{font-size:17px;line-height:1.15;padding:9px 12px}
+#sv-community .ch-tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:21px}
+#sv-community .ch-tabs button{padding:10px 5px}
+#sv-community small{display:block;font-size:13px;font-weight:700;color:var(--muted);line-height:1.4}
+#sv-community p{font-size:15px;line-height:1.5;color:#c5d6f5}
+#sv-community .ch-hot{color:var(--ice)}
+.ch-add,.ch-row,.ch-row>div,.ch-name,.ch-goal>div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ch-add{align-items:flex-end}
+.ch-add label{flex:1 1 170px;margin:0}
+.ch-add button{flex:auto}
+.ch-row{border-top:1px solid var(--edge);justify-content:space-between;padding:14px 0}
+.ch-name{flex-wrap:nowrap;min-width:0}
+.ch-name .logo{width:32px;height:32px}
+.ch-row>div:last-child{margin-left:auto;gap:6px}
+.ch-row strong,.ch-goal strong{font-size:17px}
+.ch-row .ch-hot{letter-spacing:.025em}
+.ch-end{display:flex;justify-content:flex-end;border-top:1px solid var(--edge);margin-top:14px;padding-top:8px}
+.ch-empty{border:1px dashed #516999;border-radius:8px;text-align:center;padding:23px}
+.ch-hero{border-left:4px solid var(--gold);background:linear-gradient(105deg,#304576,#191e3b 80%);padding:16px 20px;margin-bottom:20px}
+#sv-community .ch-hero small{color:var(--gold);text-transform:uppercase;letter-spacing:.07em}
+#sv-community .ch-hero h2{margin:5px 0 0}
+#sv-community .ch-hero p{margin:7px 0 0}
+.ch-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.ch-goal{display:flex;flex-direction:column;gap:6px;background:#0e1b37;border:1px solid var(--edge);border-radius:8px;padding:16px;min-width:0}
+#sv-community .ch-goal h3{font-size:22px;margin:0}
+.ch-goal progress{width:100%;height:12px;accent-color:var(--ice)}
+.ch-goal>span{font-size:14px;color:#ceddf5}
+.ch-goal>div{margin-top:auto;justify-content:space-between}
+.ch-goal>div:not(:empty){min-height:42px}
+.ch-goal.ch-ready{border-color:var(--gold);background:linear-gradient(141deg,#173753,#0e1b37)}
+#sv-community summary{padding:18px 0 7px;color:var(--ice)}
+.ch-admin .ch-grid{grid-template-columns:repeat(3,1fr)}
+.ch-admin input{padding-inline:10px}
+.ch-scroll{overflow:auto;max-height:55vh;border-radius:9px;background:#0b1730;scrollbar-color:var(--ice) #071229}
+.ch-scroll table{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;text-align:right;font-size:15px;white-space:nowrap;width:100%}
+.ch-scroll th,.ch-scroll td{padding:11px;border-bottom:1px solid #334b73}
+.ch-scroll th{background:#142449;position:sticky}
+.ch-scroll th:first-child{left:0;text-align:left;max-width:clamp(105px,28vw,200px);white-space:normal}
+.ch-scroll thead th{top:0;z-index:1;color:var(--gold)}
+.ch-scroll thead th:first-child{z-index:2}
+@media(max-width:760px){
+  #sv-community .ch-tabs{grid-template-columns:repeat(3,1fr)}
+  #sv-community .ch-tabs button{font-size:16px}
+  .ch-row>div:first-child{flex-wrap:wrap}
+  .ch-name{max-width:100%}
+  .ch-hero{padding:13px}
+}
+@media(max-width:390px){
+  #sv-community .ch-tabs{grid-template-columns:repeat(2,1fr)}
+  .ch-add button{width:100%}
+}

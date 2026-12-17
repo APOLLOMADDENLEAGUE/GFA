@@ -9,12 +9,12 @@ const SevensCoverage=(()=>{
   const colors=['#bacfe2','#7cf4f1','#ff937a','#ffdc65','#8efda2','#94cfff','#c79bff'];
   const offsets=[0,0,0,4,5,10,15];
   const auto=n=>Array.from({length:n},()=>[0,0]);
-  const title=g=>(L.playbook.cover[g.call]||'Defense')+(g.jobs?.some(([job])=>job)?' +':'');
+  const title=g=>(L.playbook.cover[g.call]||'Defense')+(g.jobs?.some(([job])=>job)?' +':'')+(g.disguise>=0&&g.disguise!=null?' · Show '+L.playbook.cover[g.disguise]:'');
   const canEdit=g=>g?.stage==='huddle'&&g.attack!==g.side&&!g.ready&&(!g.party||g.party.captain&&!g.party.watch);
   function check(p){
     const valid=(n,max,min=0)=>Number.isInteger(n)&&n>=min&&n<=max;
     return p&&typeof p.name==='string'&&p.name.length>0&&p.name.length<=28&&valid(p.call,L.playbook.cover.length-1)&&
-      valid(p.depth,1,-1)&&valid(p.shade,1,-1)&&Array.isArray(p.jobs)&&[4,7].includes(p.jobs.length)&&
+      (p.disguise==null||valid(p.disguise,L.playbook.cover.length-1,-1))&&valid(p.depth,1,-1)&&valid(p.shade,1,-1)&&Array.isArray(p.jobs)&&[4,7].includes(p.jobs.length)&&
       p.jobs.every(a=>Array.isArray(a)&&a.length===2&&valid(a[0],6)&&valid(a[1],a[0]===1?p.jobs.length-1:a[0]>=4?4:0));
   }
   function read(n){
@@ -90,7 +90,7 @@ const SevensCoverage=(()=>{
     if(g&&!canEdit(g))return;
     const live=!!g,book=L.playbook;
     let n=g?.d.length||7;
-    let p={call:g?.call||0,shade:g?.shade||0,depth:g?.depth||0,jobs:g?.jobs?.map(a=>a.slice())||auto(n)};
+    let p={call:g?.call||0,disguise:g?.disguise??-1,shade:g?.shade||0,depth:g?.depth||0,jobs:g?.jobs?.map(a=>a.slice())||auto(n)};
     const name=(side,i)=>live&&L.cards[sides[side].cards[i]]?.name;
     const actor=i=>role[i]+(live?' · '+name(g.side,i):'');
     const rival=i=>receiver[i]+(live?' · '+name(g.attack,i):'');
@@ -125,9 +125,10 @@ const SevensCoverage=(()=>{
         '<div class="sv-cover-layout"><div class="sv-cover-front">'+
         '<div class="sv-cover-map">'+diagram(p.call,n,p.jobs,p.shade,p.depth)+'</div>'+
         '<div class="sv-cover-base">'+group('shell',book.cover,p.call,'Base shell')+
+        group('disguise',['No disguise',...book.cover],p.disguise??-1,'Show before snap',-1)+
         group('depth',['Shallow','Normal','Deep'],p.depth,'Depth',-1)+
         group('shade',['Top','Even','Bottom'],p.shade,'Shade',-1)+'</div>'+
-        '<p>'+(live?'Changes apply now. Steer your own player.':'Auto follows the shell. Choose Man to mark a receiver, or Flat, Hook and Deep for zones at 5, 10 and 15 yards.')+'</p></div>'+
+        '<p>'+(live?'Show a different look until the snap. The arrows show your actual assignments.':'A disguise changes starting positions only. Auto follows the base shell. Choose Man to mark a receiver, or Flat, Hook and Deep for zones at 5, 10 and 15 yards.')+'</p></div>'+
         '<div class="sv-cover-grid"><div class="sv-cover-slot sv-cover-head"><span>Defender</span><span>Job</span><span>Target</span></div>'+
         p.jobs.map(player).join('')+'</div></div>'+
         '<div class="sv-cover-footer"><input type="text" autocomplete="off" maxlength="28" aria-label="Call name" placeholder="Name this call" value="'+esc(label)+'">'+
@@ -139,7 +140,7 @@ const SevensCoverage=(()=>{
       if(focus)panel.querySelector('[data-rule="'+focus+'"]')?.focus({preventScroll:true});
     }
     function sendPlan(){
-      if(live)send('scheme',p.call,{shade:p.shade,depth:p.depth,jobs:p.jobs});
+      if(live)send('scheme',p.call,{disguise:p.disguise??-1,shade:p.shade,depth:p.depth,jobs:p.jobs});
     }
     // The match closes the panel as soon as the phase changes.
     panel.oninput=e=>{if(e.target.matches('input'))label=e.target.value};
@@ -147,14 +148,14 @@ const SevensCoverage=(()=>{
       const k=e.target.dataset.rule,v=+e.target.value;
       if(!k)return;
       if(k==='size'){
-        n=v;label='';saved=-1;p={call:0,shade:0,depth:0,jobs:auto(n)};
+        n=v;label='';saved=-1;p={call:0,disguise:-1,shade:0,depth:0,jobs:auto(n)};
       }else if(k==='saved'){
         saved=v;
         const item=read(n)[v];
         if(item){label=item.name;p=item;sendPlan()}else label='';
       }else if(k==='shell'){
         p.call=v;p.jobs=auto(n);sendPlan();
-      }else if(k==='shade'||k==='depth'){
+      }else if(k==='shade'||k==='depth'||k==='disguise'){
         p[k]=v;
         if(live)send(k,v);
       }else{
@@ -181,7 +182,7 @@ const SevensCoverage=(()=>{
         saved=-1;label='';return render();
       }
       if(i<0&&list.length>=limit)return toast('Remove a saved call to make room.');
-      const entry={name:label.trim()||book.cover[p.call]+' '+(list.length+1),call:p.call,depth:p.depth,shade:p.shade,jobs:p.jobs};
+      const entry={name:label.trim()||book.cover[p.call]+' '+(list.length+1),call:p.call,disguise:p.disguise??-1,depth:p.depth,shade:p.shade,jobs:p.jobs};
       if(!check(entry))return toast('Check your assignments and try again.');
       if(i<0)list.push(entry);else list[i]=entry;
       if(!write(list))return;

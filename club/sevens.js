@@ -5,7 +5,11 @@ const Sevens=(()=>{
   const volume=()=>localStorage.getItem('sv-muted')!=='1';
   const setAssist=on=>localStorage.setItem('sv-assist',on?'1':'0');
   const toggleVolume=()=>localStorage.setItem('sv-muted',volume()?'1':'0');
+  let rules='',lockSlot=null,penalties=false;
   const iconPaths={
+    community:'M12 21H2V17Q7 11 12 17V21M7 12A4 4 0 1 1 7.01 12M15 21H22V16Q19 13 15 14M17 11A4 4 0 1 0 14 5',
+    circuit:'M3 4H9V10H15V4H21M3 20H9V14H15V20H21M12 10V14',
+    showcase:'M3 20H21V8H3ZM3 8V4L20 2L21 6L3 8ZM10 11V17L15 14Z',
     trades:'M3 7H21L16 2M21 17H3L8 22',
     sets:'M12 2L2 7L12 12L22 7ZM2 12L12 17L22 12M2 17L12 22L22 17',
     modes:'M2 6L12 2L22 6V18L12 22L2 18ZM2 6L12 11L22 6M12 11V22',
@@ -86,6 +90,8 @@ const Sevens=(()=>{
       <h3>Throw or run</h3><p>Hold and drag toward the spot where you want the ball to land. Release to throw. Lead your receiver into open grass. A red target is out of range. Solo aiming briefly slows play. Enable tap throws to lead the nearest receiver automatically.</p>
       <p>Steer with the thumbstick, arrows or movement keys. Cross the blue line to scramble. Sweep hands off to receiver 2 and Draw runs the QB. Every player has two dashes each snap. Tap Dash or press ${SevensKeys.label('dash')} for a short burst. Dashes follow your direction and do not prevent tackles. You can dash the target while the ball is in the air. Higher-rated teammates read chances to get open or chase a pass more often.</p>
       <h3>Read the pressure</h3><p>A free rusher reduces accuracy. ${SevensKeys.label('away')} throws the ball away for an incompletion. On a pass, choose Secure (${SevensKeys.label('secure')}) to protect the ball, Attack (${SevensKeys.label('attack')}) to reach for it or Run (${SevensKeys.label('rac')}) for a faster turn upfield. Leave it on auto for a situational catch, including dives and toe taps.</p>
+      <h3>Short formats and position lock</h3><p>Choose your format in Play now or Online. Sudden Death ends on the first touchdown. Red Zone Royale gives both sides a drive from the 20 each round. Position lock pairs an offensive and defensive role for the same slot.</p>
+      <h3>Before the snap</h3><p>Send a receiver in motion to change the spacing. On defense, show one shell and switch to your real assignments at the snap. Private room hosts can enable offside and defensive pass interference.</p>
       <h3>Win the contact</h3><p>Cycle Touch, Bullet and Lob with ${SevensKeys.label('arc')}. Time a jump with ${SevensKeys.label('jump')} to meet a pass or try for an interception. Use ${SevensKeys.label('stiff')} for a stiff arm, ${SevensKeys.label('hurdle')} for a hurdle or ${SevensKeys.label('cutspin')} to spin with the ball. Pitch back with ${SevensKeys.label('pitch')}. Watch for loose balls after contact.</p>
       <h3>Change the call</h3><p>Switch plays or formations before the snap. Hurry shortens the break and reuses your routes at the next spot. On defense, cycle Even to shade the upper or lower sideline and Depth to play shallow or deep.</p>
       <h3>Play defense</h3><p>Pick a shell, then use Assignments to give each defender a man, zone, rush or spy assignment. Save your calls in Playbooks → Build a defense. Tap a defender or use Switch. You control every step with the stick or movement keys, even before the snap. Lock with Set defense. When the offense locks first, the game clock stops until the defense locks or the play clock expires.</p>
@@ -99,7 +105,7 @@ const Sevens=(()=>{
       <p><b>Cannon</b> • Three completions give the next pass 12 more yards of range and faster flight.<br><b>Phantom</b> • Rush for 20 yards at QB to burst through the next scramble with an afterimage.<br><b>High Point</b> • Two catches give that receiver more reach and a better shot in traffic on their next target.<br><b>Surge</b> • Get a sack with a lineman to shed faster next snap.</p>
       <h3>Shortcuts</h3><p>The context key breaks the huddle, snaps, sets defense, starts or stops each kick meter, runs, dashes with the ball or dives. Esc opens the menu. Online games keep running.</p></div>`;
   }
-  const titles={ranked:'Ranked',winter:'Zero Below',books:'Playbooks',modes:'Game modes',stadiums:'Stadiums',practice:'Practice',kickoff:'Kick off',season:'Season',online:'Head to head',locker:'My team',gear:'Gear shop',legends:'Special editions',controls:'Controls'};
+  const titles={circuit:'Competitions',community:'Clubhouse',showcase:'GFA Showcase',ranked:'Ranked',winter:'Zero Below',books:'Playbooks',modes:'Game modes',stadiums:'Stadiums',practice:'Practice',kickoff:'Kick off',season:'Season',online:'Head to head',locker:'My team',gear:'Gear shop',legends:'Special editions',controls:'Controls'};
   function top(){
     const back=screen==='modes'&&SevensModes.inMode()?B('modes','← All modes','all','sv-plain'):
       B(screen==='home'?'exit':'back',screen==='home'?'← Club':'← Menu','','sv-plain');
@@ -113,12 +119,12 @@ const Sevens=(()=>{
     const tiles=[['kickoff','Play now',owned()?'Your seven vs CPU':'Free exhibition'],['season','Season',me?.campaign&&!me.campaign.final?me.campaign.wins+' wins • Continue':'Road to the title'],['online','Online','Co-op • 1v1 to 7v7'],['locker','My team',owned()?me.inventory.length+' cards':'Free starter pack'],['gear','Gear shop','Try on gear'],['legends','Special cards',Object.values(L.cards).filter(c=>c.edition&&!SevensExchange.hidden(c)).length+' editions']];
     return `<section class="sv-home"><div class="sv-hero"><canvas aria-hidden="true"></canvas>
       ${B('mode',icon('stadiums')+'<span><small>Stadiums</small>'+SevensVenues.info().name+'</span><b>›</b>','stadiums','sv-map')}
-      <div class="sv-title"><div><i></i> GFA FOOTBALL</div><h1>SEVENS</h1><small>7 ON 7 &nbsp; / &nbsp; 2.0</small></div>
-      ${B('try','<span>FREE EXHIBITION</span><strong>Try MvP + CSN　›</strong>','eclipse','sv-headliner')}</div>
-      <div class="sv-strip"><span>${owned()?logo(me.kit)+esc(team(me.kit).name):'<em>★</em> Exhibition open'}</span>
-      ${B('mode','Practice','practice','sv-lab')}
+      <div class="sv-title"><div><i></i> GFA FOOTBALL</div><h1>SEVENS</h1><small>7 ON 7 &nbsp; / &nbsp; 3.0</small></div>
+      ${B('island','<span>WR vs DB　 /　 1v1</span><strong>The Island　›</strong>','','sv-headliner')}</div>
+      <div class="sv-strip"><span>${owned()?(S.identity?SevensIdentity.badge(S.identity)+esc(S.identity.name):logo(me.kit)+esc(team(me.kit).name)):'<em>★</em> Exhibition open'}</span>
+      <div class="sv-shortcuts">${B('mode','Practice','practice','sv-lab')+B('mode','GFA Showcase','showcase','sv-lab')+B('identity','Team Studio','','sv-lab')+B('films','My Replays','','sv-lab')}</div>
       <span>${owned()?esc(me.handle)+' • '+Math.round(squadCards().reduce((sum,c)=>sum+c.ovr,0)/7)+' OVR':'Play as a guest'}</span></div>
-      <div class="sv-fastlane">${[['modes','Game modes'],['ranked','Ranked'],['winter','Zero Below'],['books','Playbooks'],['trades',SevensExchange.label()],['sets','Sets']].map(([k,label])=>B(['trades','sets'].includes(k)?'club':'mode',icon(k)+'<span>'+label+'</span>',k,'sv-fast-'+k)).join('')}</div>
+      <div class="sv-fastlane">${[['modes','Game modes'],['circuit','Competitions'],['community','Clubhouse'],['ranked','Ranked'],['winter','Zero Below'],['books','Playbooks'],['trades',SevensExchange.label()],['sets','Sets']].map(([k,label])=>B(['trades','sets'].includes(k)?'club':'mode',icon(k)+'<span>'+label+'</span>',k,'sv-fast-'+k)).join('')}</div>
       <div class="sv-tiles">${tiles.map(([key,name,sub],i)=>B('mode','<i>0'+(i+1)+'</i><canvas width="36" height="32" aria-hidden="true"></canvas>'+`<span><b>${name}</b><small>${sub}</small></span>`,key,'tile-'+key)).join('')}</div></section>`;
   }
   function stadiums(){
@@ -136,6 +142,20 @@ const Sevens=(()=>{
       <div class="sv-training"><span>UNLIMITED REPS</span><h2>${esc(name)}</h2><p>${esc(tip)} Finish anytime to review your plays. No coins or records.</p></div>
       ${versus()}`;
   }
+  function rulePanel(online=false){
+    const slots=['QB / Safety','WR 1 / CB 1','WR 2 / CB 2','WR 3 / CB 3','LT / Edge','Center / DT','RT / Edge'];
+    return `<div class="sv-format"><div class="sv-pair">
+      <label>Game format<select id="sv-rules">${[['','Full game'],['sudden','Sudden Death'],['redzone','Red Zone Royale']].map(([id,t])=>opt(id,t,id===rules)).join('')}</select></label>
+      <label>Position lock<select id="sv-lock">${opt('','Switch freely',lockSlot===null)+slots.map((name,i)=>opt(i,name,i===lockSlot)).join('')}</select></label></div>
+      ${rules?`<p>${rules==='sudden'?'First touchdown wins. Start at the 25.':'Alternate drives from the 20 with a two-point try after each TD. Both sides get a chance to score.'} Free play only.</p>`:''}
+      ${online?`<label class="sv-check"><input type="checkbox" id="sv-penalties" ${penalties?'checked':''}> Private room host • Offside and defensive pass interference</label><p>Quick match pairs the same format. Joining by code uses the host’s rules.</p>`:''}</div>`;
+  }
+  function formatMenu(){
+    return `<div class="sf-discover">
+      ${B('island','<small>WR vs DB</small>The Island　›')+B('mode','<small>GFA lineups</small>Showcase　›','showcase')+B('mode','<small>Online play</small>Competitions　›','circuit')}
+      ${B('format','<small>First TD wins</small>Sudden Death　›','sudden')+B('format','<small>From the 20</small>Red Zone Royale　›','redzone')+B('format','<small>Pick your spot</small>Position Lock　›','lock')}
+      </div>`;
+  }
   function versus(){
     const user=owned()&&homeId==='mine';
     const panel=(id,mine,label)=>{
@@ -149,7 +169,8 @@ const Sevens=(()=>{
     };
     return `<div class="sv-pair">${panel(homeId,user,'YOU')}${panel(rival,false,'CPU')}</div>
       ${screen==='practice'&&drill!=='lab'?'':coachPanel()}
-      ${user?screen==='practice'?'':coinSwitch():`<label>Exhibition stars<select id="sv-stars">${opt('','Use all-time roster',!qb)+Object.entries(previews).filter(([key])=>L.showcases[key]).map(([key,label])=>opt(key,label,qb===key)).join('')}</select></label>
+      ${screen==='practice'?'':rulePanel()}
+      ${user?screen==='practice'||rules?'':coinSwitch():`<label>Exhibition stars<select id="sv-stars">${opt('','Use all-time roster',!qb)+Object.entries(previews).filter(([key])=>L.showcases[key]).map(([key,label])=>opt(key,label,qb===key)).join('')}</select></label>
       ${screen==='practice'?'':'<p>Free exhibition • Try the stars without spending or earning coins. Short all-time squads use reserves.</p>'}`}
       <div class="sv-row"> ${B('mode','How to play','controls')+(screen==='practice'?B('join','Start drill →','demo','sv-main'):B('mode','Practice','practice')+B('join',user?'Kick off →':'Start exhibition →',user?'solo':'demo','sv-main'))}</div>`;
   }
@@ -165,12 +186,12 @@ const Sevens=(()=>{
       ${B('join',!c||c.final?'Start new season →':'Play '+esc(team(c.teams[n]).name)+' →','season','sv-main')}${weeks}</div>`;
   }
   function online(){
-    return SevensParty.menu(B)+`<div class="sv-box"><h2>Head to head</h2><p>Find a coach or share a six-character code. Both coaches must choose the same entry. Entry is taken at midfield. Leaving from then on forfeits the match. Your top three starters meet at midfield. The visitor calls the toss and the winner chooses to kick or receive. Each coach sees their own stadium. Weather and play conditions are shared.</p>
-      ${coinSwitch()}<div class="sv-row">${B('join','Find a match','quick','sv-main')+B('join','Create room','private')}</div>
+    return '<div class="sv-row">'+B('mode','Competitions','circuit','sv-main')+B('mode','Friends & public games','community')+B('island','The Island')+'</div>'+SevensParty.menu(B)+`<div class="sv-box"><h2>Head to head</h2><p>Find a coach or share a six-character code. Both coaches must choose the same entry. Entry is taken when a match starts. Leaving from then on forfeits the match. Full games begin with your top three starters at midfield. The visitor calls the toss and the winner chooses to kick or receive. Each coach sees their own stadium. Weather and play conditions are shared.</p>
+      ${rulePanel(true)}${rules?'':coinSwitch()}<div class="sv-row">${B('join','Find a match','quick','sv-main')+B('join','Create room','private')}</div>
       <label>Room code<input id="sv-code" maxlength="6" autocapitalize="characters" placeholder="ABC123" autocomplete="off"></label>${B('join','Join room','join')}</div>`;
   }
   function locker(){
-    return `<div class="sv-row">${B('mode','Equip gear','gear','sv-main')+B('club','Uniforms','kits')+B('club','Auctions','market')+B('club',SevensExchange.label(),'trades')+B('club','Collection sets','sets')+B('pack','Browse packs')}</div>
+    return `<div class="sv-row">${B('mode','Equip gear','gear','sv-main')+B('identity','Team Studio')+B('films','My Replays')+B('club','Uniforms','kits')+B('club','Auctions','market')+B('club',SevensExchange.label(),'trades')+B('club','Collection sets','sets')+B('pack','Browse packs')}</div>
       <p>Tap a starter to swap them with a bench player. Season I cards update with official game results. ${packOdds()}</p>
       <h2>Starters</h2>${SevensSpotlight.links(me.lineup.map(id=>asset(id)?.card))}<div class="cards">${me.lineup.map(id=>card(asset(id).card,'asset',id)).join('')}</div>
       <h2>Bench</h2><div class="cards">${me.inventory.filter(a=>!me.lineup.includes(a.id)).map(a=>card(a.card,'asset',a.id)).join('')||'<p>No bench cards yet.</p>'}</div>`;
@@ -307,7 +328,8 @@ const Sevens=(()=>{
       <div class="sv-head">${icon(page)}<h1>${titles[page]}</h1></div>
       ${['kickoff','practice','season','online'].includes(page)?SevensVenues.picker():''}
       ${['season','online','locker'].includes(page)&&!owned()?welcome():
-        ({books:()=>SevensBooks.page(B),modes:()=>SevensModes.page(),ranked:()=>SevensCompetition.ranked(B),winter:()=>SevensCompetition.winter(B),stadiums,practice,kickoff:versus,season:seasonPage,online,locker,gear:gearPage,legends:gallery,controls:settings})[page]()}</section>`;
+        ({showcase:()=>SevensShowcase.page(B),community:()=>SevensCommunity.page(B),circuit:()=>SevensCircuit.page(B),
+          books:()=>SevensBooks.page(B),modes:()=>(SevensModes.inMode()?'':formatMenu())+SevensModes.page(),ranked:()=>SevensCompetition.ranked(B),winter:()=>SevensCompetition.winter(B),stadiums,practice,kickoff:versus,season:seasonPage,online,locker,gear:gearPage,legends:gallery,controls:settings})[page]()}</section>`;
     root.innerHTML=top()+body;
     root.scrollTop=keepY;document.title='GFA Sevens • '+(titles[page]||'Main menu');
     if(page==='home'){
@@ -339,14 +361,23 @@ const Sevens=(()=>{
     if(kind==='join'&&!$s('#sv-code')?.value.trim())return toast('Enter the room code.');
     const data={kind,mode:'seven',paid:paid&&['private','join','quick','solo'].includes(kind),team:rival,
       drill:screen==='practice'?drill:'',offense,defense,home:homeId,showcase:qb,code:$s('#sv-code')?.value.trim(),...extra};
-    if(kind==='party'){
+    if(['kickoff','online'].includes(screen)&&['demo','solo','quick','private','join'].includes(kind)){
+      Object.assign(data,{rules,lockSlot,penalties:kind==='private'&&penalties});
+      if(rules)data.paid=false;
+    }
+    if(kind==='party'&&!extra.community){
       const options=SevensParty.request(root);if(!options)return;
       Object.assign(data,options,{paid:false});
     }
     SevensVenues.force?.(kind==='winter'?'valhalla':extra.variant==='night'?'tokyo':null);
     animate(null);screen='match';paid=false;
-    const home=()=>extra.variant?openModes():show(['ranked','winter'].includes(kind)?kind:'home');
+    const home=()=>extra.variant?openModes():show(extra.feature?'showcase':extra.community?'community':
+      ['ranked','winter','circuit'].includes(kind)?kind:'home');
     match=sevensMatch(root,{button:B,sound,audioContext:()=>audio,home,help,assist,setAssist,volume,toggleVolume,animate},data);
+  }
+  function island(resume=false){
+    animate(null);screen='match';paid=false;
+    match=SevensIsland.open(root,()=>show('home'),resume,sound);
   }
   async function clickMenu(b){
     const {s:a,v}=b.dataset;
@@ -365,9 +396,20 @@ const Sevens=(()=>{
       case 'books':return SevensBooks.click(v,()=>show('books'));
       case 'modes':return openModes(v);
       case 'competition':return SevensCompetition.click(v,()=>show(screen));
+      case 'island':return island();
+      case 'showcase':return SevensShowcase.click(v,()=>show('showcase'),join);
+      case 'community':return SevensCommunity.click(v,()=>show('community'),join);
+      case 'circuit':return SevensCircuit.click(v,()=>show('circuit'),join);
+      case 'identity':return SevensIdentity.studio();
+      case 'films':return SevensIdentity.films();
+      case 'format':
+        rules=v==='lock'?'':v;lockSlot=v==='lock'?1:null;
+        homeId=owned()?'mine':'pink-kangaroos';qb='';paid=false;penalties=false;
+        show('kickoff');$s(v==='lock'?'#sv-lock':'#sv-rules')?.focus();return;
       case 'drill':drill=v;return show('practice');
       case 'mode':
         if(v==='modes')return openModes();
+        if(['kickoff','online'].includes(v)&&screen!=='match'){rules='';lockSlot=null;penalties=false}
         if(v==='practice'&&screen==='home'){homeId=owned()?'mine':'pink-kangaroos';qb='';paid=false}
         if(v==='kickoff'){homeId=owned()?'mine':'pink-kangaroos';qb='';paid=false}
         if(v==='online')paid=false;
@@ -407,6 +449,9 @@ const Sevens=(()=>{
       const v=e.target.value;
       switch(e.target.id){
         case 'sv-fee':paid=e.target.checked;return;
+        case 'sv-rules':rules=v;paid=false;break;
+        case 'sv-lock':lockSlot=v===''?null:+v;return;
+        case 'sv-penalties':penalties=e.target.checked;return;
         case 'sv-number':preview=v;break;
         case 'sv-player':athleteId=+v;preview=null;break;
         case 'sv-home':homeId=v;paid=false;break;
@@ -429,6 +474,7 @@ const Sevens=(()=>{
     modal.close();root.hidden=false;document.body.classList.add('sv-open');
     if(location.hash!=='#sevens')history.pushState(null,'','#sevens');
     if(dest==='resume')return join('resume');
+    if(dest==='islandResume')return island(true);
     screen='loading';started=performance.now();
     root.innerHTML=`<div class="sv-loading"><canvas></canvas><div><small>GFA FOOTBALL</small>
       <h1>SEVENS</h1><progress max="100" value="0" aria-label="Loading stadium"></progress><p>Warming up…</p>${B('enter','Enter stadium　▶',dest,'sv-main')}</div></div>`;

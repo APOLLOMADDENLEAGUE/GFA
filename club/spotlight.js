@@ -90,12 +90,13 @@ const SevensSpotlight=(()=>{
     for(let i=0;i<2;i++){
       c.save();c.translate(i*split,0);c.scale(split/640,h/360);
       c.beginPath();c.rect(0,0,640,360);c.clip();
-      const g=groups[i],teamInfo=g.theme||team(sides[i].team),ink=teamInfo.color||'#1a7cdf';
+      const g=groups[i],teamInfo=g.theme||team(sides[i].team),ink=sides[i].identity?.color||teamInfo.color||'#1a7cdf';
       const first=rival?.slots[i]??g.cards.reduce((best,p,j)=>p.ovr>g.cards[best].ovr?j:best,0);
       const crew=[first,...g.cards.map((_,j)=>j).filter(j=>j!==first).sort((a,b)=>g.cards[b].ovr-g.cards[a].ovr)].slice(0,3);
       const player=g.cards[first];
       const rear=i?442:198,sign=i?-1:1;
-      const crest=Stadium.picture(teamInfo.logo);
+      const crest=sides[i].identity&&typeof SevensIdentity!=='undefined'?
+        SevensIdentity.crest(sides[i].identity):Stadium.picture(teamInfo.logo);
       const flood=g.theme?'#ffdc67':i?'#d9edff':'#65ffef';
       shade(c,rear,152,473,ink);
       polygon(c,'#0d1831',0,355,rear-55,156,rear+55,156,640,355);
@@ -388,13 +389,14 @@ const SevensSpotlight=(()=>{
     rect(c,0,h-57,w,57,'#060e23ec');
     rect(c,0,h-57,w,3,'#6bffe9');
     type(c,'SEVENS   /   '+game,23,25,27,'#ffda66',w*.21);
-    type(c,team(sides[0].team).name,w*.42,25,25,'#e5faff',w*.19,'right');
+    type(c,sides[0].identity?.name||team(sides[0].team).name,w*.42,25,25,'#e5faff',w*.19,'right');
     type(c,frame.score.join('  –  '),w*.5,25,32,'#fff',w*.13,'center');
-    type(c,team(sides[1].team).name,w*.58,25,25,'#e5faff',w*.19);
+    type(c,sides[1].identity?.name||team(sides[1].team).name,w*.58,25,25,'#e5faff',w*.19);
     type(c,(index+1)+'   /   '+total,w-24,25,25,'#85ffee',w*.12,'right');
     type(c,label,23,h-28,32,'#fff',w*.87);
   }
-  function exportReel(host,list,sides,kits){
+  function exportReel(host,list,sides,kits,save=true){
+    if(save&&typeof SevensIdentity!=='undefined')SevensIdentity.archive(host,list,sides);
     const recorder=window.MediaRecorder;
     const formats=recorder&&['video/mp4;codecs=avc1.42E01F','video/mp4','video/webm;codecs=vp8','video/webm']
       .filter(v=>recorder.isTypeSupported?.(v));
@@ -428,7 +430,7 @@ const SevensSpotlight=(()=>{
       const begin=btn.onclick;
       function draw(now){
         if(!active)return;
-        if(!host.isConnected||document.hidden)return stop('Keep the game open to finish the video.');
+        if(!host.isConnected||!bar.isConnected||host.closest?.('dialog:not([open])')||document.hidden)return stop('Keep the game open to finish the video.');
         try{
           if(!started)started=now;
           const ms=now-started;
@@ -471,7 +473,7 @@ const SevensSpotlight=(()=>{
         rec.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
         rec.onerror=()=>stop('Could not record in this browser.');
         rec.onstop=()=>{
-          if(!active||!host.isConnected)return;
+          if(!active||!host.isConnected||!bar.isConnected)return;
           if(!chunks.length)return stop('No video captured.');
           const type=(rec.mimeType||mime).split(';')[0];
           const blob=new Blob(chunks,{type}),save=document.createElement('a');
@@ -631,5 +633,5 @@ const SevensSpotlight=(()=>{
     }
     return {observe,entrance,paint,rival,desk,exportReel:(host,list)=>exportReel(host,list,sides,kits)};
   }
-  return {links,create};
+  return {links,create,exportReel};
 })();

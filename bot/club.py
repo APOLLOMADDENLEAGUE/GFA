@@ -18,6 +18,7 @@ from club_store import Problem, require, now, rows, one
 from club_league import League
 import extra_modes
 import sets_sevens
+import community, identity, island, showcase
 from club_games import Arena
 from sevens import BOOK
 
@@ -78,6 +79,7 @@ class Club:
             futures=league.futures,synced=ts,playbook=BOOK,gear=s.GEAR,packs=s.PACKS,packBands=s.PACK_BANDS,cosmetics=s.COSMETICS,pack=s.PACK_COST,kit=s.KIT_COST,start=s.START)
         self.catalog['sets']=sets_sevens.catalog(league)
         self.catalog['extraModes']=extra_modes.catalog(league)
+        self.catalog['showcase']=showcase.catalog(league)
         self.events={g['id']:g for g in league.board}
 
     async def refresh(self):
@@ -199,6 +201,7 @@ class Club:
     def state(self,db,token):
         s.settle_market(db)
         u=s.member(db,token) if token else None
+        if u:community.touch(self,u['id'])
         market=rows(db,"""SELECT l.id,l.seller,l.buyer,l.bid,l.buyout,l.ends,i.card,m.handle FROM listings l
                 JOIN inventory i ON i.id=l.asset JOIN members m ON m.id=l.seller
                 WHERE l.status='live' ORDER BY l.ends""")
@@ -208,7 +211,8 @@ class Club:
                    "SELECT owner,max(score) score FROM records WHERE mode=? GROUP BY owner")
             boards[key]=rows(db,"SELECT m.handle,m.plate,m.banner,m.kit,t.score FROM ("+inner+
                 ") t JOIN members m ON m.id=t.owner ORDER BY t.score DESC, m.handle LIMIT 20",*(() if key=='pick' else (key,)))
-        return dict(competitions=competition.status(db,u['id'] if u else None),me=self.store.profile(db,u['id'],self.admin(u)) if u else None,market=market,boards=boards,issued=s.issued(db),
+        return dict(island=island.board(db,u['id'] if u else None),identity=identity.get(db,u['id']) if u else None,
+                    competitions=competition.status(db,u['id'] if u else None,self.arena),me=self.store.profile(db,u['id'],self.admin(u)) if u else None,market=market,boards=boards,issued=s.issued(db),
                     locks=s.locks(db,self.league),now=now(),synced=self.synced,stale=now()-self.synced>900)
 
     async def serve(self,r):
@@ -254,7 +258,7 @@ class Club:
                     with self.store.transaction() as db:
                         u=s.member(db,token)
                         self.limit(('action',u['id']),60)
-                        if d.get('op') in ('tradeLookup','tradeOffer'):self.limit(('trade',u['id']),15)
+                        if d.get('op') in ('tradeLookup','tradeOffer','tradeCounter'):self.limit(('trade',u['id']),15)
                         nonce=d.get('nonce','')
                         require(isinstance(nonce,str) and re.fullmatch('[a-f0-9-]{20,70}',nonce))
                         if d.get('op')=='pack':
@@ -264,7 +268,9 @@ class Club:
                         require(db.execute('INSERT OR IGNORE INTO actions VALUES(?,?,?)',(u['id'],nonce,now())).rowcount,
                                 'Already submitted. Refresh to see the result.',409)
                         s.settle_market(db)
-                        result=self.store.action(db,u,d,self.league,self.admin(u))
+                        if d.get('op')=='clubhouse':result=community.action(db,u,d,self)
+                        elif d.get('op')=='identity':result=identity.save(db,u,d)
+                        else:result=self.store.action(db,u,d,self.league,self.admin(u))
                         out=dict(result=result,**self.state(db,token))
                 else:raise Problem('No action.',404)
             else:
@@ -280,6 +286,12 @@ class Club:
                     out=event
                 elif path=='state':
                     with self.store.transaction() as db:out=self.state(db,token)
+                elif path=='circuit':
+                    with self.store.transaction() as db:out=competition.circuit.status(db,s.member(db,token)['id'],self.arena)
+                elif path=='community':
+                    with self.store.transaction() as db:out=community.status(db,s.member(db,token),self)
+                elif path=='presence':
+                    with self.store.transaction() as db:out=community.presence(db,s.member(db,token),self)
                 elif path=='profile':
                     with self.store.transaction() as db:
                         m=one(db,'SELECT handle,plate,banner,kit,created,lineup,id FROM members WHERE handle=?',r.query.get('name',''))

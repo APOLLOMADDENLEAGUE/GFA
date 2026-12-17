@@ -10,12 +10,13 @@ import sys,json
 from pathlib import Path
 sys.path.insert(0,'bot')
 from club import load_local
+import showcase
 from extra_modes import catalog,draft_roster
 from sevens import BOOK
 league=load_local(Path('.'))
 menu=catalog(league)
 print(json.dumps(dict(
- L=dict(extraModes=menu,teams=league.teams,cards=league.cards,alltime=league.alltime,playbook=BOOK,gear={},current=league.current),
+ L=dict(extraModes=menu,showcase=showcase.catalog(league),showcases=league.showcases,teams=league.teams,cards=league.cards,alltime=league.alltime,playbook=BOOK,gear={},current=league.current),
  roster=draft_roster(league,menu['draft'],${seed},${JSON.stringify(picks)}))))
 `],{cwd:root,maxBuffer:8*1024*1024}));
 const store=()=>{const s=new Map();return {getItem:key=>s.get(key),setItem:(k,v)=>s.set(k,v),removeItem:k=>s.delete(k)}};
@@ -81,11 +82,11 @@ const context={
   team:k=>L.teams[k]||{name:"GFA"},esc:String,logo:String,opt:String,card:String,crypto:{getRandomValues:b=>{b[0]=seed;return b}},
   toast:assert.fail,Stadium:{uniform:()=>({}),banner:()=>noop,picture:noop,field:()=>({update:noop,stamp:noop})},
   sevensBroadcast:()=>({update:noop,spotlight:{observe:noop,desk:{interview:noop,portrait:noop}}}),
-  SevensVenues:{info:()=>({name:'Stadium'}),camera:()=>'',force:noop},
+  hasAbility:()=>false,SevensVenues:{picker:()=>'',info:()=>({name:'Stadium'}),camera:()=>'',force:noop},
   SevensExchange:{hidden:c=>c.drop==='winter',label:()=> 'Trades'},
   gameLink:(entry,message)=>link={entry,message,close:noop}
 };
-const game=vm.runInNewContext(['exchange.js','modes.js','coverage.js','match.js','sevens.js'].map(read).join('\n')+'\nSevens',context);
+const game=vm.runInNewContext(['exchange.js','modes.js','coverage.js','showcase.js','match.js','sevens.js'].map(read).join('\n')+'\nSevens',context);
 const act=(s,v='',html=shell.innerHTML)=>{
   assert(html.includes('data-s="'+s+'" data-v="'+v+'"'),'Missing '+s+'/'+v);
   events.click({target:{closest:()=>({dataset:{s,v}})}});
@@ -122,3 +123,28 @@ act('modes','gauntlet');act('modes','play');
 assert.equal(link.entry.continuation,'advance');
 act('exitmatch');choices();
 console.log('Mode switching, replay, next round, main menu re-entry, end exhibition and cancelled launch passed without reloading.');
+act('mode','showcase');
+for(const row of L.showcase){
+  if(!shell.innerHTML.includes('data-v="set/'+row.id+'"')){
+    const first=L.showcase.find(q=>q.group===row.group);
+    act('showcase','set/'+first.id);
+  }
+  act('showcase','set/'+row.id);
+  assert(shell.innerHTML.includes(row.name));
+}
+act('showcase','set/what-if');
+act('showcase','slot/4');act('showcase','slot/0');act('showcase','go');
+assert.equal(link.entry.feature,'what-if');
+assert.equal(link.entry.slots[0],'I:mvp');
+assert.equal(link.entry.slots[4],'I:csn');
+assert.equal(link.entry.paid,false);
+act('exitmatch');
+act('back');
+for(const mode of ['sudden','redzone','lock']){
+  act('mode','modes');act('format',mode);act('join','demo');
+  assert.equal(link.entry.rules,mode==='lock'?'':mode);
+  assert.equal(link.entry.lockSlot,mode==='lock'?1:null);
+  assert.equal(link.entry.paid,false);
+  act('exitmatch');
+}
+console.log('Showcase navigation, position swaps and free short formats checked.');

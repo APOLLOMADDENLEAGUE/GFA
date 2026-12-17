@@ -4,7 +4,7 @@ The league header links to /club/. GitHub Pages serves the HTML, CSS, player art
 
 ## Game connections
 
-The four games try the live socket first. If the first game or lobby frame has not arrived after four seconds, the client switches to HTTPS. Open `/club/?connection=https#sevens` to test that route directly. A retry uses the same entry identifier. Accepted account games resume without a second stake. The existing arena still owns the clock, lineup, controls and results.
+The games try the live socket first. If the first game or lobby frame has not arrived after four seconds, the client switches to HTTPS. Open `/club/?connection=https#sevens` to test that route directly. A retry uses the same entry identifier. Accepted account games resume without a second stake. The existing arena still owns the clock, lineup, controls and results.
 
 HTTPS clients post to `/club/link` for a temporary seat, then `/club/frame` for the newest snapshot and `/club/input` for ordered controls. Seat keys stay in memory and out of URLs. Idle seats expire after six seconds, followed by the usual reconnect grace period. Run `node scripts/verify-game-link.cjs` for deterministic tests of stalled upgrades and fallback behavior.
 
@@ -30,7 +30,7 @@ Open /club/#sevens for the game menu. Exhibitions use temporary rosters without 
 
 A coach can offer 1–5 unbound, unlisted bench cards on each side by exact username. Offers expire after 24 hours. Acceptance rechecks the copies and transfers both sides in the same transaction. A card moving to a lineup, listing, trade or set invalidates other offers. Equipment remains with the coach.
 
-Each of the six Season I sets uses the December 16 roster including substitutes. Each coach can turn in a full set of eligible base cards once for its special edition. Consumed copies remain in inventory history with bound=2. Game Day base draws cover 55–74 OVR so every required player can drop.
+Each of the 16 Season I sets uses the December 16 roster including substitutes. Each coach can turn in a full set of eligible base cards once for its special edition. Consumed copies remain in inventory history with bound=2. Game Day base draws cover 55–74 OVR so every required player can drop.
 
 The selected defender moves only on user input. Playbooks can save up to 24 defenses per device, with assignments for each defender. When the offense locks first, the game clock stops until the defense selects a call or the play clock expires. A late lock gives the defense at least three seconds.
 
@@ -38,7 +38,7 @@ Block duration depends on blocking skill and defensive rating. AI and manual rus
 
 All special cards and base cards rated at least 96 OVR when the game starts can earn abilities in their assigned lineup position. The X under each eligible player is silver by default, gold when ready and glowing white during the effect. Both teams see the markers. Each player can activate each ability once per match. Cannon follows three completions, Phantom follows 20 positive QB rush yards, High Point follows two receptions and Surge follows a lineman’s sack. Progress is visible in the pause menu. Conversions and returns do not add to offensive yardage or consume abilities.
 
-Sevens protocol version 11 requires refreshed clients for matchmaking and packs. Signature powers override a standard ability by position. The visible effects and usage counts come from the server. Solo games support pause and slower aiming. Live routes are private to the offense. The device-local playbook stores up to 24 plays and imports the previous slot. GFA2 codes share names, formation, play and route offsets only. The server validates movement, throws, coverage and routes. Games close after 45 minutes. Season mode uses 15 regular games and an eight-win playoff threshold. All-time rosters use linked editions, with reserves for short rosters. Five historical teams have no player links and appear only in the uniform shop. Player art falls back to team marks. Uniform designs use team colors.
+Sevens protocol version 12 requires refreshed clients for matchmaking and packs. Signature powers override a standard ability by position. The visible effects and usage counts come from the server. Solo games support pause and slower aiming. Live routes are private to the offense. The device-local playbook stores up to 24 plays and imports the previous slot. GFA2 codes share names, formation, play and route offsets only. The server validates movement, throws, coverage and routes. Games close after 45 minutes. Season mode uses 15 regular games and an eight-win playoff threshold. All-time rosters use linked editions, with reserves for short rosters. Five historical teams have no player links and appear only in the uniform shop. Player art falls back to team marks. Uniform designs use team colors.
 
 Open `/club/#dash`, `/club/#kick` or `/club/#read` for the arcade. Visitors can practice without a record, coins or account. Signed-in players can play solo, enter a quick match or share a private room code. Both players must choose the same game and entry. Free play rewards are capped at 300 per day across all games. Optional 25-coin challenges pay 50 total to the winner and return both entries on an online tie. The solo challenge limit is 12 per day.
 
@@ -47,6 +47,18 @@ Open `/club/#dash`, `/club/#kick` or `/club/#read` for the arcade. Visitors can 
 - Pocket Read uses five timed passing plays. Select a lane or press 1–3 when a defender pulls away. Faster completions earn more points. Score 225 to win solo.
 
 The server runs a shared clock, selects the same conditions for both players, measures kick power and only discloses the open receiver when coverage breaks. Kicking and passing clients send `arcade: 2` when joining.
+
+## Sevens 3.0
+
+Keep the bot and Club assets on the same protocol. This release uses the existing card catalog. Official league feeds remain read-only to the game. XP, trophies, personal copy statistics, friendships, event standings and uniform designs are Club data. Playing cannot raise a card rating.
+
+- The Island is free. Guest practice, private rooms and a separate 1v1 ladder use an AI passer and five routes per side.
+- Play Now and Online support position lock, Sudden Death and Red Zone Royale. Private hosts can enable offside and pass interference. Short formats have no entry fees.
+- Showcase uses published players for free exhibitions. Weekly and single-game lineups use valid Season I logs. What If allows slot swaps within its seven. Archive awards are displayed only where player identities match.
+- Competitions includes a Friday–Sunday Eastern league with 15 games, King of the Hill, matching play-coin stakes, loan drafts, salary cap and live 8- or 16-coach brackets. Both coaches must confirm matching stakes. Unmatched searches cost nothing.
+- Clubhouse includes friend invitations, opt-in public games and spectators, challenges, a free pass, trophies and personal stats. Commissioner challenge controls require the existing Discord admin sign-in.
+- Trade Block, counteroffers, wishlist alerts, locks and copy history are in Club. Duplicate exchanges use the existing packs. The master set checks all 16 prior claims, including those made before this release.
+- Team Studio controls the crest, colors, field branding and celebrations. My Replays stores saved plays on the current browser. Video export and native sharing depend on browser support.
 
 ## Sevens 2.0
 

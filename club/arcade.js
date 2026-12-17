@@ -298,6 +298,7 @@ const Arcade=(()=>{
 function resumeGame(){
   const id=sessionStorage.getItem('gfa-active');
   if(id==='seven')Sevens.open('resume');
+  else if(id==='island')Sevens.open('islandResume');
   else if(Arcade.valid(id))Arcade.open(id,true);
   else sessionStorage.removeItem('gfa-active');
 }

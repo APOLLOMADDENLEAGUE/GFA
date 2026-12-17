@@ -1,7 +1,10 @@
 'use strict';
 // Each clock, roster index, toss result and halftime vote comes from the match.
 function sevensBroadcast(panel,sides,B,volume,audioContext){
-  const name=i=>esc(sides[i].name),face=v=>v==='heads'?'Heads':'Tails';
+  const name=i=>esc(sides[i].identity?.name||sides[i].name),face=v=>v==='heads'?'Heads':'Tails';
+  const badge=i=>sides[i].identity&&typeof SevensIdentity!=='undefined'?
+    SevensIdentity.badge(sides[i].identity):logo(sides[i].team);
+  const color=i=>sides[i].identity?.color||team(sides[i].team).color;
   const venue=window.SevensVenues?.current()||'classic',info=window.SevensVenues?.info();
   if(info)panel.style.setProperty('--location','url("'+info.src+'")');
   const hosts=['Marrero','Aidan'],pictures=hosts.map(person=>'art/venues/'+person.toLowerCase()+'.webp?v=1');
@@ -13,7 +16,8 @@ function sevensBroadcast(panel,sides,B,volume,audioContext){
   const outfits=sides.map((s,i)=>s.cards.map((k,j)=>{
     const p=L.cards[k];
     const u=Stadium.uniform(s.team,i?!sides[0].away:!!s.away,s.gear[j],p.num||[7,11,88,81,72,55,74][j],p.ovr,p.foil,p);
-    return s.neon?SevensModes.kit(u,s.neon):u;
+    return s.neon?SevensModes.kit(u,s.neon):s.identity&&typeof SevensIdentity!=='undefined'?
+      SevensIdentity.dress(u,s.identity,i?!sides[0].away:!!s.away):u;
   }));
   const spotlight=SevensSpotlight.create(sides,outfits,volume,audioContext);
   const guest=g=>g.party&&!g.party.captain;
@@ -27,7 +31,7 @@ function sevensBroadcast(panel,sides,B,volume,audioContext){
         <div><b>${p.ovr} <small>${esc(p.pos)}</small></b><canvas width="152" height="152" aria-hidden="true"></canvas></div>
         <strong>${copy}</strong><span>${edition}</span></div>`;
     });
-    return `<section style="--stripe:${team(sides[i].team).color}"><header>${logo(sides[i].team)}<span>${name(i)}</span>${i===g.side&&!g.party?.watch?'<small>YOU</small>':''}</header>
+    return `<section style="--stripe:${color(i)}"><header>${badge(i)}<span>${name(i)}</span>${i===g.side&&!g.party?.watch?'<small>YOU</small>':''}</header>
       <div class="sv-top-three">${cards.join('')}</div></section>`;
   }
   function ceremony(g){
@@ -142,8 +146,8 @@ function sevensBroadcast(panel,sides,B,volume,audioContext){
   }
   function desk(g){
     const lines=report(g);
-    const scoreboard=sides.map((side,i)=>`<div style="--stripe:${team(side.team).color}">
-        ${logo(side.team)}<span>${name(i)}</span><b>${g.score[i]}</b></div>`);
+    const scoreboard=sides.map((side,i)=>`<div style="--stripe:${color(i)}">
+        ${badge(i)}<span>${name(i)}</span><b>${g.score[i]}</b></div>`);
     const stat=(title,a,b)=>`<span><b>${a}</b>${title}<b>${b}</b></span>`;
     return `<div class="sv-studio">${masthead('HALFTIME')}
       <div class="sv-tvscore">${scoreboard.join('')}</div>

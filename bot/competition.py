@@ -4,6 +4,7 @@ import random
 
 from club_league import EAST
 import club_store as store
+import circuit
 
 VENUES=dict(classic=0,moon=0,reef=0,backyard=300,tokyo=600,valhalla=700,underworld=800,void=900,gfa=1000)
 RANKS=('Bronze','Silver','Gold','Platinum','Diamond','Champion')
@@ -27,6 +28,8 @@ CREATE TABLE IF NOT EXISTS match_receipts(
 CREATE INDEX IF NOT EXISTS recent_date ON match_receipts(played);
 CREATE INDEX IF NOT EXISTS recent_rivals ON match_receipts(a,b,played);
 """
+SCHEMA += circuit.SCHEMA
+
 def local_day():
     return datetime.fromtimestamp(store.now(),EAST).date()
 
@@ -63,7 +66,7 @@ def ladder(db,user,s):
     row=store.one(db,'SELECT rating,wins,losses FROM standings WHERE season=? AND owner=?',s,user)
     return dict(row) if row else dict(rating=250,wins=0,losses=0)
 
-def status(db,user):
+def status(db,user,arena=None):
     day=local_day()
     s=season(day)
     record=ladder(db,user,s)
@@ -83,7 +86,7 @@ def status(db,user):
     event.update(active=day.month==12 and day.day<=25,day=day.day if day.month==12 else 0,
                  claimable=day.month==12 or day.month==1 and day.day<=7,total=total,goal=EVENT_GOAL,
                  year=year,board=top,price=PRICE,sealed=day<REVEAL,cards=() if day<REVEAL else WINTER,claims=[x.split(':')[-1] for x in claims])
-    return dict(ranked=record,winter=event)
+    return dict(ranked=record,winter=event,circuit=circuit.status(db,user,arena))
 
 def claim(db,user,key):
     store.require(grant(db,user,key),'Already collected.',409)
@@ -165,6 +168,7 @@ def find(games,sockets,side,kind,clock):
 
 def record(db,match,forfeit,refund):
     """Only settle results from the running match in the pending-entry transaction."""
+    if match.kind=='circuit':return circuit.record(db,match,forfeit,refund)
     notes=['','']
     if refund or match.mode!='seven' or match.demo:return notes
     if match.kind not in ('ranked','winter','quick','season'):return notes
@@ -183,7 +187,9 @@ def record(db,match,forfeit,refund):
                          lo,hi,stamp-3600)[0]>=3
         if not db.execute('INSERT OR IGNORE INTO match_receipts VALUES(?,?,?,?,?)',(key,s,lo,hi,stamp)).rowcount:return notes
         db.execute('DELETE FROM match_receipts WHERE played<?',(stamp-86400,))
-        if repeat:return ['Practice result • Three ranked or event meetings per hour per pair']*2
+        if repeat:
+            match.practice=True
+            return ['Practice result • Three ranked or event meetings per hour per pair']*2
     played=forfeit is None and sum(match.moves)>0
     if match.kind=='ranked' and match.winner is not None:
         ratings=[side['rating'] for side in match.sides]

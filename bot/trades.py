@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS trade_offers(
  expires INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
  CHECK(sender <> recipient),
  CHECK(status IN ('pending','accepted','declined','cancelled','expired','unavailable')));
+CREATE TABLE IF NOT EXISTS counteroffers(
+ offer INTEGER PRIMARY KEY REFERENCES trade_offers, original INTEGER UNIQUE NOT NULL REFERENCES trade_offers);
 CREATE INDEX IF NOT EXISTS trade_sent ON trade_offers(sender,recipient,created);
 CREATE INDEX IF NOT EXISTS trade_received ON trade_offers(recipient,id);
 CREATE UNIQUE INDEX IF NOT EXISTS trade_pair ON trade_offers(sender,recipient) WHERE status='pending';
@@ -63,8 +65,11 @@ def terms(db,offers):
 def inbox(db,user):
     """All open offers plus the most recent closed trades. Private profile only."""
     expire(db,store.now())
-    offers=rows(db,'''SELECT o.id, a.handle AS "from", b.handle AS "to", o.created,o.expires,o.status
+    offers=rows(db,'''SELECT o.id, a.handle AS "from", b.handle AS "to", o.created,o.expires,
+        CASE WHEN replaced.offer IS NULL THEN o.status ELSE 'countered' END AS status,
+        link.original AS counterTo
         FROM trade_offers o JOIN members a ON a.id=o.sender JOIN members b ON b.id=o.recipient
+        LEFT JOIN counteroffers link ON link.offer=o.id LEFT JOIN counteroffers replaced ON replaced.original=o.id
         WHERE o.sender=? OR o.recipient=?
         ORDER BY (o.status='pending') DESC, o.id DESC LIMIT ?''',user,user,MAX_SENT+MAX_RECEIVED+HISTORY)
     offers=offers[:HISTORY+sum(o['status']=='pending' for o in offers)]
@@ -77,6 +82,7 @@ def eligible(db,user,league):
     """Return only handles' exchangeable card IDs and editions, never full profiles."""
     lineup=set(json.loads(one(db,'SELECT lineup FROM members WHERE id=?',user)[0]))
     cards=rows(db,"""SELECT id,card FROM inventory i WHERE owner=? AND bound=0
+        AND NOT EXISTS (SELECT 1 FROM card_locks WHERE asset=i.id)
         AND NOT EXISTS (SELECT 1 FROM listings WHERE asset=i.id AND status='live') ORDER BY id""",user)
     return [c for c in cards if c['id'] not in lineup and c['card'] in league.cards
             and not competition.sealed(c['card'])]
@@ -137,11 +143,18 @@ def action(db,u,data,league):
             return dict(handle=partner['handle'],cards=eligible(db,partner['id'],league))
         return propose(db,user,partner['id'],data,league,stamp)
 
-    require(op in ('tradeAccept','tradeDecline','tradeCancel'))
+    require(op in ('tradeAccept','tradeDecline','tradeCancel','tradeCounter'))
     offer=integer(data.get('id'))
     row=one(db,"SELECT sender,recipient FROM trade_offers WHERE id=? AND status='pending' AND expires>?",offer,stamp)
     require(row and user==row['sender' if op=='tradeCancel' else 'recipient'],
             'This trade is no longer available. Refresh your inbox.',409)
+    if op=='tradeCounter':
+        # The existing status constraint is preserved for upgraded databases.
+        # Neither side moves until the original sender accepts the new terms.
+        reply = propose(db,user,row['sender'],data,league,stamp)
+        db.execute('INSERT INTO counteroffers VALUES(?,?)',(reply['id'],offer))
+        db.execute("UPDATE trade_offers SET status='declined' WHERE id=?",(offer,))
+        return reply
     if op!='tradeAccept':
         status='cancelled' if op=='tradeCancel' else 'declined'
         db.execute('UPDATE trade_offers SET status=? WHERE id=?',(status,offer))

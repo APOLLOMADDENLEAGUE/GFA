@@ -165,7 +165,7 @@
 
 /* The recording surface needs a real CSS size so field framing works.
    Keep it out of keyboard order, the visual viewport and the normal flow. */
-#sevens canvas.sv-offscreen-film{
+#sevens canvas.sv-offscreen-film,#modal canvas.sv-offscreen-film{
   position:fixed;left:-3000px;top:0;pointer-events:none;opacity:0;
   width:var(--film-width);height:calc(var(--film-width) * .5625);border:0;border-radius:0;max-width:none
 }

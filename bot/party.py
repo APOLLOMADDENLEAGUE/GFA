@@ -193,6 +193,8 @@ class Party:
                 cards=[c['id'] for c in self.lineup(s)],
                 names=[self.members[self.seats[s,j]]['name'] if (s,j) in self.seats else None for j in range(7)]))
         return dict(type='wait',mode='seven',party=True,size=self.size,teams=teams,seat=pos,host=uid==self.host,queued=bool(self.queued),
+                    reserved=bool(getattr(self,'invitee',None)),declined=bool(getattr(self,'declined',False)),
+                    listed=getattr(self,'listed_by',None)==self.host,
                     watch=self.watchcode,code=self.code if pos else '',viewers=len(self.members)-len(self.seats),
                     choices=[c['id'] for c in self.members[uid]['players']] if pos else [],
                     chosen=self.chosen[uid]['id'] if uid in self.chosen else '',message=self.notice.get(uid,''))
@@ -233,6 +235,9 @@ class Party:
                 return
             self.launch(arena)
         elif op=='searchParty' and self.host==uid:
+            if getattr(self, 'invitee', None) or getattr(self, 'listed_by', None):
+                self.notice[uid]='This room is reserved. Use Online → Party football for matchmaking.'
+                return
             if self.queued:
                 self.queued=None
             elif self.count(0)!=self.size or self.count(1) or any(u not in arena.sockets for u in self.seats.values()):
@@ -261,6 +266,7 @@ class Party:
     def launch(self,arena):
         self.queued=None
         self.sides=[dict(self.members[self.seats[t,0]],players=self.lineup(t),lockedSlots=True) for t in (0,1)]
+        self.card_owners={seat:self.members[uid] for seat,uid in self.seats.items() if uid in self.chosen}
         self.seven=PartySeven(self.sides,self.seats)
         self.started=time.monotonic()
         self.playing=True
@@ -286,13 +292,13 @@ class Party:
                           engaged=not atk and g.engaged(slot) and g.stage=='live',spent=not atk and slot in g.moves)
             if i:output.update(canTimeout=False,caster=None,hexPick=None)
         else:
-            output.update(routes=[],abilities=[],eligible=[],play=None,call=None,jobs=None,plan=None,waitDefense=False,hexPick=None,caster=None,selected=None,
+            output.update(routes=[],abilities=[],eligible=[],play=None,call=None,jobs=None,disguise=None,plan=None,waitDefense=False,hexPick=None,caster=None,selected=None,
                           depth=None,shade=None,approach='auto',ready=False,tempo=False,canDash=False,canTimeout=False,
                           meter=None,foot=None,onside=False,lane=1)
             if output.get('contact'):
                 output['contact']=dict(output['contact'],arc=g.arc if g.ball else None,pitch=None,ready=False)
         if initial:
-            output['sides']=[dict(name=t['name'],team=t['team'],away=t['away'],
+            output['sides']=[dict(name=t['name'],team=t['team'],away=t['away'],identity=t.get('identity'),
                 cards=[c['id'] for c in t['players']],gear=[c.get('gear',{}) for c in t['players']]) for t in self.sides]
         return output
 
@@ -334,10 +340,15 @@ class Party:
                 if self.playing:
                     self.seven.vectors.pop(replacement,None)
                     self.seven.revision+=1
-                if not s:self.host=promoted
+                if not s:
+                    self.host=promoted
+                    self.listed_by=None
             elif self.playing or not s:self.finish(arena,'A team left the party.')
 
     def finish(self,arena,reason=''):
+        if not reason and self.playing:
+            import community
+            community.party_result(self, arena)
         self.done=True
         for uid in list(self.members):
             if self.playing:
@@ -345,7 +356,8 @@ class Party:
                 pos=self.position(uid)
                 tie=g.score[0]==g.score[1]
                 title='Party ended' if reason else 'Final' if not pos else 'Draw' if tie else 'Victory' if g.score[pos[0]]>g.score[1-pos[0]] else 'Defeat'
-                msg=dict(type='end',mode='seven',title=title,earned=0,detail=reason or 'Private party • Free play',
+                label='Public party' if getattr(self,'listed_by',None) else 'Private party'
+                msg=dict(type='end',mode='seven',title=title,earned=0,detail=reason or label+' • Free play',
                          score=g.score,stats=g.stats,scoring=g.scoring,analytics=g.analytics)
             else:msg=dict(type='error',message=reason or 'This party closed.')
             self.discard(arena,uid)

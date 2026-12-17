@@ -1,0 +1,56 @@
+/* Online competitions */
+#sv-circuit .ct-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+#sv-circuit .ct-tabs button{padding:10px 6px;font-size:clamp(16px,1.58vw,19px);min-height:48px}
+.ct-tools{display:flex;align-items:center;justify-content:space-between;margin:7px 0}
+.ct-tools small,.ct-line small,.ct-pairing small{font:800 15px var(--title);letter-spacing:.06em;color:var(--ice);text-transform:uppercase}
+#sv-circuit .sv-box{width:100%;max-width:none;min-width:0;margin:0 0 16px}
+#sv-circuit .sv-pair .sv-box{margin:0}
+#sv-circuit .sv-contender{margin-bottom:16px;background-image:linear-gradient(100deg,#081128fa 12%,#0b163bdc 52%,#080e2b41),var(--arena,url(art/venues/classic.webp))}
+#sv-circuit .sv-contender>div{min-width:0}
+#sv-circuit .sv-contender h2{font-size:clamp(35px,5.7vw,74px);overflow-wrap:anywhere}
+#sv-circuit .sv-contender p{max-width:48ch;color:#edf6ff}
+#sv-circuit .sv-contender .sv-row{margin-bottom:0}
+#sv-circuit .sv-level{grid-template-columns:minmax(0,1fr) auto auto;gap:12px;overflow-wrap:anywhere}
+#sv-circuit .sv-level:has(>small){grid-template-columns:auto minmax(0,1fr) auto}
+#sv-circuit input,#sv-circuit select{font-size:16px;max-width:100%;min-width:0;color:#f3f9ff;background:#0c1831;border:1px solid #586f95;border-radius:6px;padding:10px 12px}
+#sv-circuit .sv-row input{flex:2}
+#sv-circuit #ct-rival{display:block;width:min(480px,100%);margin-top:8px}
+#sv-circuit .ct-hill{--arena:url(art/venues/moon.webp)}
+#sv-circuit .ct-cup{--arena:url(art/venues/gfa.webp)}
+#sv-circuit .ct-draft{--arena:url(art/venues/tokyo.webp)}
+#sv-circuit .ct-cap{--arena:url(art/venues/backyard.webp)}
+#sv-circuit .ct-wager{--arena:url(art/venues/underworld.webp)}
+.ct-picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:650px;margin:0 auto}
+.ct-picks>div{display:flex;flex-direction:column;gap:10px}
+.ct-picks .card{width:100%}
+#sv-circuit .ct-picks button[data-s]{flex:1;padding:12px 5px;overflow-wrap:anywhere}
+.ct-line,.ct-seeds{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+.ct-line>div,.ct-seeds span{display:grid;align-content:center;gap:5px;text-align:center;padding:12px 4px;border-radius:5px;background:#091532;overflow-wrap:anywhere}
+.ct-line .next{outline:1px solid var(--gold)}
+.ct-seeds{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.ct-cap-picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.ct-cap-picks label{display:flex;align-items:center;gap:10px;min-width:0;font:800 20px var(--title);color:var(--ice)}
+.ct-cap-picks select{flex:1}
+.ct-tree{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x proximity;padding:0 0 12px}
+.ct-tree>section{display:flex;flex:1 0 220px;flex-direction:column;gap:8px;scroll-snap-align:start}
+.ct-tree h3{margin:0;color:#baccee}
+.ct-tree>section>div{flex:1;display:flex;flex-direction:column;gap:8px;justify-content:space-around}
+.ct-pairing{background:#14284b;border:1px solid #344e83;padding:10px 12px;border-radius:6px}
+.ct-pairing.mine{border-color:var(--gold);background:linear-gradient(140deg,#353550,#171c36)}
+.ct-pairing>div{display:flex;justify-content:space-between;gap:6px;padding:3px 0}
+.ct-pairing b{overflow-wrap:anywhere;font-size:14px}
+.ct-pairing .won{color:var(--gold)}
+.ct-pairing small{display:block;border-top:1px solid #40557e;margin-top:6px;padding-top:7px;font-size:13px}
+@media(max-width:850px){
+  #sv-circuit .ct-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #sv-circuit .sv-pair,.ct-cap-picks{grid-template-columns:1fr}
+  .ct-line{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #sv-circuit .sv-contender{background-image:linear-gradient(100deg,#081128fa,#0b163bbb),var(--arena,url(art/venues/classic.webp))}
+}
+@media(max-width:540px){
+  #sv-circuit .ct-tabs{gap:6px}
+  #sv-circuit .ct-tabs button{font-size:16px;padding:7px 3px}
+  #sv-circuit .ct-picks{gap:5px;margin-inline:-6px}
+  #sv-circuit .ct-picks button[data-s]{font-size:15px}
+  .ct-line{font-size:13px}
+}

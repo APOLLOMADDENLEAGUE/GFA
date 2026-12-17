@@ -49,7 +49,7 @@ class CollectionTests(unittest.TestCase):
         return self.act('redeemSet', id=team, assets=assets, **extra)
 
     def test_all_sets_obtainable_and_one_prize_each(self):
-        self.assertEqual(len(self.book), 6)
+        self.assertEqual(len(self.book), 16)
         self.assertEqual(self.book['fang']['reward'], 'legend:scrim')
         original = self.profile()
         for team, entry in self.book.items():
@@ -81,7 +81,7 @@ class CollectionTests(unittest.TestCase):
         del fixture.cards['I:death']
         self.assertNotIn('fang', [s['team'] for s in sets.catalog(fixture)])
         del fixture.cards['legend:banned']
-        self.assertEqual(len(sets.catalog(fixture)), 4)
+        self.assertEqual(len(sets.catalog(fixture)), 14)
 
     def test_select_exact_copies_clear_equipment_keep_unlocks(self):
         selected = self.copies()

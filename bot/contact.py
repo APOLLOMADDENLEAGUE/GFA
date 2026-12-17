@@ -3,6 +3,7 @@
 The motion samples are taken across a single simulation tick. No client supplies
 velocity, tackle outcomes, ball coordinates for laterals, or action timestamps.
 """
+from sevens_stats import credit
 from math import dist, hypot
 from club_league import clamp
 
@@ -62,7 +63,10 @@ class Contact:
     def interception(self,k,point,note='Intercepted!'):
         s=1-self.attack
         self.celebrate=[s,k,'PICK']
-        if not self.trying:self.stats[s]['picks']+=1
+        if not self.trying:
+            self.stats[s]['picks']+=1
+            credit(self,s,k,'int')
+            credit(self,self.attack,0,'passINT')
         self.earn(s,k,'Lockout')
         self.earn(s,k,'Rune Prison')
         return self.end(note,turn=20 if point[0]>=100 else 100-point[0])
@@ -246,14 +250,14 @@ class Contact:
                 if (self.trapped(i) if offense else self.bound[s]==i or self.t<self.stunned.get(i,-1)):continue
                 if offense and i==self.runner and not landed:continue
                 q=team[i]
-                manual=not offense and self.human_defender(i)
+                speed=7.1+.105*(self.cards[s][i]['speed']-55)
+                manual=self.locks[s]==i if offense else self.human_defender(i)
                 if manual:
-                    vx,vy=self.defender_input(i)
+                    vx,vy=self.sticks[s] if offense else self.defender_input(i)
                     q[0]=clamp(q[0]+vx*speed*dt,-9,108)
                     q[1]=clamp(q[1]+vy*speed*dt,0,50)
                 gap=dist(q,p)
                 # Resolve by time to ball, not iteration order.
-                speed=7.1+.105*(self.cards[s][i]['speed']-55)
                 reach=1.32 if landed else .87
                 if landed or (pitch and not offense and elapsed>=.08):
                     if gap<reach+(0 if manual else speed*dt):

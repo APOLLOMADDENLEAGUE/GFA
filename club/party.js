@@ -37,12 +37,15 @@ const SevensParty=(()=>{
     const code=(label,value)=>`<div><small>${label}</small><strong>${esc(value)}</strong>${B('copy','Copy',value,'sv-plain')}</div>`;
     const status=m.queued?`Looking for another ${m.size}v${m.size} party…`:m.host?'':'Waiting for the host to start…';
     const action=!m.host?'':m.teams[1].names[0]?B('launch','Take the field →','','sv-main')
+      :m.declined?'<strong>Invitation declined. Leave to invite another friend.</strong>'
+      :m.reserved?'<strong>Invite sent • Waiting for your friend…</strong>'
+      :m.listed?'<strong>Public lobby • Waiting for the away captain…</strong>'
       :m.teams[0].names.filter(Boolean).length===m.size?B('searchParty',m.queued?'Cancel search':'Find another party →','','sv-main')
       :'<strong>Invite a rival to Away or fill Home to find another party.</strong>';
     root.innerHTML=`<div class="sv-center sv-lobby"><section class="sv-box">
       <header><div><small>GFA SEVENS　/　${m.size}v${m.size}</small><h2>${m.seat?'Party lobby':'Spectator seats'}</h2></div>${B('exitmatch','Leave','','sv-plain')}</header>
       <div class="sv-party-links">${m.code?code('Players',m.code):''}${code('Watch only',m.watch)}</div>
-      <p>${m.seat?'Send the player code with your side. The first player on each side is captain.':'You can watch both teams. Play calls stay private.'}　•　${m.viewers} watching</p>
+      <p>${!m.seat?'You can watch both teams. Play calls stay private.':m.reserved?'The away seat is reserved for the invited friend.':m.listed?'Clubhouse visitors can join either side or watch.':'Send the player code with your side. The first player on each side is captain.'}　•　${m.viewers} watching</p>
       <div class="sv-crews">${m.teams.map(team).join('')}</div>
       ${m.seat&&!m.queued?`<label>Your card　/　${roles[slot]}<select id="sv-party-player">${opt(-1,'Use team lineup',!m.chosen)}${m.choices.map((id,j)=>{
         const c=L.cards[id];

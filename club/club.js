@@ -149,12 +149,12 @@ async function discord(){
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
   location.assign(API+'discord?challenge='+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''));
 }
-const SEVENS_VERSION=11;
+const SEVENS_VERSION=12;
 function requireRefresh(){
   if(document.querySelector('dialog.sv-reload'))return;
   const notice=document.createElement('dialog');
   notice.className='sv-reload';
-  notice.innerHTML='<h2>Game update ready</h2><p>Refresh GFA Club for trades, collection sets and new defensive controls.</p><button class="primary full">Refresh now</button>';
+  notice.innerHTML='<h2>Game update ready</h2><p>Refresh GFA Club to load Sevens 3.0, The Island and the new competitions.</p><button class="primary full">Refresh now</button>';
   notice.oncancel=e=>e.preventDefault();
   notice.querySelector('button').onclick=()=>{
     const url=new URL(location.href);url.searchParams.set('v',Date.now());location.replace(url.href);
@@ -340,7 +340,9 @@ function inspect(id,instance){
   ${c.power?`<p>Throw power <b>${c.power}</b> · ${Math.round(30+(c.power-55)*.68)} yd range · QB skill <b>${c.skill}</b></p>`:''}
   ${c.signature?powerInfo(c):hasAbility(c)?'<p><i class="sv-x" aria-hidden="true"></i> This card can earn abilities in Sevens. The ability depends on the position played.</p>':''}
   <p>${c.edition?(c.ovr>=99&&c.gp?'Limited '+c.ovr+' edition • Stats show the historical basis.':'Event edition • Fixed ratings. This card is separate from the live season.'):'Season totals count for 70% after adjusting for schedule length, per-game performance for 30%. Each game earns up to one sixth of the boost above 55. One game caps at 62 OVR. Role skill counts for 72%, defense for 16% and speed for 12%. Season I updates with official results.'}</p>
-  ${a?(me.lineup.includes(a.id)?btn('swap','Swap this player',a.id,'primary full'):a.listing?'On the auction block':a.bound?'Starter · Stays in your collection':btn('list','List for auction',a.id,'primary full')):''}`,'sv-inspect');
+  ${a?SevensCommunity.cardStats(a):''}
+  ${SevensExchange.tools(id,a)}
+  ${a?(me.lineup.includes(a.id)?btn('swap','Swap this player',a.id,'primary full'):a.listing?'On the auction block':a.bound?'Starter · Stays in your collection':a.locked?'Locked · Unlock to list':btn('list','List for auction',a.id,'primary full')):''}`,'sv-inspect');
   wireCard(c,instance);
 }
 function jersey(id,away){
@@ -360,6 +362,7 @@ function starter(){
 function reveal(cards,starter=false){
   dialog(starter?'Your first seven':'Pack opened',`<div class="cards reveal">${cards.map(k=>card(k)).join('')}</div>
     ${btn('go','View my team','squad','primary full')}`,'wide');
+  if(typeof SevensIdentity!=='undefined')SevensIdentity.reveal(cards);
 }
 function profileBanner(m){
   const bg=m.banner.slice(3),plate=m.plate.slice(6);
@@ -457,6 +460,7 @@ function openPack(tier){
         <div class="pack-burst" aria-hidden="true">${wrapper(tier)}</div>
         <div class="cards pack-pulls">${cards.map(key=>card(key)).join('')}</div></div>
         <div class="row"><span>Added to your collection</span>${btn('go','View my team','squad','primary')}</div>`,'wide');
+      if(typeof SevensIdentity!=='undefined')SevensIdentity.reveal(cards);
     }catch(e){button.disabled=false;toast(e.message)}
   };
 }
@@ -476,7 +480,7 @@ function market(){
   return `<div class="row"><h1>Auctions</h1>${btn('reload','Refresh')}</div>
     <p>Winning bids are held until the timer ends. An outbid returns your coins immediately. Sellers keep the entire winning bid.</p>
     <div class="actions">${btn('sell','List a card','','primary')+btn('go',SevensExchange.label(),'trades')+btn('go','Collection sets','sets')+btn('go','View packs','shopPacks')}</div>
-    ${k?`<div class="row"><h2>${esc(L.cards[k]?.name)} · Season I</h2>${btn('ex-all','Show all auctions')}</div>`:''}
+    ${k?`<div class="row"><h2>${esc(L.cards[k]?.name)}</h2>${btn('ex-all','Show all auctions')}</div>`:''}
     <div class="shop market">${list.map(x=>{
       const own=x.seller===me?.id;
       return `<article class="panel">${card(x.card)}<div><b>${esc(L.cards[x.card]?.name)}</b>
@@ -485,7 +489,7 @@ function market(){
     }).join('')}</div>${list.length?'':'<div class="empty">No live auctions. You can list any tradable card on your bench.</div>'}`;
 }
 function sell(){
-  const eligible=me.inventory.filter(x=>!x.bound&&!x.listing&&!me.lineup.includes(x.id)&&!SevensExchange.hidden(L.cards[x.card]));
+  const eligible=me.inventory.filter(x=>!x.bound&&!x.locked&&!x.listing&&!me.lineup.includes(x.id)&&!SevensExchange.hidden(L.cards[x.card]));
   dialog('Choose a bench card',eligible.length?`<div class="cards">${eligible.map(x=>card(x.card,'list',x.id)).join('')}</div>`:`<p>Open a pack or move a tradable card to the bench first.</p>${btn('go','My team','squad','primary')}`,'wide');
 }
 function saleForm(id){
@@ -522,7 +526,7 @@ function go(dest){
 }
 function render(){
   $('nav').innerHTML=Object.entries(pages).map(([k,v])=>`<a href="#${k}" data-a="go" data-v="${k}" ${route===k?'aria-current="page"':''}>${v}</a>`).join('');
-  $('#user').innerHTML=me?btn('go',coins(me.balance)+'<b class="initial">'+esc(me.handle[0].toUpperCase())+'</b>','profile','balance'):
+  $('#user').innerHTML=me?SevensExchange.alerts()+btn('go',coins(me.balance)+'<b class="initial">'+esc(me.handle[0].toUpperCase())+'</b>','profile','balance'):
       btn('signin','Sign in','login','text')+btn('signin','Join free','signup','primary');
   main.innerHTML=({play:lobby,squad,picks,market,shop,profile})[route]();
   if(route==='play')Arcade.posters();
@@ -532,7 +536,8 @@ function rules(){
   dialog('How the club works',`<h3>One profile per person</h3><p>Anyone can join, including GFA players. You may pick your own games. Coins are earned here and have no cash value. No deposits, withdrawals, outside sales, automation or alternate-account farming.</p>
   <h3>Arcade</h3><p>Free games earn up to 300 coins each day. A 25-coin challenge pays 50 total for a win. You can enter up to 12 solo challenges per day. Tied online games return both entries. Leaving a started match forfeits it. Reconnect within 15 seconds if disconnected. Server restarts return open entries.</p>
   <h3>League picks</h3><p>1–1,000 coins per ticket. Up to six legs and 300× total return. Missing appearances, unavailable stats, pushes and void games remove that leg. A fully void ticket returns its stake. Posted final scores settle automatically. The commissioner confirms futures.</p>
-  <h3>Privacy</h3><p>GFA stores your login, game activity, picks and transaction history. Your username, lineup, equipped style and high scores are public. Other coaches can look up your tradable bench cards by username. Sign out on shared devices. Email sign-in uses a recovery code and does not verify mailbox ownership.</p>`);
+  <h3>Sevens</h3><p>All Sevens records and progression stay in Club. Gameplay cannot change league results or card ratings. Exhibition lineups are temporary. Wager matches use play coins only. Both players confirm the same stake before matching.</p>
+  <h3>Privacy</h3><p>GFA stores your login, game activity, picks and transaction history. Your username, lineup, equipped style and high scores are public. Other coaches can look up your tradable bench cards by username. Other coaches can see trade posts and ownership history by username. Friends can see when you’re online. Public lobbies may have spectators. Sign out on shared devices. Email sign-in uses a recovery code and does not verify mailbox ownership.</p>`);
 }
 function confirmBuy(op,label,d){
   if(!me)return signIn();

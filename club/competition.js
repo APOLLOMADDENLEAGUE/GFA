@@ -71,6 +71,7 @@ const SevensCompetition=(()=>{
     redraw();
     if(result?.cards)dialog('Zero Below • Added to your team','<div class="cards pack-pulls">'+result.cards.map(id=>card(id)).join('')+'</div>','wide');
     else toast(result?.coins?'+'+result.coins+' coins • Gift collected':'Ice helmet unlocked');
+    if(result?.cards&&typeof SevensIdentity!=='undefined')SevensIdentity.reveal(result.cards);
   }
   return {ranked,winter,click,mystery};
 })();

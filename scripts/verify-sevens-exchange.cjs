@@ -31,7 +31,9 @@ async def main():
         k=store.session(db,uid,'discord')
         logins.append(k)
         store.lineup_action(db,store.member(db,k),dict(team="pink-kangaroos",cards=["I:csn","I:lunar"]),league,"starter")
-        if i==0:store.add_card(db,uid,"I:matteh")
+        if i==0:
+          store.add_card(db,uid,"I:matteh")
+          store.add_card(db,uid,"I:dong")
         else:
           roster=next(s["required"] for s in club.catalog["sets"] if s["id"]=="fang")
           for key in roster[1:]+["I:pulzy","I:csn"]:store.add_card(db,uid,key)
@@ -78,7 +80,7 @@ function coach(origin,token){
     assert(b.modal().indexOf('#'+y)<b.modal().indexOf('#'+x));
     await b.click('confirm');assert.equal(b.id('I:matteh'),x);
     await a.click('refresh');assert.equal(a.id('I:csn'),y);
-    b.run("go('sets')");assert.equal((b.body().match(/View set/g)||[]).length,6);
+    b.run("go('sets')");assert.equal((b.body().match(/View set/g)||[]).length,16);
     await b.click('roster','fang');assert.match(b.body(),/11 \/ 11 ready/);
     const pulzy=b.id('I:pulzy'),dupe=b.run("me.inventory.filter(x=>x.card==='I:pulzy').at(-1).id");
     assert.notEqual(dupe,pulzy);
@@ -88,6 +90,33 @@ function coach(origin,token){
     await b.click('confirm');assert.match(b.modal(),/Set complete/);
     assert(b.id('legend:scrim'));assert.equal(b.id('I:pulzy'),pulzy);
     assert.match(b.body(),/Reward claimed/);assert.equal(b.run('me.lineup.length'),7);
-    console.log('Club API + client passed mystery, two-way trade, duplicate choice and 11-player Fang exchange.');
+    // Sell one traded copy, then verify a persistent alert and the combined ownership trail.
+    await b.click('wish','I:csn');
+    await a.run("action('list',{asset:"+y+",price:25,buyout:50,hours:1})");
+    await b.click('refresh');
+    assert.match(b.run("SevensExchange.alerts()"),/1 new/);
+    await b.click('alerts');assert.match(b.body(),/1 new listing/);
+    await b.click('read','I:csn');assert.equal(b.run("SevensExchange.alerts()"),'');
+    await b.run("action('buyout',{id:S.market[0].id})");
+    await b.click('history',y+'|I:csn');
+    assert.match(b.modal(),/Highest sale/);assert.match(b.modal(),/Swapper/);assert.match(b.modal(),/Collector/);
+    b.run("go('trades')");
+    const z=a.id('I:dong');
+    await a.click('lock',z);assert(a.run("me.inventory.find(x=>x.id==="+z+").locked"));
+    await a.click('lock',z);assert(!a.run("me.inventory.find(x=>x.id==="+z+").locked"));
+    await a.run("action('tradePost',{asset:"+z+",wanted:'I:csn'})");
+    await b.click('view','board');assert.match(b.body(),/On your bench/);
+    await b.click('offer',z);assert.match(b.body(),/Offer to Swapper/);
+    await b.click('choose','give.'+pulzy);await b.click('review');await b.click('confirm');
+    await a.click('refresh');assert.match(a.body(),/Counter/);
+    await a.click('counter',a.run("me.trades[0].id"));
+    await a.click('choose','take.'+pulzy);await a.click('choose','take.'+y);
+    await a.click('review');assert.match(a.modal(),/Send counteroffer to Collector/);await a.click('confirm');
+    await b.click('refresh');assert.match(b.body(),/Counteroffer/);
+    await b.click('accept',b.run("me.trades[0].id"));await b.click('confirm');
+    assert.equal(b.id('I:dong'),z);
+    await a.click('refresh');assert.equal(a.id('I:csn'),y);
+    assert.equal(a.run("me.tradePosts.length"),0);
+    console.log('Club API + client passed sealed cards, two-way trade, 16 sets, duplicate choice, wishlist, history, locks, block and counteroffers.');
   }finally{rl.close();p.stdin.end('\n')}
 })().catch(e=>{console.error(e);process.exitCode=1});
