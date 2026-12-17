@@ -1785,11 +1785,8 @@ const Stadium=(()=>{
     y-=flight*13;
     if(tornado)presentation?.cyclone(c,x,y,h,time,false);
     if(power?.fx==='seal')presentation?.lock(c,x,y,h,phase(300,950),time);
+    if(flight>.05)presentation?.flight(c,x,y,h,time,1,flight);
     drawPlayer(c,kit,x,y,h,frame,pose,held,false,dive);
-    if(storm){
-      presentation?.hammer(c,x,y,h,time,dive||pose==='release'?-1:1,flight,raised);
-      if(move==='idle')presentation?.strike(c,21,119,68,time,ms*.001,false);
-    }
     if(tornado)presentation?.cyclone(c,x,y,h,time,true);
     if(kit.skin==='frames'){
       const catches=power&&(move==='sky'||move==='dive')?Math.floor((time+1340)/1900)%5:0;
@@ -2071,7 +2068,6 @@ const Stadium=(()=>{
     }
     if(fx==='hammer'){
       drawPlayer(c,kit,x,floor,73,frame,'celebrate',true);
-      presentation?.hammer(c,x,floor,73,800,1,0,true);
     }else drawPlayer(c,kit,x,floor,size,frame,move,hasBall);
     if(fx==='frames')presentation?.label(c,x,17,49,30);
     for(const [x,y] of [[18,70],[91,36],[38,15],[103,88],[27,91],[82,12]])star(x,y,pick(3)+1,white);
@@ -2607,7 +2603,6 @@ const Stadium=(()=>{
         const storm=g.storm&&p.i===0&&g.side===g.attack;
         const stance=incoming?'run':storm?'celebrate':p.i===0?'idle':'huddle';
         drawPlayer(c,storm?{...p.kit,awake:true}:p.kit,p.x,p.y,size,phase,stance,!p.i&&g.side===g.attack,p.x>x);
-        if(storm)presentation?.hammer(c,p.x,p.y,size,reduceMotion?0:now,p.x>x?-1:1,0,!incoming);
         const rate=g.fps?.find(([s,j])=>s===g.side&&j===p.i);
         if(rate)presentation?.label(c,p.x,Math.max(12,p.y-size*1.16),Math.min(size,95),rate[2]);
       }
@@ -2915,9 +2910,9 @@ const Stadium=(()=>{
         const fx=g.catchFx;
         const special=held&&!reduceMotion&&!frozen&&fx?.side===teamId&&fx.slot===i&&
           spectacular(c,suit,x+setBack,y,size,facingLeft,fx,fx.age+Math.max(0,(now-stamp)/1000),leap);
+        if(!special&&flight>.05)presentation?.flight(c,x+setBack,y-leap,size,fxTime,facingLeft?-1:1,flight);
         if(!special)drawPlayer(c,suit,x+setBack,y-leap,size,frozen?0:release?(g.t-g.ballStart)*26:spin?7*step:frameNo,
           frozen?'idle':release?'release':action||(juke?'juke':leap?'catch':pose),seal?g.seal[3]>=1:held,facingLeft,dive);
-        if(storm)presentation?.hammer(c,x,y-leap,size,fxTime,facingLeft!==!!release?-1:1,flight,raised);
         if(cyclone)presentation?.cyclone(c,x,y-leap,size,fxTime,true);
         if(!off&&g.storm?.mode===1&&live&&g.storm.slot===i)
           presentation?.strike(c,x,y,size,fxTime,g.storm.age,reduceMotion);

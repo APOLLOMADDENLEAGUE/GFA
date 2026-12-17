@@ -325,7 +325,7 @@ const SevensKit=(()=>{
     next:[[54,4,115,216],[64,4,96,216],[4,49,216,125],[4,10,216,203],[11,4,201,216],[14,4,196,216],[7,4,210,216]],
     fear:[[62,4,99,216],[64,4,95,216],[4,45,216,134],[4,12,216,200],[29,4,165,216],[19,4,185,216],[11,4,201,216]],
     storm:[[60,4,104,216],[64,4,95,216],[4,38,216,147],[4,10,216,203],[17,4,190,216],[4,4,215,216],[4,6,216,212]],
-    jd11:[[56,4,112,216],[64,4,95,216],[4,46,216,132],[4,7,216,210],[25,4,173,216],[10,4,203,216],[6,4,212,216]],
+    jd11:[[55,4,114,216],[64,4,96,216],[4,46,216,131],[4,7,216,210],[24,4,176,216],[10,4,204,216],[5,4,213,216]],
     banned:[[63,4,98,216],[66,4,91,216],[4,51,216,122],[5,4,214,216],[10,4,203,216],[11,4,201,216],[4,5,216,213]],
     bench:[[57,4,109,216],[64,4,95,216],[4,50,216,123],[4,12,216,200],[15,4,193,216],[17,4,190,216],[8,4,208,216]],
     bullfrog:[[57,4,110,216],[63,4,98,216],[4,47,216,129],[4,5,216,213],[4,12,216,200],[8,4,207,216],[4,8,216,208]],
@@ -401,7 +401,7 @@ const SevensKit=(()=>{
         for(const fn of tasks)fn();
       };
       img.onerror=()=>{entry.jobs=null};
-      img.src='art/athletes/'+name+'.webp?v=1';
+      img.src='art/athletes/'+name+'.webp?v='+(id==='jd11'?2:1);
     }
     if(repaint)entry.jobs?.add(repaint);
     if(flip&&id==='next'&&entry.image){
@@ -412,6 +412,7 @@ const SevensKit=(()=>{
   function ready(u,fn){
     const id=u.art?.key||key(u);
     if(!id||!motion[id])return;
+    if(id==='storm'&&typeof SevensPowers!=='undefined')SevensPowers.readyHammer(fn);
     sheet(id,false,fn);
     sheet(id,true,fn);
     if(!u.art||u.art.cape){
@@ -573,26 +574,6 @@ const SevensKit=(()=>{
     skill:[67,69],woman:[62,68],power:[87,74],womanPower:[79,72]
   };
   // Eye sockets in each 256px action and the final 224px head cell.
-  const stormEyes=[
-    [138,36,153,38],[181,40,198,44],[150,39,167,42],[122,37,138,40],
-    [119,36,134,39],[114,41,128,42],[133,52,147,52],[129,40,146,44],
-    [148,41,164,45],[176,99,190,101],[136,32,150,33],[115,49,130,49],
-    [172,76,186,76],[161,50,177,54],[168,36,183,39],[163,35,177,39],[111,109,164,116]
-  ];
-  function lightning(c,i,t){
-    const [x,y,a,b]=stormEyes[i],spark=Math.round(t*2)%2;
-    c.save();c.translate(x,y);c.rotate(Math.atan2(b-y,a-x));
-    const scale=Math.hypot(a-x,b-y)/16;
-    c.scale(scale,scale);
-    c.beginPath();c.moveTo(0,0);c.lineTo(-9,-3);c.lineTo(-16,3);
-    c.lineTo(-22,-2);c.lineTo(-33,4);c.lineTo(-42,spark?-4:6);
-    c.moveTo(16,0);c.lineTo(21,-5);c.lineTo(26,-3);c.lineTo(31,spark?-14:-9);
-    c.lineJoin='round';c.lineCap='round';
-    for(const [color,width] of [['#1933eb',6],['#31bfff',3.8],['#efffff',1.8]]){
-      c.strokeStyle=color;c.lineWidth=width;c.stroke();
-    }
-    c.fillStyle='#edffff';c.fillRect(-3,-2,7,4);c.fillRect(14,-2,5,4);c.restore();
-  }
   function runner(c,near,far,img,u,id,tag,held,flip){
     const dim=motion[id],art=u.art,[w,h]=art?.body||builds[id];
     const weight=w/69,bulk=Math.pow(weight,.92);
@@ -654,11 +635,11 @@ const SevensKit=(()=>{
     if(art){
       const [width,height,px,py]=art.head;
       joint(4,23+neck,headY,nod,width,height,px,py);
-      if(id==='storm'&&u.awake){
+      if(id==='storm'&&u.awake&&typeof SevensPowers!=='undefined'){
         const [sx,sy,sw,sh]=dim[4];
         c.save();c.translate(23+neck,headY);c.rotate(nod*rad);
         c.scale(width/sw,height/sh);c.translate(-sx-px*sw,-sy-py*sh);
-        lightning(c,16,phase);c.restore();
+        SevensPowers.stormDetails(c,16,phase);c.restore();
       }
     }else helmets.draw(c,u,25+neck,headY-19,53*Math.sqrt(bulk),nod*rad);
     return !(art?.cape&&!parts&&pending);
@@ -699,10 +680,12 @@ const SevensKit=(()=>{
     const ground=i===9?.725:i===12?.778:i===8?.95:.99;
     const left=x*h-size/2,top=h*dy-size*ground;
     if(u.art){
-      c.drawImage(img,i%4*256,(i>>2)*256,256,256,left,top,size,size);
-      if(id==='storm'&&u.awake){
-        c.save();c.translate(left,top);c.scale(size/256,size/256);lightning(c,i,t);c.restore();
-      }
+      if(id==='storm'&&u.awake&&typeof SevensPowers!=='undefined'){
+        c.save();c.translate(left,top);c.scale(size/256,size/256);
+        SevensPowers.stormPose(c,i,t);
+        c.drawImage(img,i%4*256,(i>>2)*256,256,256,0,0,256,256);
+        SevensPowers.stormDetails(c,i,t);c.restore();
+      }else c.drawImage(img,i%4*256,(i>>2)*256,256,256,left,top,size,size);
     }else{
       const tile=dyed(img,u,id,tag,i,false,flip),edge=size*18/256;
       c.drawImage(tile,left-edge,top-edge,size+2*edge,size+2*edge);

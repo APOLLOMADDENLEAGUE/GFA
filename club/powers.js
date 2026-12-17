@@ -13,16 +13,40 @@ const SevensPowers=(()=>{
     g.addColorStop(0,color);g.addColorStop(1,color.slice(0,7)+'00');
     c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);
   }
+  // Displace the midpoints of successively shorter segments. The small
+  // forks leave the same path, so there's no gap as the charge changes.
   function bolt(c,x,y,u,v,width,seed){
-    const path=[x,y],length=Math.hypot(u-x,v-y)||1;
-    const cross=Math.min(length*.13,width*8);
-    for(let i=1;i<10;i++){
-      const wiggle=Math.sin(i*2.29+seed)*cross*(1-i*.058);
-      path.push(x+(u-x)*i/10+(v-y)/length*wiggle,y+(v-y)*i/10-(u-x)/length*wiggle);
+    const dx=u-x,dy=v-y,len=Math.hypot(dx,dy);
+    if(len<.01)return;
+    let state=(Math.floor(seed*1009)^0x723aff)>>>0;
+    const jitter=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296)-.5;
+    const a=[0],n=16;
+    a[n]=0;
+    for(let step=n;step>=2;step/=2){
+      for(let k=0;k<n;k+=step)a[k+step/2]=(a[k]+a[k+step])/2+jitter()*.32*step/n;
     }
-    path.push(u,v);
-    line(c,'#4aa7ff8f',width*3.5,...path);
-    line(c,white,width,...path);
+    c.save();c.lineJoin='round';c.lineCap='round';
+    c.beginPath();c.moveTo(x,y);
+    for(let j=1;j<=n;j++)c.lineTo(x+dx*j/n-dy*a[j],y+dy*j/n+dx*a[j]);
+    for(const [from,mid,w] of [['#247eff3d','#0775ff1a',8],['#45cbffae','#44cbff4c',2.7],[white,'#cbfaffdc',1]]){
+      const color=c.createLinearGradient(x,y,u,v);
+      color.addColorStop(0,from);color.addColorStop(.58,mid);color.addColorStop(1,mid.slice(0,7)+'00');
+      c.strokeStyle=color;c.lineWidth=width*w;c.stroke();
+    }
+    if(len>width*25){
+      c.beginPath();
+      for(const j of [5,10]){
+        const f=j===5?1:-1;
+        let X=x+dx*j/n-dy*a[j],Y=y+dy*j/n+dx*a[j];
+        c.moveTo(X,Y);
+        for(let k=0;k<4;k++){
+          const p=.035+.095*jitter(),q=f*(.035+.11*jitter());
+          c.lineTo(X+=dx*p-dy*q,Y+=dy*p+dx*q);
+        }
+      }
+      c.lineWidth=width*.54;c.strokeStyle='#a6eaffc9';c.stroke();
+    }
+    c.restore();
   }
   function sky(c,W,H,time,quiet){
     const t=quiet?0:time*.001;
@@ -52,7 +76,7 @@ const SevensPowers=(()=>{
     const t=quiet?0:time/1000,count=Math.min(140,Math.ceil(W*.14)+24);
     for(let i=0;i<count;i++){
       const delta=t*(.92+(i%7)*.126),len=H*(.018+.005*(i%5));
-      const x=((i*.5878-delta*.17)%1+1)%1*(W+18),y=(i*.3338+delta)%1*(H+len)-len;
+      const x=((i*.5878-delta*.17)%1+1)%1*(W+18),y=(i*.41421+delta)%1*(H+len)-len;
       c.moveTo(x,y);c.lineTo(x-len*.21,y+len);
     }
     c.strokeStyle=quiet?'#9fe3ff35':'#bce5ff68';c.lineWidth=Math.max(.55,H*.002);c.stroke();c.restore();
@@ -63,7 +87,7 @@ const SevensPowers=(()=>{
     const py=y-h*.65,t=quiet?0:time*.01;
     c.globalAlpha=Math.min(1,(1.25-age)*5);
     if(age<.56){
-      const w=h*.056;
+      const w=h*.032;
       const u=x+h*.29;
       bolt(c,u,0,x,py,w,Math.floor(t*.83));
       bolt(c,u*.4+x*.6,py*.5,x-h*.41,py-h*.1,w*.45,Math.floor(t*.6));
@@ -71,58 +95,88 @@ const SevensPowers=(()=>{
     }
     for(let j=0;j<4;j++){
       const a=t*.58+j*tau/4;
-      bolt(c,x+Math.cos(a)*h*.33,y-h*.81,x+Math.cos(a+.9)*h*.37,y-h*.18,h*.019,a);
+      bolt(c,x+Math.cos(a)*h*.33,y-h*.81,x+Math.cos(a+.9)*h*.37,y-h*.18,h*.012,a);
     }
     c.restore();
   }
-  // The held pose uses the same raised fist as the in-game celebration.
-  // Keep the centre of the grip clear so the glove wraps around the handle.
-  function hammer(c,x,y,h,time,dir,air=0,raised=false){
+  let steel,waiting;
+  function readyHammer(paint){
+    if(!steel&&typeof Image!=='undefined'){
+      steel=new Image();waiting=new Set();
+      steel.decoding='async';
+      steel.onload=()=>{
+        const jobs=waiting;waiting=null;
+        for(const run of jobs)run();
+      };
+      steel.onerror=()=>{waiting=null};
+      steel.src='art/mjolnir.webp?v=1';
+    }
+    if(paint)waiting?.add(paint);
+  }
+  // Work in the sprite's 256px cell. The same translation, reflection and
+  // rounding apply to the glove and the prop, even during a leap or spin.
+  function hammer(c,seed){
+    readyHammer();
+    c.save();c.translate(164,19);c.rotate(.69);
+    halo(c,0,-40,72,'#0a79f7b0');
+    halo(c,0,-40,44,'#82edfff0');
+    bolt(c,-26,-41,-124,2,1.65,seed);
+    bolt(c,23,-39,110,-53,1.35,seed+3);
+    bolt(c,10,-50,8,-92,1,seed+1);
+    bolt(c,-20,-30,-66,24,.85,seed+2);
+    // The glove covers the leather at (53, 98) on the 108 x 138 texture.
+    // The silver cap peeks out just below the fist.
+    if(steel?.naturalWidth)c.drawImage(steel,-29.15,-53.9,59.4,75.9);
+    halo(c,-24,-52,12,'#c0faffc4');
+    halo(c,26,-33,10,'#92eaffb4');
+    c.restore();
+  }
+  // Passes, cuts and dives put the charge on the ball or fingertips.
+  // Only the raised, closed fist can physically hold the hammer.
+  const contact={2:[147,110],3:[53,42],4:[223,43],5:[172,31],
+    6:[201,24],7:[58,92],9:[226,126],12:[225,83]};
+  function stormPose(c,i,t){
+    const seed=Math.floor(t*1.4);
+    if(i===11)return hammer(c,seed);
+    if(!contact[i])return;
+    const [x,y]=contact[i],side=x>128?1:-1;
+    halo(c,x,y,48,'#4fcfffea');
+    bolt(c,x,y,x+54*side,y-20,1.45,seed);
+    bolt(c,x,y,x+43*side,y+39,1.1,seed+2);
+    bolt(c,x,y,x-26*side,y-38,1,seed+3);
+  }
+  function flight(c,x,y,h,time,dir,air){
     c.save();c.translate(x,y);c.scale(dir*h/100,h/100);
-    const t=time/350,angle=raised ? .79 : .4+.14*Math.cos(t);
-    const px=raised?15.5+21*Math.sin(angle):41+Math.sin(t*.69)*3;
-    const py=raised?-98-21*Math.cos(angle):-76+Math.sin(t)*3-air*24;
-    const seed=Math.floor(t*4);
-    halo(c,px,py,37,'#189fffdb');
-    if(raised){
-      bolt(c,px-9,py-7,px-65,py-23,2.3,seed);
-      bolt(c,px+8,py+8,px+44,py+27,2.1,seed+3);
-      bolt(c,px+13,py,px+25,py-17,1.1,seed+1);
-      bolt(c,px-25,py-10,px-42,py+6,1,seed+2);
-    }else bolt(c,16,-58,px,py,1.7,seed);
-    if(air>.05)for(let i=0;i<3;i++){
-      const u=-8-i*9,v=-6-i*13;
-      bolt(c,u,v,u-48*air,v+22*air,1.7,i+t*3);
+    const seed=Math.floor(time/140);
+    for(const [u,v] of [[20,-7],[-28,-8],[-22,-21]]){
+      bolt(c,u,v,u-41*air,v+24*air,.81,u+seed);
     }
-    c.translate(px,py);c.rotate(angle);
-    // Silver hanging loop and a short, leather-wrapped grip.
-    c.beginPath();c.moveTo(0,31);c.bezierCurveTo(3,38,8,43,12,39);
-    c.bezierCurveTo(15,35,8,35,0,31);
-    c.lineWidth=3.7;c.strokeStyle='#092045';c.stroke();
-    c.lineWidth=1.7;c.strokeStyle='#dcf4ff';c.stroke();
-    for(const [a,b] of raised?[[7,17],[25,33]]:[[7,33]]){
-      c.fillStyle='#101936';c.fillRect(-2.9,a,5.8,b-a);
-      c.fillStyle='#8e4426';c.fillRect(-1.9,a,3.8,b-a);
-      for(let i=a+2;i<b;i+=3.5)line(c,'#f1ae65',1,-2,i,2,i-1.6);
+    c.restore();
+  }
+  const stormEyes=[
+    [138,36,153,38],[181,40,198,44],[150,39,167,42],[122,37,138,40],
+    [119,36,134,39],[114,41,128,42],[133,52,147,52],[129,40,146,44],
+    [148,41,164,45],[176,99,190,101],[136,32,150,33],[115,49,130,49],
+    [172,76,186,76],[161,50,177,54],[168,36,183,39],[163,35,177,39],[111,109,164,116]
+  ];
+  function stormDetails(c,i,t){
+    if(i===11)halo(c,170,10,23,'#67c7ff5c');
+    if(contact[i]){
+      const [u,v]=contact[i];
+      halo(c,u,v-14,24,'#5bc8ff59');
     }
-    c.fillStyle='#cce9ff';c.fillRect(-2.8,30,5.6,2.8);
-    const face=(tone,...corners)=>{
-      c.beginPath();c.moveTo(corners[0],corners[1]);
-      for(let i=2;i<corners.length;i+=2)c.lineTo(corners[i],corners[i+1]);
-      c.closePath();c.fillStyle=tone;c.fill();
-    };
-    // Faceted solid steel with a cold blue reflection and bright bevels.
-    const steel=c.createLinearGradient(-10,-7,12,8);
-    steel.addColorStop(0,'#f8feff');steel.addColorStop(.26,'#9bc8ec');
-    steel.addColorStop(.62,'#7291bd');steel.addColorStop(1,'#d6f9ff');
-    face('#081e40',-17,-7,-13,-11,13,-11,17,-7,17,6,13,10,-13,10,-17,6);
-    face('#bdedff',-16,-6,-12,-10,12,-10,16,-6,16,5,12,9,-12,9,-16,5);
-    face('#415479',-12,5,12,5,15,6,12,9,-12,9);
-    face('#547aa3',12,-8,16,-5,16,5,12,7);
-    face(steel,-12,-8,12,-8,12,6,-12,6);
-    line(c,white,1.6,-15,-5,-12,-9,12,-9,15,-6);
-    line(c,white,1.3,-12,-8,-12,6,11,6);
-    line(c,blue,1.1,12,-7,12,6);
+    const [x,y,a,b]=stormEyes[i],seed=Math.floor(t*1.4);
+    c.save();c.translate(x,y);c.rotate(Math.atan2(b-y,a-x));
+    const scale=Math.hypot(a-x,b-y)/16;
+    c.scale(scale,scale);
+    bolt(c,0,0,-27,-3+Math.sin(t*3)*5,.92,seed+5);
+    bolt(c,16,0,31,-8+Math.sin(t*2)*3,.72,seed);
+    for(const dx of [0,16]){
+      halo(c,dx,0,8,'#007bfffa');
+      halo(c,dx,0,6,'#83fbfffb');
+      c.beginPath();c.ellipse(dx,0,dx?2.7:3.8,1.38,dx?-.24:.19,0,tau);
+      c.fillStyle=white;c.fill();
+    }
     c.restore();
   }
   function cyclone(c,x,y,h,time,front){
@@ -193,7 +247,7 @@ const SevensPowers=(()=>{
   }
   function trail(c,t){
     c.save();
-    for(let i=0;i<3;i++)bolt(c,0,i*2-2,-38+i*5,Math.sin(t*.017+i)*7,i===0?1.75:.8,t*.012+i);
+    for(let i=0;i<3;i++)bolt(c,0,i*2-2,-38+i*5,Math.sin(t*.017+i)*7,i===0?1.1:.62,Math.floor(t/100)+i);
     c.restore();
   }
   // Each signature adds a hand-designed silhouette behind its athlete.
@@ -252,5 +306,5 @@ const SevensPowers=(()=>{
     env.exponentialRampToValueAtTime(.0001,t+len);
     src.connect(low).connect(gain).connect(ctx.destination);src.start(t);
   }
-  return {sky,rain,strike,hammer,cyclone,lock,label,counters,trail,signature,thunder};
+  return {sky,rain,strike,readyHammer,stormPose,stormDetails,flight,cyclone,lock,label,counters,trail,signature,thunder};
 })();

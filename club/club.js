@@ -328,7 +328,7 @@ function card(id,a='card',v=id,extra=''){
   const art=id==='I:csn'?'csn-cover':id==='legend:eclipse'?'eclipse-cover':
     c.foil&&/^(legend|event):[a-z0-9-]+$/.test(id)?'covers/'+id.split(':')[1]:'';
   const badge={storm:'WR → QB',jd11:'QB → WR',sealer:'Champion'}[c.foil];
-  const revision=id==='legend:live'||id==='legend:glitch'?2:1;
+  const revision=['legend:live','legend:glitch','legend:jd11'].includes(id)?2:1;
   const cover=art?`<img class="sv-cover" loading="lazy" decoding="async" src="art/${art}.webp?v=${revision}" alt="">`:'';
   return `<button type="button" data-a="${a}" data-v="${esc(v)}" data-rarity="${esc(c.rarity)}"${c.series?' data-series="'+esc(c.series)+'"':''} class="card${c.drop?' sv-drop sv-'+c.drop:''}${foil}${cover?' sv-painted':''} ${extra}" style="--team:${esc(t.color)};--accent:${esc(t.trim)};${foil?'--shine:'+esc(signature.color):''}" aria-label="${esc(c.name)} · ${c.ovr} · ${esc(c.pos)} · ${esc(c.edition)||(c.season==='I'?'Season I • Live':'Archive '+c.season)}${c.series?' · '+esc(c.series):''}${hasAbility(c)?' · Ability eligible':''}">
   ${foil?`<span class="sv-hall" aria-hidden="true"><b>${c.series==='Out of Position'?'OOP':'GFA'}</b></span>`:''}

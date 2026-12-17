@@ -20,7 +20,7 @@ print(json.dumps([dict(id=c['id'], foil=c.get('foil'), name=c['name'], role=c['r
                        num=c.get('num'), ovr=c['ovr']) for c in cards.values()]))
 `],{cwd:root,encoding:'utf8'}));
 const order = [...read('index.html').matchAll(/<script defer src="([^"?]+)/g)].map(m=>m[1]);
-const sources = order.filter(file=>['helmets.js','kits.js','editions.js','players.js','stadium.js'].includes(file));
+const sources = order.filter(file=>['helmets.js','kits.js','editions.js','players.js','powers.js','stadium.js'].includes(file));
 const {S,P,K,E} = vm.runInNewContext(sources.map(read).join('\n')+
   '\n;({S:Stadium,P:SevensPlayers,K:SevensKit,E:SevensEditions})',
   {team:()=>({color:'#831297',trim:'#ffffff'})});
@@ -40,6 +40,7 @@ function image(name, width, height){
   }
 }
 for(const sheet of ['helmets','uniform','eclipse-field','csn-field'])image(sheet);
+image('mjolnir',108,138);
 const unique = new Set(), sheets = new Set(['skill','power','woman','womanPower']);
 const additions = new Set(['edenup','mr200','frames','sealer','kreck','tasmanian',
   'flavor','tech','next','fear','storm','jd11']);
@@ -95,9 +96,9 @@ for(const key of sheets){
 }
 // A full roster must resolve even when none of its images are cached.
 // Catch an edition with files on disk but no registered sprint geometry.
-const loads=new Set();
+const loads=new Map();
 const runtime=vm.runInNewContext(sources.map(read).join('\n')+
-  '\n;SevensPlayers',{Image:class{set src(url){loads.add(url.split("?")[0])}}});
+  '\n;SevensPlayers',{Image:class{set src(url){this.file=url.split("?")[0];loads.set(this.file,this)}}});
 for(const c of cards){
   const kit=S.uniform('test',false,{},c.num,c.ovr,c.foil,c);
   runtime.ready(kit,()=>{});
@@ -105,6 +106,30 @@ for(const c of cards){
 runtime.ready({...captain,role:'OL',model:'female',gear:{visor:'ice'}},()=>{});
 for(const key of sheets)for(const suffix of ['','-run']){
   assert.ok(loads.has('art/athletes/'+key+suffix+'.webp'),key+suffix);
+}
+// Load just the raised pose and hammer. The glove has to paint over the
+// grip in both directions. An open hand or a disabled power has no prop.
+const metal='art/mjolnir.webp',body='art/athletes/storm.webp';
+for(const [file,w,h] of [[metal,108,138],[body,1024,1024]]){
+  const img=loads.get(file);
+  assert.ok(img,file);
+  img.naturalWidth=w;img.naturalHeight=h;img.onload();
+}
+const cole=cards.find(c=>c.foil==='storm');
+const storm=S.uniform('test',false,{},cole.num,cole.ovr,cole.foil,cole);
+const layers=[];
+const ink=new Proxy({
+  drawImage(img){layers.push(img.file)},
+  createLinearGradient:()=>({addColorStop(){}}),
+  createRadialGradient:()=>({addColorStop(){}})
+},{get:(o,k)=>o[k]??(()=>{})});
+for(const flip of [false,true]){
+  for(const [awake,pose,held,grip] of [[true,'celebrate',true,true],[false,'celebrate',true,false],
+    [true,'celebrate',false,false],[true,'pass',true,false],[true,'release',false,false]]){
+    layers.length=0;
+    assert.ok(runtime.draw(ink,{...storm,awake},96,2,pose,held,false,flip));
+    assert.deepEqual(layers,grip?[metal,body]:[body]);
+  }
 }
 for(const key of additions)assert.ok(unique.has(key),key+' needs its own model');
 assert.equal(sheets.size,44);
