@@ -72,17 +72,18 @@ class Contact:
         if self.call!=3 or i in self.bumped or self.t>1.1 or self.ball:return
         s=self.attack
         p=self.o[i]
-        if p[0]>self.x+5 or i>=4 or self.bound[1-s]==i:return
-        if dist(self.d[i],p)>1.75:return
+        if p[0]>self.x+5:return
+        defender=min(self.jammers(i),key=lambda j:dist(self.d[j],p),default=None)
+        if defender is None or dist(self.d[defender],p)>1.75:return
         self.bumped.add(i)
         technique=.63*self.grade(s,i,'Routes')+.37*self.grade(s,i,'Agility')
-        jam=.64*self.grade(1-s,i,'Strength')+.36*self.grade(1-s,i,'Awareness')
+        jam=.64*self.grade(1-s,defender,'Strength')+.36*self.grade(1-s,defender,'Awareness')
         edge=clamp((technique-jam)*.016,-.42,.42)
         # Route distance is integrated, so the receiver cannot snap ahead
         # again on the next frame. Better technique loses less time at contact.
         self.jam_delay[i]=.085-.14*edge
-        self.stunned[i]=self.t+.09+.17*edge
-        self.hit('release' if edge>0 else 'jam',p,[i])
+        self.stunned[defender]=self.t+.09+.17*edge
+        self.hit('release' if edge>0 else 'jam',p,[defender])
 
     def release_step(self,i,dt):
         self.release_contact(i)
@@ -232,7 +233,7 @@ class Contact:
         return [round(x+(y-x)*f,2) for x,y in zip(b['p'],b['q'])]+[round(4*f*(1-f),3)]
 
     def recover_ball(self,dt):
-        """Everyone pursues the ball. Backward throws can be cut out in flight."""
+        """AI pursues while users steer. Backward throws can be cut out in flight."""
         b=self.loose
         p=self.free_ball()[:2]
         pitch=b['kind']=='pitch'
@@ -245,14 +246,20 @@ class Contact:
                 if (self.trapped(i) if offense else self.bound[s]==i or self.t<self.stunned.get(i,-1)):continue
                 if offense and i==self.runner and not landed:continue
                 q=team[i]
+                manual=not offense and self.human_defender(i)
+                if manual:
+                    vx,vy=self.defender_input(i)
+                    q[0]=clamp(q[0]+vx*speed*dt,-9,108)
+                    q[1]=clamp(q[1]+vy*speed*dt,0,50)
                 gap=dist(q,p)
                 # Resolve by time to ball, not iteration order.
                 speed=7.1+.105*(self.cards[s][i]['speed']-55)
                 reach=1.32 if landed else .87
                 if landed or (pitch and not offense and elapsed>=.08):
-                    if gap<reach+speed*dt:
+                    if gap<reach+(0 if manual else speed*dt):
                         time=(gap-reach)/speed
                         choices.append((time,-self.grade(s,i,'Awareness'),s,i))
+                if manual:continue
                 dx,dy=b['q'][0]-q[0],b['q'][1]-q[1]
                 step=min(1,speed*dt/max(.001,hypot(dx,dy)))
                 q[0]+=step*dx

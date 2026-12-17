@@ -93,7 +93,65 @@ const SevensStride=(()=>{
     c.fillStyle='rgba(12,20,55,.20)';
     c.fillRect(-origin,-244,256,256);c.restore();
   }
-  return {draw,shade};
+  // Seconds, hip height, hip advance, thigh, shin, toe, torso, arms, head.
+  // The support cleat stays rooted as weight rolls from the backswing to
+  // the follow-through. The punter meets the falling ball above the turf.
+  const kickKeys=[
+    [0,    -101,-19, -9,-26, 3, 13, .05,13],
+    [.07,  -100,-13,-18,-54,34, 16, .40,15],
+    [.145,  -96, -7,-27,-99,86, 17, .93,17],
+    [.21,  -103, -2,  7,-68,61, 11, .70,15],
+    [.25,  -105,  2, 23,-26,11,  5, .34,12],
+    [.30,  -103,  6, 38, 18,-6, -3,-.30,10],
+    [.36,  -105, 10, 72, 55,-32,-9,-.76, 8],
+    [.455, -105, 13,108, 96,-65,-7,-.93, 6],
+    [.53,  -103, 12, 94, 81,-42,-3,-.68, 6],
+    [.625, -100,  8, 62, 34, -9, 3,-.32, 3],
+    [.765, -102,  5, 32,  8, -6, 6,-.13, 2],
+    [.86,   -96,  6, 33, 13,  0, 6, .00, 1]
+  ];
+  const strike=kickKeys[5][0];
+  function kickPose(time,punt){
+    time=Math.max(0,Math.min(.86,time));
+    const i=Math.max(1,kickKeys.findIndex(k=>k[0]>=time));
+    const b=kickKeys[i-1],c=kickKeys[i],a=kickKeys[i-2]||b,d=kickKeys[i+1]||c;
+    const span=c[0]-b[0],u=Math.max(0,Math.min(1,(time-b[0])/span));
+    const [hip,shift,thigh,shin,toe,lean,swing,nod]=b.slice(1).map((v,k)=>{
+      const j=k+1,db=(c[j]-a[j])*span/(c[0]-a[0]),dc=(d[j]-b[j])*span/(d[0]-b[0]);
+      return v+u*(db+u*((3-2*u)*(c[j]-v)+(u-2)*db+(u-1)*dc));
+    });
+    const lift=punt?Math.exp(-(((time-strike)/.075)**2)):0;
+    function bones(top,bottom,pitch){
+      const kx=49*Math.sin(top*rad),ky=hip+49*Math.cos(top*rad);
+      return {thigh:top,shin:bottom,toe:pitch,kx,ky,x:kx+46*Math.sin(bottom*rad),y:ky+46*Math.cos(bottom*rad)};
+    }
+    const near=bones(thigh+22*lift,shin+26*lift,toe-13*lift);
+    // Solve the supporting knee for a constant ankle location with two
+    // fixed segment lengths, in the same 224-unit rig as running.
+    const x=3-shift,y=-11-hip,dist=Math.hypot(x,y);
+    const theta=Math.atan2(x,y)+Math.acos(Math.min(1,(dist*dist+49*49-46*46)/(98*dist)));
+    const far=bones(theta/rad,Math.atan2(x-49*Math.sin(theta),y-49*Math.cos(theta))/rad,0);
+    Object.assign(near,{kick:true,hip,shift,lean,phase:time*6,nod,neck:(lean-17)*.99,swing});
+    return [near,far];
+  }
+  const kicks=[false,true].map(punt=>Array.from({length:87},(_,i)=>kickPose(i*.01,punt)));
+  // One reusable offscreen buffer clips the far-limb shade to the rig,
+  // never the field. The extra width keeps the full toe extension visible.
+  let kickFrame;
+  function kick(c,t,h,pose,paint){
+    const [near,far]=kicks[+(pose==='punt')][Math.max(0,Math.min(86,Math.round(t*100)))];
+    if(!kickFrame){
+      kickFrame=document.createElement('canvas');kickFrame.width=304;kickFrame.height=268;
+    }
+    const pen=kickFrame.getContext('2d');
+    pen.clearRect(0,0,304,268);
+    pen.save();pen.translate(148+near.shift,251);
+    paint(pen,near,far);
+    pen.restore();
+    const unit=h/224;
+    c.drawImage(kickFrame,-148*unit,-251*unit,304*unit,268*unit);
+  }
+  return {draw,shade,kick,strike,kickPose};
 })();
 
 // Standard players wear four interchangeable builds. Each special edition
@@ -423,7 +481,7 @@ const SevensKit=(()=>{
     }
     leg(far,4*bulk);
     if(!art)gear?.belt(c,u,0,hip,w,lean,phase,true);
-    const reach=(lean-17)*.57;
+    const reach=(lean-17)*(near.kick?.79:.57);
     joint(3,16+w*.23+4*swing+reach,shoulder+1-swing,1-57*swing,57*bulk,58,.27,.23,true);
     SevensStride.shade(c);
     leg(near,-4*bulk);
@@ -436,7 +494,7 @@ const SevensKit=(()=>{
     }
     if(!art)gear?.belt(c,u,0,hip,w,lean,phase,false);
     if(!held)joint(3,14-w*.34-4*swing+reach,shoulder-3+swing,6+61*swing,57*bulk,58,.28,.22);
-    const headY=hip-h*.77-neck;
+    const headY=hip-h*.77-(near.kick?0:neck);
     if(art){
       const [width,height,px,py]=art.head;
       joint(4,23+neck,headY,nod,width,height,px,py);
@@ -450,12 +508,17 @@ const SevensKit=(()=>{
   function draw(c,u,h,t,pose,held,dive,flip){
     const id=u.art?.key||key(u);
     if(!motion[id])return false;
-    const run=!dive&&pose==='run';
+    const kicking=!dive&&(pose==='kick'||pose==='punt');
+    const run=kicking||!dive&&pose==='run';
     const img=sheet(id,run);
     if(!u.art||u.art.cape)init();
     if(!img||(!u.art&&!helmets?.loaded()))return false;
     const tag=identity(u,id,flip),f=(Math.floor(t*2)%16+16)%16;
     c.imageSmoothingEnabled=true;
+    if(kicking){
+      SevensStride.kick(c,t,h,pose,(pen,near,far)=>runner(pen,near,far,img,u,id,tag,false,flip));
+      return true;
+    }
     if(run){
       SevensStride.draw(c,t,h,tag+(held?'+':'-'),(pen,near,far)=>
         runner(pen,near,far,img,u,id,tag,held,flip),u.gear?.stride);
@@ -468,7 +531,6 @@ const SevensKit=(()=>{
     else if(pose==='release')i=4;
     else if(pose==='celebrate')i=held?11:0;
     else if(pose==='huddle'||pose==='ready')i=held?2:1;
-    else if(pose==='kick')i=f<4?15:f<12?10:4;
     else if(pose==='juke')i=held?7:13;
     else if(pose==='block'||pose==='swim'||pose==='spin')i=held?2:8;
     const [s,x]=offsets[i],size=h*s;

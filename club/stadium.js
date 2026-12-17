@@ -5,6 +5,8 @@ const Stadium=(()=>{
   const bound=(v,a,b)=>Math.max(a,Math.min(b,v));
   const mix=(a,b,f)=>a+(b-a)*f;
   const accessories=typeof SevensGear==='undefined'?null:SevensGear;
+  const strideRig=typeof SevensStride==='undefined'?null:SevensStride;
+  const strike=strideRig?.strike??.30;
   const illustrated=typeof SevensPlayers==='undefined'?null:SevensPlayers;
   const atlas=new Map(),photos=new Map();
   function shade(hex,n){
@@ -277,15 +279,16 @@ const Stadium=(()=>{
     const shoes=u.goldCleats?gold:ramp(clothTones[gear.cleats]||(!k?'#e9ebf9':u.accent));
     const phase=f*Math.PI/8,wave=Math.sin(phase),sway=Math.round(wave*2),bob=Math.round(Math.cos(phase)*1.4);
     const dash=pose==='juke',sky=pose==='sky'||pose==='catch',run=pose==='run'||dash;
-    const press=pose==='block'||pose==='swim'||pose==='spin',cock=pose==='pass',release=pose==='release',boot=pose==='kick',sit=pose==='bench';
+    const press=pose==='block'||pose==='swim'||pose==='spin',cock=pose==='pass',release=pose==='release',boot=pose==='kick'||pose==='punt',sit=pose==='bench';
+    const kicking=boot&&strideRig?.kickPose(f*.86/15,pose==='punt');
     // Ready stances are built around the same planted foot as the stride.
     const idle=pose==='idle',ready=idle&&!held,listen=pose==='huddle';
     const force=ready&&(big||k==='banned');
     const cocky=ready&&(!big&&(style===1||style===4)||twins||pony||k==='mai'||bon||k==='scrim'||k==='glitch'||k==='jipper');
     const lift=run?[-2,1,2,2,0,-2,-4,-5][f%8]:0;
     const crouch=sit?15:press?11:listen?8:dash?6:force?3:0;
-    const hipX=run?Math.round(wave*(dash?9:2)):cocky?-4:leanBuild?-2:0,hipY=62+lift+crouch;
-    const lean=press?14:listen?9:dash?12+2*sway:run?10:sky?7:cock?-5:boot?-4:release?7:sit?5:force?4:cocky?3:leanBuild?2:1;
+    const hipX=kicking?Math.round(kicking[0].shift*.5):run?Math.round(wave*(dash?9:2)):cocky?-4:leanBuild?-2:0,hipY=kicking?112+Math.round(kicking[0].hip*.5):62+lift+crouch;
+    const lean=kicking?Math.round(kicking[0].lean*.49):press?14:listen?9:dash?12+2*sway:run?10:sky?7:cock?-5:boot?-4:release?7:sit?5:force?4:cocky?3:leanBuild?2:1;
     const cx=hipX+lean,cy=hipY-28+(press?4:run?2:0)+(run?0:Math.round(wave));
     const hx=cx+(press?8:run?6:sky?5:2),hy=cy-19+(press?5:listen?2+Math.max(0,bob):run?3:0);
     const HH=held&&!sky,swish=Math.round(Math.sin(phase-.7)*3);
@@ -347,7 +350,12 @@ const Stadium=(()=>{
       else if(sky){[m,n,a,z,angle]=far?[25,59,18,80,2]:[-11,80,-31,91,2]}
       else if(cock||release){[m,n,a,z]=far?[18,84,23,103]:[-11,82,-18,105]}
       else if(sit){[m,n,a,z]=far?[19,79,21,105]:[-12,78,-14,106]}
-      else if(boot&&far){
+      else if(kicking){
+        const limb=kicking[+far];
+        m=x+Math.round(limb.kx*.5);n=112+Math.round(limb.ky*.5);
+        a=x+Math.round(limb.x*.5);z=112+Math.round(limb.y*.5);
+        angle=limb.toe>70?3:limb.toe>40?2:limb.toe>14?1:0;
+      }else if(boot&&far){
         const v=f/15*2.3-.7;
         m=x+Math.round(22*Math.sin(v));n=y+Math.round(22*Math.cos(v));
         a=m+Math.round(23*Math.sin(v*1.36));z=n+Math.round(21*Math.cos(v*1.36));angle=f<6?2:f<10?1:0;
@@ -1626,7 +1634,8 @@ const Stadium=(()=>{
     // Filter sub-pixel detail only at distance on the field. Cards and
     // close-ups always keep the hand-drawn pixel edges.
     c.imageSmoothingEnabled=h<77;
-    if(pose==='run')c.translate(x,y);
+    const boot=pose==='kick'||pose==='punt';
+    if(pose==='run'||boot)c.translate(x,y);
     else c.translate(Math.round(x),Math.round(y));
     c.scale(flip?-1:1,1);
     if(u.skin==='eclipse')aura(c,0,dive?h*.22:0,dive?h*.78:h,t);
@@ -1636,7 +1645,7 @@ const Stadium=(()=>{
       c.scale((Math.cos(angle)<0?-1:1)*(.48+.52*Math.abs(Math.cos(angle))),1);
     }
     if(illustrated?.draw(c,u,h,t,pose,held,dive,flip)){c.restore();return}
-    const img=sprite(u,((Math.floor(t*2)%16)+16)%16,pose,held,flip);
+    const img=sprite(u,boot?Math.round(bound(t/.86,0,1)*15):((Math.floor(t*2)%16)+16)%16,pose,held,flip);
     if(dive){c.translate(-h*.2,-h*.13);c.rotate(1.27)}
     c.drawImage(img,-AX*sc,-AY*sc,W0*sc,H0*sc);c.restore();
   }
@@ -2402,6 +2411,25 @@ const Stadium=(()=>{
       }
     }
     let endzone,source;
+    // Clock and landing point stay authoritative. Reserve the opening part
+    // of the flight for planting the foot and striking the ball. Sample the
+    // same clock for foot and ball, including when rendering a slow replay.
+    function kickTiming(g,f){
+      const time=mix(prev?.t??g.t,g.t,f),phase=mix(prev?.phase??g.phase,g.phase,f);
+      const travel=phase>0&&time>strike?bound((time-strike)/(time/phase-strike),0,1):0;
+      return {time,travel};
+    }
+    function strikeEffect(x,y,h,time,dir){
+      const amount=(time-strike)/.14;
+      if(reduceMotion||amount<0||amount>=1)return;
+      c.save();c.globalAlpha=1-amount;
+      c.translate(x,y);c.scale(dir*h/224,h/224);
+      for(let i=0;i<5;i++){
+        const angle=-2.8+i*.64,arm=17+amount*24;
+        c.rotate(angle);r(arm,0,12-amount*6,3,i%2?white:'#ffcd43');c.rotate(-angle);
+      }
+      c.restore();
+    }
     function placeKick(g,f,now){
       const frameWidth=Math.round(288*W/H);
       const panorama=picture(world.src);
@@ -2441,19 +2469,22 @@ const Stadium=(()=>{
           r(x+windDir*post*j*(.33+Math.abs(wind)),top+post*(.23+flutter)*(j/3),windDir*post,post*(1-j*.08),j&1?'#ff4442':'#ff7441');
       }
       pole(mid-span-post/2,bar,2*span+post,post);
-      const kicking=g.stage==='flight',phase=kicking?mix(prev?.phase||0,g.phase,f):0;
-      const kick=bound(phase/.19,0,1),flight=bound((phase-.13)/.87,0,1);
-      const height=Math.min(H*.35,W*.42);
-      const x=mid+span*((g.land?.[1]??25)-25)/3.1*flight;
-      const y=H*(.915-(g.land?.[0]<110?.25:.52)*flight-.27*Math.sin(flight*Math.PI));
-      const player=mid-height*(.53-.20*kick),kit=kits[g.attack][0];
-      ellipse(player,H*.944,height*.42,height*.06,'#0e182890');
-      mark(markers[g.attack][0],player,H*.945,height*.56,now);
-      drawPlayer(c,kit,player,H*.945,height,kicking?kick*7:0,kicking?'kick':'idle');
-      const size=bound(height/65,1.5,3.8)*(1-.63*flight);
-      c.save();c.translate(x,y);c.rotate(-1.29+flight*20);c.scale(size,size);spiral(c,-.28+flight*5,false);c.restore();
-      if(g.stage!=='flight'){
-        const label=g.trying?'33 YD   /   PAT':(117-g.x)+' YD   /   FIELD GOAL';
+      const done=g.stage==='whistle',flying=g.stage==='flight';
+      const {time,travel}=flying?kickTiming(g,f):{time:done?.86:0,travel:0};
+      const height=Math.min(H*.35,W*.42),ground=H*.945;
+      const player=mid-height*83/224,kit=kits[g.attack][0],contactY=ground-height*21/224;
+      ellipse(player,ground,height*.39,height*.05,'#0e182890');
+      mark(markers[g.attack][0],player,ground,height*.56,now);
+      drawPlayer(c,kit,player,ground,height,time,'kick');
+      if(!done){
+        const x=mid+span*((g.land?.[1]??25)-25)/3.1*travel;
+        const y=contactY-H*((g.land?.[0]<110?.25:.52)*travel+.27*Math.sin(travel*Math.PI));
+        const size=height/128*(1-.63*travel);
+        c.save();c.translate(x,y);c.rotate(-1.34+travel*20);c.scale(size,size);spiral(c,-.28+travel*5,false);c.restore();
+        strikeEffect(mid,contactY,height,time,1);
+      }
+      if(!flying){
+        const label=done?g.note:g.trying?'33 YD   /   PAT':(117-g.x)+' YD   /   FIELD GOAL';
         text(label,mid,H*.079,Math.min(W*.061,H*.072),white,true);
       }
     }
@@ -2542,22 +2573,28 @@ const Stadium=(()=>{
       const dt=lastPaint==null?1/60:bound((now-lastPaint)/1000,0,.08);lastPaint=now;
       const f=prev?bound((now-stamp)/interval,0,1):1;
       const smooth=(p,q)=>tween(p,q,f);
-      const o=g.o.map((p,i)=>smooth(p,prev?.o[i])),d=g.d.map((p,i)=>smooth(p,prev?.d[i]));
+      const o=pre?g.o:g.o.map((p,i)=>smooth(p,prev?.o[i])),d=g.d.map((p,i)=>smooth(p,prev?.d[i]));
       const ball=g.ball&&smooth(g.ball,prev?.ball);
-      const tee=g.stage==='kickoff',flying=g.stage==='flight',place=g.stage==='try'||pre&&g.meter!=null;
-      if(place||flying&&['pat','kick'].includes(g.boot)){
+      const tee=g.stage==='kickoff',flying=g.stage==='flight',place=g.stage==='try'||pre&&atk&&(g.meter!=null||g.ready==='kick');
+      if(place||(flying||g.stage==='whistle')&&['pat','kick'].includes(g.boot)){
         placeKick(g,f,now);climate.overlay(c,scene(g,now,true));return;
       }
+      const punt=flying&&g.boot==='punt',onside=flying&&g.boot==='onside';
+      const {time:bootTime,travel}=flying?kickTiming(g,f):{time:0,travel:0};
+      // On kick coverage, lower the foot into the first running stride.
+      const swingTime=punt?bootTime:bootTime+Math.max(0,bootTime-.455)*.6;
       const focus=ball||o[g.runner],passing=!ball&&!g.runner&&!g.scramble;
       const wide=SevensVenues.wide();
       const range=wide?bound(51+(ratio-1)*11,49,75):bound(45+(ratio-1)*9,43,65);
-      const tracked=live&&g.party?.slot!=null?(atk?o:d)[g.party.slot]:null;
+      // Keep the manually steered defender on screen even away from the ball.
+      const tracked=!atk&&(pre||live)&&g.selected!=null?d[g.selected]:
+        live&&g.party?.slot!=null?(atk?o:d)[g.party.slot]:null;
       const spread=tracked?Math.abs(tracked[0]-focus[0])+14:0;
-      const width=Math.max(spread,tee||flying&&g.returning?86:flying?Math.max(44,128-g.x):
+      const width=Math.max(spread,tee||flying&&g.returning?86:punt?76:flying?Math.max(44,128-g.x):
         aim?Math.max(range,g.reach+14):pre||passing?range:range*(wide?.94:.89));
       const lead=focus[0]-width*(passing?.18:.29);
-      const target=bound(tee||flying&&g.returning?-9:flying?115-width:
-        pre?g.x-11:tracked?bound(lead,tracked[0]+6-width,tracked[0]-6):lead,-11,(flying?115:111)-width);
+      const target=bound(tee||flying&&g.returning?-9:punt?g.origin[0]-10:flying?115-width:
+        pre?g.x-11:tracked?bound(lead,tracked[0]+6-width,tracked[0]-6):lead,punt?-14:-11,(flying?115:111)-width);
       const reset=pre||tee||flying||pan===undefined;
       // The same following distance on a 30 Hz phone and a 120 Hz monitor.
       pan=reset?target:mix(pan,target,1-Math.exp(-dt/.078));
@@ -2579,7 +2616,6 @@ const Stadium=(()=>{
         const goal=g.onside?[54,10+g.lane*15]:[4,9+g.lane*16];
         path([[65,25],goal],'#ffe762',4,[8,10],true);
         ellipse(X(goal[0]),Y(goal[1]),k*3,v*3,'#ffea6c77');
-        c.save();c.translate(X(65),Y(25)-6);c.rotate(-1.1);c.scale(1.6,1.6);football(c,0,0);c.restore();
       }
       if(atk&&pre&&!place&&!g.party?.watch){
         if(g.play>=6){
@@ -2596,13 +2632,10 @@ const Stadium=(()=>{
         });
       }
       if(!atk&&pre&&!place&&!g.party?.watch){
-        d.forEach((p,i)=>{
-          const q=i>=4||i===0&&g.call===2?o[0]:g.call===1||i===0?[g.x+(i?10:17),i?9+(i-1)*16:25]:o[i];
-          path([p,q],'#aafff3b5',3,[5,6],true);
-          if(i<4&&g.call===1)ellipse(X(q[0]),Y(q[1]),k*4,v*6,'#84fbfb47');
-        });
+        if(g.plan)SevensCoverage.field(g,o,d,{path,ellipse,X,Y,k,v});
       }
-      const ring=(p,color)=>{ellipse(X(p[0]),Y(p[1]),unit*.48,unit*.17,ink,6);ellipse(X(p[0]),Y(p[1]),unit*.48,unit*.17,color,3)};
+      const ringAt=(x,y,color)=>{ellipse(x,y,unit*.48,unit*.17,ink,6);ellipse(x,y,unit*.48,unit*.17,color,3)};
+      const ring=(p,color)=>ringAt(X(p[0]),Y(p[1]),color);
       const contact=g.contact||{};
       if(g.land){
         ring(g.land,contact.free==='fumble'?'#ff774a':'#ffce26');
@@ -2640,19 +2673,30 @@ const Stadium=(()=>{
       for(const {p,i,off} of objects){
         if(off&&g.bench===i)continue;
         if(g.drill==='duel'&&i!==1&&(!off||i!==0))continue;
-        const x=X(p[0]),y=Y(p[1]),active=off===atk&&selected===i;
+        const kickingSlot=i===0&&(tee||flying)&&(punt?off:!off);
+        const kicker=kickingSlot&&(punt||bootTime<.65);
+        let x=X(p[0]),y=Y(p[1]);
+        if(kickingSlot){
+          // Hold the support foot at the tee while coverage gets downfield.
+          // The kicker joins its server position gradually after the swing.
+          const runout=punt?0:bound((bootTime-.56)/(onside?.44:.56),0,1);
+          const q=runout*runout*(3-2*runout);
+          x=mix(punt?X(g.origin[0]):X(65)+unit*83/224,x,q);
+          y=mix(Y(25),y,q);
+        }
+        const active=off===atk&&selected===i;
         const teamId=off?g.attack:1-g.attack;
         const kit=kits[teamId][i],held=off&&i===g.runner&&!ball&&!tee&&!place&&!g.boot;
         const old=(off?prev?.o:prev?.d)?.[i];
-        const stride=motion(i,off,p,old,dt,!!(live||flying&&g.returning));
+        const stride=motion(i,off,p,old,dt,!!(live||flying&&g.returning||pre&&!off));
         const moving=stride.coast>0;
         const catchBall=live&&ball&&Math.hypot(ball[0]-p[0],ball[1]-p[1])<3;
-        const effort=!off&&g.moves?.[i],kicker=flying&&off!==g.returning&&i===0&&g.t<.52;
+        const effort=!off&&g.moves?.[i];
         const reception=held&&g.catching;
-        const pose=kicker?'kick':pre&&i<4&&illustrated?.key(kit)?'ready':effort?({speed:'run',bull:'block'}[effort[0]]||effort[0]):catchBall||reception&&g.catch!=='Catch & run'?'catch':i>=4&&(!live||!moving)?'block':held&&!g.scramble&&!i&&live&&aim?'pass':moving?'run':'idle';
+        const pose=kicker?(punt?'punt':'kick'):pre&&!off&&moving?'run':pre&&i<4&&illustrated?.key(kit)?'ready':effort?({speed:'run',bull:'block'}[effort[0]]||effort[0]):catchBall||reception&&g.catch!=='Catch & run'?'catch':i>=4&&(!live||!moving)?'block':held&&!g.scramble&&!i&&live&&aim?'pass':moving?'run':'idle';
         const dive=reception&&g.catch==='Diving'||!off&&g.dive===i||held&&g.stage==='whistle'&&/Tackled|Sack/.test(g.note);
         ellipse(x,y,unit*.4,unit*.13,'#042a37ac');
-        if(active)ring(p,'#63ffed');
+        if(active)ringAt(x,y,'#63ffed');
         if(effort)ring(p,effort[2]?'#ffdc54':'#ff7373');
         if(off&&g.effects?.includes('High Point')&&i===g.target)ring(p,'#ffbd45');
         if(g.burst?.some(([s,j])=>s===teamId&&j===i)){
@@ -2671,8 +2715,8 @@ const Stadium=(()=>{
         const tight=i>=4&&!g.returning&&5*v<1.27*size;
         const shift=tight?.5*size:i>=4&&!g.returning?.13*size:0;
         mark(markers[teamId][i],x+(off?-shift:shift),y-(tight?size*.17:0),size,now);
-        const frameNo=kicker?Math.min(7.5,g.t*22):pose==='run'?stride.phase:effort?Math.min(7.5,effort[1]*15):now/181+i*1.32;
-        const facingLeft=moving?stride.left&&!(off&&!i&&passing):!off;
+        const frameNo=kicker?swingTime:pose==='run'?stride.phase:effort?Math.min(7.5,effort[1]*15):now/181+i*1.32;
+        const facingLeft=kicker?!off:moving?stride.left&&!(off&&!i&&passing):!off;
         if(held&&g.phantom){
           c.save();
           for(let n=3;n>0;n--){
@@ -2774,15 +2818,28 @@ const Stadium=(()=>{
           text(tag.slice(0,12),bound(x,44,W-44),Math.max(13,y-leap-unit*1.20),badge,'#b3fff6',true);
         }
       }
-      if(ball){
+      if(tee||flying){
+        const [sx,sy]=g.origin||[65,25],[ex,ey]=g.land||[sx,sy];
+        const drop=bound(bootTime/strike,0,1);
+        const hitX=X(sx)+(punt?unit*113/224:0),hitY=Y(sy)-unit*(punt?55:21)/224;
+        const startX=punt?X(sx)+unit*(20+93*drop)/224:hitX;
+        const startY=punt?Y(sy)-unit*(109-54*drop*drop)/224:hitY;
+        const arc=onside?Math.abs(Math.sin(travel*3*Math.PI))*.34:4*travel*(1-travel)*2.16;
+        const x=mix(startX,X(ex),travel),y=mix(startY,Y(ey)-unit*.25,travel)-unit*arc;
+        const size=Math.max(.68,unit/108)*(1+Math.min(1,travel*4)*.58);
+        ellipse(x,mix(Y(sy),Y(ey),travel),unit*.12,unit*.039,'#0b304080');
+        c.save();c.translate(x,Math.max(12,y));
+        c.rotate((punt?.27:-1.34)+(punt?1:-1)*(onside?12:25)*travel);
+        c.scale(size,size);spiral(c,-.28+travel*6,false);c.restore();
+        strikeEffect(hitX,hitY,unit,bootTime,punt?1:-1);
+      }else if(ball){
         const [x,y,z]=ball;
         ellipse(X(x),Y(y),11,4,'#0b304080');
         c.save();
         const arc=[.64,.18,1.44][contact.arc]??.64;
-        const rise=g.boot==='onside'?.12+Math.abs(Math.sin(g.phase*9))*.32:flying?.25+z*2.16:
-          contact.free==='pitch'?.59+.17*z:contact.free==='fumble'?.10+.41*z:.62+arc*z;
+        const rise=contact.free==='pitch'?.59+.17*z:contact.free==='fumble'?.10+.41*z:.62+arc*z;
         c.translate(X(x),Math.max(12,Y(y)-unit*rise));
-        if(flying||contact.free==='fumble'){
+        if(contact.free==='fumble'){
           c.rotate(now/104);c.scale(unit/24,unit/24);football(c,0,0);
         }else{
           const [sx,sy]=g.origin,[ex,ey]=g.land;
@@ -2835,7 +2892,7 @@ const Stadium=(()=>{
       updateMarkers(g);
       if(!reduceMotion&&g.stage==='whistle'&&frame?.stage==='live')shake=7;
       from=prev;
-      prev=frame&&frame.stage===g.stage&&frame.attack===g.attack&&['live','flight'].includes(g.stage)?frame:null;
+      prev=frame&&frame.stage===g.stage&&frame.attack===g.attack&&['huddle','live','flight'].includes(g.stage)?frame:null;
       if(!prev||g.t<prev.t||g.t-prev.t>.24){feet.fill(null);prev=null}
       frame=g;
     },stamp(t){
@@ -2848,6 +2905,7 @@ const Stadium=(()=>{
           const f=bound(gap/interval,0,1);
           const origin=(points,old)=>points.map((p,i)=>tween(p,old[i],f));
           prev={o:origin(prev.o,from.o),d:origin(prev.d,from.d),
+            t:mix(from.t,prev.t,f),phase:mix(from.phase,prev.phase,f),
             ball:prev.ball&&tween(prev.ball,from.ball,f)};
         }
         if(gap>12&&gap<180)interval=mix(interval,bound(gap,43,98),.22);

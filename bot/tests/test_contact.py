@@ -66,6 +66,9 @@ class BallSkills(unittest.TestCase):
                 g.snap()
                 self.run_play()
                 for i in range(n):g.d[i]=[50,25]
+                # Close the gap with the selected defender. Releasing the stick
+                # would leave the safety just outside the tackle radius.
+                g.input(1,'move',data=dict(x=-1,y=0))
                 g.input(0,'cutspin')
                 g.t+=.2
                 g.tick(.05)

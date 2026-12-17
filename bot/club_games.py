@@ -432,6 +432,9 @@ class Arena:
         if uid in self.games:
             game=self.games[uid]
             if isinstance(game,Party):game.disconnect(uid)
+            elif game.mode=='seven' and game.playing and hasattr(game.seven,'sticks'):
+                # The old peer can no longer send its keyup or touch-release event.
+                game.seven.sticks[int(game.sides[0]['uid']!=uid)]=[0,0]
             if game.demo and not game.demo_key:self.close(game,0)
             else:self.left[uid]=time.monotonic()
 

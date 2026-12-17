@@ -99,6 +99,22 @@ class CompetitionTests(unittest.TestCase):
     def test_snow_pack_gifts_and_community(self):
         self.assertEqual(self.act('advent')['coins'],50)
         with self.assertRaises(s.Problem):self.act('advent')
+        self.club.install(league,s.now())
+        self.assertTrue(self.profile()['competitions']['winter']['sealed'])
+        self.assertFalse(self.profile()['competitions']['winter']['cards'])
+        self.assertTrue(all(k not in self.club.catalog['cards'] for k in cp.WINTER))
+        before=self.profile()['me']['balance']
+        with self.assertRaises(s.Problem):self.act('snowpack',cost=1)
+        self.assertEqual(before,self.profile()['me']['balance'])
+        with self.store.transaction() as db:
+            s.add_card(db,1,cp.WINTER[0])
+        self.club.install(league,s.now())
+        self.assertIn(cp.WINTER[0],self.club.catalog['cards'])
+        self.assertNotIn(cp.WINTER[1],self.club.catalog['cards'])
+        self.day.return_value=date(2026,12,25)
+        self.club.install(league,s.now())
+        self.assertFalse(self.profile()['competitions']['winter']['sealed'])
+        self.assertTrue(all(k in self.club.catalog['cards'] for k in cp.WINTER))
         keys=self.act('snowpack',cost=1)['cards']
         self.assertIn(keys[-1],cp.WINTER)
         self.assertEqual(len(set(keys)),3)

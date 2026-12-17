@@ -59,3 +59,13 @@
  .sv-winter-cards{gap:7px}
 }
 @media(prefers-reduced-motion:reduce){.sv-frost:before,.card.sv-drop .face:after,.banner.rush{animation:none!important}}
+
+/* Foil backs only. No player images or ratings are required for the teaser. */
+.sv-mystery{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(6px,2vw,18px);max-width:660px;margin-block:14px}
+.sv-mystery>div{container-type:inline-size;display:flex;flex-direction:column;isolation:isolate;position:relative;overflow:hidden;aspect-ratio:.73;align-items:center;justify-content:space-between;padding:8% 3%;clip-path:polygon(8% 0,92% 0,100% 6%,100% 94%,92% 100%,8% 100%,0 94%,0 6%);background:linear-gradient(125deg,#1b568d,#e5fffe,#30bbeb 40%,#154c9b 62%,#fff 82%,#40cbdd);color:#ccfaff}
+.sv-mystery>div:before,.sv-mystery>div:after{content:"";position:absolute;z-index:-1;inset:2.5%;clip-path:inherit;background:repeating-linear-gradient(-45deg,#87dfed14 0 2px,transparent 2px 8px),radial-gradient(ellipse at 55% 44%,#307ab8,#0e2047 62%,#030a29)}
+.sv-mystery>div:after{background:linear-gradient(123deg,transparent 28%,#c5ffff44 47%,transparent 66%);background-size:250% 100%;animation:sv-stream 4s ease-in-out infinite alternate}
+.sv-mystery>div:nth-child(2):after{animation-delay:-1s}.sv-mystery>div:nth-child(3):after{animation-delay:-2s}
+#sevens .sv-mystery b{font:italic 900 85cqw/.9 var(--title);text-shadow:0 3px #88e6ff,0 6px #317bb2,0 0 18px #4bdeff}
+#sevens .sv-mystery small,#sevens .sv-mystery span{font:800 8cqw/1 var(--title);letter-spacing:.08em;color:#d0f9ff}
+@media(prefers-reduced-motion:reduce){.sv-mystery>div:after{animation:none}}

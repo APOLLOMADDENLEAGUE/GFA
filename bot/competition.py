@@ -30,6 +30,17 @@ CREATE INDEX IF NOT EXISTS recent_rivals ON match_receipts(a,b,played);
 def local_day():
     return datetime.fromtimestamp(store.now(),EAST).date()
 
+REVEAL=date(2026,12,25)
+
+def sealed(key):
+    return key in WINTER and local_day()<REVEAL
+
+def public_cards(db,cards):
+    """Keep the mystery out of the public catalog, preserving already circulating copies."""
+    if local_day()>=REVEAL:return cards
+    released={r[0] for r in db.execute("SELECT DISTINCT card FROM inventory WHERE card LIKE 'winter:%'")}
+    return {k:c for k,c in cards.items() if k not in WINTER or k in released}
+
 def season(day):
     return max(1,1+(day-START).days//56)
 
@@ -71,7 +82,7 @@ def status(db,user):
                   ends=(START+timedelta(days=56*s-1)).isoformat(),tiers=RANKS)
     event.update(active=day.month==12 and day.day<=25,day=day.day if day.month==12 else 0,
                  claimable=day.month==12 or day.month==1 and day.day<=7,total=total,goal=EVENT_GOAL,
-                 year=year,board=top,price=PRICE,cards=WINTER,claims=[x.split(':')[-1] for x in claims])
+                 year=year,board=top,price=PRICE,sealed=day<REVEAL,cards=() if day<REVEAL else WINTER,claims=[x.split(':')[-1] for x in claims])
     return dict(ranked=record,winter=event)
 
 def claim(db,user,key):
@@ -117,6 +128,7 @@ def action(db,u,d,league):
         store.move(db,user,coins,'Zero Below · Day '+str(day),prefix+str(day))
         return dict(coins=coins)
     store.require(op=='snowpack')
+    store.require(local_day()>=REVEAL,'Mystery cards open December 25 Eastern.',409)
     store.move(db,user,-PRICE,'Zero Below pack')
     pool=[key for key,c in league.cards.items() if 'edition' not in c and 66<=c['ovr']<=82]
     rng=random.SystemRandom()

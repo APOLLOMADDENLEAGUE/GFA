@@ -62,6 +62,7 @@ const SevensBooks=(()=>{
     const list=read();
     return `<p>Save up to 24 plays on this device. Open Practice, draw your routes and hit Save. Pick Load in any offensive huddle to call a saved play.</p>
       <div class="sv-row">${B('mode','Go to practice','practice','sv-main')}${list.length?B('books','Share all','all'):''}${B('books','Import code','import')}</div>
+      <div class="sv-box sv-defense-link"><div><h2>Defensive calls</h2><p>Pick a shell, assign each defender and save the call on this device. Open Assignments in the defensive huddle to use it.</p></div>${B('defenseBook','Build a defense','','sv-main')}</div>
       <div class="sv-schemes">${list.map((p,i)=>`<div class="sv-box">${diagram(p)}<small>${esc(label(p))}</small><h3>${esc(p.name)}</h3><div class="sv-row">${['Rename','Share','Remove'].map(op=>B('books',op,op+i)).join('')}</div></div>`).join('')}</div>`;
   }
   function click(v,redraw){

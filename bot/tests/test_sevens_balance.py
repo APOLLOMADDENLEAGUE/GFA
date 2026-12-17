@@ -154,6 +154,9 @@ class Game(unittest.TestCase):
         g.time=.8
         g.input(0,'snap')
         g.tick(.05)
+        self.assertEqual((g.stage,g.time),('huddle',.8))
+        g.input(1,'ready')
+        g.tick(.05)
         self.assertEqual(g.stage,'live')
         g.tick(1)
         self.assertEqual((g.q,g.time),(1,0))

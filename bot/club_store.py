@@ -66,7 +66,7 @@ PERFORMANCE_GEAR=('stride','dance','aura')  # Movement and effects only. No attr
 # never smuggle an elite card into a pack outside the displayed odds.
 PACK_BANDS=((100,100),(99,99),(96,98),(90,95),(85,89),(80,84),(75,79))
 PACKS={
-    'gameday':dict(name='Game Day',cost=250,base=[56,74],weights=[1,10,19,170,600,2200,7000]),
+    'gameday':dict(name='Game Day',cost=250,base=[55,74],weights=[1,10,19,170,600,2200,7000]),
     'pro':dict(name='Pro',cost=500,base=[64,79],weights=[2,25,53,520,2400,7000,0]),
     'elite':dict(name='Elite',cost=900,base=[70,84],weights=[5,60,185,1750,8000,0,0]),
     'dynasty':dict(name='Dynasty',cost=1500,base=[75,89],weights=[10,125,565,9300,0,0,0])}
@@ -204,7 +204,7 @@ def bid(db,user,data,op):
 
 def inventory(db,user):
     return rows(db,"""SELECT i.id,i.card,i.bound,l.id listing FROM inventory i LEFT JOIN listings l
-                  ON l.asset=i.id AND l.status='live' WHERE i.owner=? ORDER BY i.id""",user)
+                  ON l.asset=i.id AND l.status='live' WHERE i.owner=? AND i.bound<>2 ORDER BY i.id""",user)
 
 def add_card(db,user,key,bound=0):
     return db.execute('INSERT INTO inventory(owner,card,bound) VALUES(?,?,?)',(user,key,bound)).lastrowid
@@ -315,7 +315,10 @@ def lineup_action(db,u,data,league,op):
     if op=='list':
         asset=integer(data.get('asset'))
         require(asset not in json.loads(u['lineup']),'Move this card to the bench before listing it.')
-        require(one(db,'SELECT 1 FROM inventory WHERE owner=? AND id=? AND bound=0',user,asset),'Starter cards stay with your team.')
+        from competition import sealed
+        own=one(db,'SELECT card FROM inventory WHERE owner=? AND id=? AND bound=0',user,asset)
+        require(own,'Starter cards stay with your team.')
+        require(not sealed(own['card']),'Winter trading opens December 25.')
         price=integer(data.get('price'),5,99999)
         buyout=integer(data.get('buyout'),price+1,100000)
         hours=data.get('hours')
@@ -404,7 +407,8 @@ class Store:
         path.parent.mkdir(exist_ok=True,parents=True)
         with self.transaction() as db:
             from competition import SCHEMA as COMPETITIONS
-            db.executescript(SCHEMA+COMPETITIONS)
+            from trades import SCHEMA as TRADES
+            db.executescript(SCHEMA+COMPETITIONS+TRADES)
             for r in rows(db,'SELECT * FROM pending'):
                 if r['fee']:move(db,r['owner'],r['fee'],'Interrupted game refund','refund:'+r['id'])
             db.execute('DELETE FROM pending')
@@ -424,6 +428,12 @@ class Store:
     def action(self,db,u,data,league,admin=False):
         user=u['id']
         op=data.get('op')
+        if op=='redeemSet':
+            import sets_sevens
+            return sets_sevens.action(db,u,data,league)
+        if op in ('tradeLookup','tradeOffer','tradeAccept','tradeDecline','tradeCancel'):
+            import trades
+            return trades.action(db,u,data,league)
         if op in ('venue','snowpack','advent','community'):
             import competition
             return competition.action(db,u,data,league)
@@ -442,6 +452,8 @@ class Store:
         u=dict(one(db,'SELECT id,handle,balance,favorite,lineup,banner,plate,kit,away,campaign,discord IS NOT NULL AS linked FROM members WHERE id=?',user))
         for key in ('lineup','campaign'):u[key]=json.loads(u[key] or 'null')
         from competition import profile
+        import trades
+        u['trades']=trades.inbox(db,user)
         u.update(venue=profile(db,user),admin=admin,gear=equipment(db,user),inventory=inventory(db,user),items=DEFAULTS+[r[0] for r in db.execute('SELECT item FROM items WHERE owner=?',(user,))],
             journal=rows(db,'SELECT amount,reason,ts FROM journal WHERE owner=? ORDER BY id DESC LIMIT 35',user),
             daily=not one(db,'SELECT 1 FROM journal WHERE owner=? AND ref=?',user,'daily:'+today()),
