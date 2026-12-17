@@ -1,0 +1,106 @@
+/* Keep the clock and the field visible for all five exchange calls. */
+#sevens .sv-book header .sv-tricks-tab{
+  color:#ffda79;background:#2e2430;border:1px solid #dba03d;
+  display:inline-flex;align-items:center;gap:6px;margin-left:auto
+}
+.sv-book header span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sv-book header button{white-space:nowrap}
+.sv-trick-grid{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));
+  gap:6px;min-height:0
+}
+#sevens .sv-book .sv-trick-call{
+  position:relative;min-height:0;min-width:0;display:flex;flex-flow:column;gap:5px;
+  justify-content:center;align-items:flex-start;text-align:left;
+  padding:5px clamp(6px,1.2cqw,15px);border-radius:6px;
+  box-shadow:none;border:1px solid #355573;border-left:3px solid #ffc863;
+  background:linear-gradient(115deg,#203858,#0d1e36);letter-spacing:0
+}
+#sevens .sv-book .sv-trick-call.is-chosen{background:#094b50;color:var(--ice);border-color:var(--ice)}
+#sevens .sv-book .sv-trick-call:disabled{background:#0b1b31;border-color:#354865;color:#97a8c2;filter:none;opacity:.8}
+#sevens .sv-book .sv-trick-call svg{
+  align-self:center;min-height:0;width:min(100%,180px);height:auto;max-height:58%;flex:1 1 auto
+}
+.sv-trick-call b{font:800 clamp(15px,min(2.05cqw,5cqh),25px)/1 var(--title)}
+.sv-trick-call small{font:600 clamp(11px,min(1.4cqw,3cqh),15px)/1.12 system-ui;color:#d0e1fc;text-transform:none}
+.sv-tricks-tab kbd,.sv-trick-call kbd,.sv-help p kbd{
+  display:inline-block;padding:3px 5px;font:700 12px/1 monospace;color:white;
+  background:#0a1731;border:1px solid #647e9e;border-radius:4px
+}
+.sv-trick-call kbd{position:absolute;top:6px;right:5px}
+@container (max-height:485px){
+  #sevens .sv-book .sv-trick-call svg{display:none}
+}
+@container (max-height:540px) and (max-width:870px){
+  #sevens .sv-book .sv-trick-call svg{display:none}
+}
+@container (min-height:486px) and (min-width:871px){
+  #sevens .sv-book .sv-trick-call{align-items:center;text-align:center}
+}
+@container (max-width:870px){
+  .sv-trick-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
+  .sv-trick-call b{font-size:clamp(14px,3.9cqw,21px)}
+  .sv-trick-call small{font-size:clamp(11px,3.1cqw,14px)}
+}
+@container (max-height:355px){
+  #sevens .sv-book .sv-trick-grid{gap:4px}
+  #sevens .sv-book .sv-trick-call{gap:2px;padding:2px 4px}
+  .sv-trick-call b{font-size:15px}
+  .sv-trick-call small{font-size:11px}
+}
+@container (max-height:290px){
+  #sevens .sv-book:has(.sv-trick-grid){left:17%;right:2%}
+}
+@container (max-height:220px){
+  .sv-trick-call small{display:none}
+  #sevens .sv-book .sv-trick-grid{gap:3px}
+}
+@container (max-width:1020px){.sv-trick-call kbd,.sv-tricks-tab kbd{display:none}}
+@media (pointer:coarse){.sv-trick-call kbd,.sv-tricks-tab kbd{display:none}}
+/* ETA spans the last 1.10 seconds. The green strip covers .32 to .12
+   seconds, the gold strip below it covers the final .18 seconds. */
+.sv-catch-clock{
+  align-self:center;display:grid;width:min(100%,700px);align-items:center;gap:10px;
+  grid-template-columns:7.4em minmax(0,1fr) 3.5em;
+  font:800 clamp(14px,2.3vw,18px)/1.2 var(--title);text-transform:uppercase
+}
+.sv-catch-clock strong{text-align:right}
+.sv-catch-clock b{font-variant-numeric:tabular-nums}
+.sv-catch-clock>div{background:#314567;border-radius:4px;position:relative;height:12px}
+.sv-catch-clock>div::before,.sv-catch-clock.is-offense>div::after{
+  content:'';position:absolute;inset:0 10.91% 0 70.91%;background:#5be09e;border-radius:2px
+}
+.sv-catch-clock.is-offense>div::before{bottom:44%}
+.sv-catch-clock.is-offense>div::after{inset:62% 0 0 83.64%;background:var(--gold)}
+.sv-catch-clock i{
+  position:absolute;top:-3px;bottom:-3px;transform:translateX(-50%);
+  z-index:1;width:4px;border-radius:2px;background:white;box-shadow:0 0 4px #051124
+}
+.sv-catch-clock.is-green{color:#89ffb9}
+.sv-catch-clock.is-gold{color:var(--gold)}
+#sevens .sv-controls .sv-rip{border-color:var(--gold);color:#ffdf93}
+#sevens .sv-controls:has(.sv-catch-clock.is-gold:not([hidden])) .sv-rip{background:var(--gold);color:#101829}
+#sevens .sv-controls .sv-route.r0{color:#fff;border-color:#a0cfff}
+.sv-drive .sv-buttons:is(.sv-contest,.sv-moving-qb,.sv-trick-pass){
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;
+  flex:1;min-width:0;width:100%;max-width:min(75%,610px);gap:6px
+}
+#sevens .sv-drive .sv-buttons:is(.sv-contest,.sv-moving-qb,.sv-trick-pass) button{
+  min-width:0;min-height:38px;padding:4px 2px;touch-action:manipulation;
+  font-size:clamp(14px,2vw,18px);line-height:1;white-space:nowrap
+}
+@media (max-width:680px){
+  .sv-drive:has(.sv-contest,.sv-moving-qb,.sv-trick-pass){padding-inline:0;gap:8px}
+  .sv-drive:has(.sv-contest,.sv-moving-qb,.sv-trick-pass) .sv-stick{height:clamp(78px,25vw,110px)}
+  .sv-drive .sv-buttons:is(.sv-contest,.sv-moving-qb,.sv-trick-pass){max-width:none;gap:5px}
+  #sevens .sv-drive .sv-buttons:is(.sv-contest,.sv-moving-qb,.sv-trick-pass) button{min-height:44px;font-size:clamp(13px,3.7vw,17px)}
+}
+@media (max-height:540px) and (orientation:landscape){
+  .sv-catch-clock{font-size:13px;gap:6px;grid-template-columns:6.1em minmax(0,1fr) 2.7em}
+  .sv-drive .sv-buttons:is(.sv-contest,.sv-moving-qb,.sv-trick-pass){flex:none;max-width:100%;gap:5px}
+  #sevens .sv-drive .sv-buttons:is(.sv-contest,.sv-moving-qb,.sv-trick-pass) button{min-height:36px;font-size:14px}
+  .sv-drive:has(.sv-contest,.sv-moving-qb,.sv-trick-pass) .sv-stick{height:clamp(65px,21vh,94px)}
+}
+
+.sv-controls:has(.sv-contest,.sv-moving-qb,.sv-trick-pass) .sv-actions:empty{display:none}
+.sv-trick-pass .sv-dash:nth-child(7){grid-column:span 3}

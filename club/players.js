@@ -58,6 +58,7 @@ const SevensPlayers=(()=>{
   };
   const rad=Math.PI/180;
   function runner(c,near,far,img,id,held){
+    if(!near.kick&&id==='eclipse'&&typeof SevensPersonality!=='undefined')near=SevensPersonality.stride({skin:id},near);
     const gold=id==='eclipse',parts=joints[id];
     function joint(i,x,y,angle){
       const [ax,ay,size]=parts[i];

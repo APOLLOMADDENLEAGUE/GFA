@@ -76,6 +76,16 @@ The following effects apply in the featured lineup positions. Progress ends with
 | 93 ColeWorld • Captain America | Complete three passes to summon Mjolnir. Choose a lightning pass, a strike that stuns a rusher for 1.25 seconds or a flying QB run in the huddle before each of the next two offensive snaps. |
 | 92 MvP • JD11 | Catch two passes. On his next target MvP closes on the ball faster, reaches 1.1 yards farther and accelerates after the catch. |
 
+## Signature combos and player reactions
+
+Open `/club/#duos` to play the four new Duos exhibitions for free. Any edition of the named players in the right starting spots can link in a regular match. Each pair has one activation per team per match. On a standard play, complete a pass to CSN for a lightning lob with ColeWorld on his next target or a chip block with Icczz on Mesh. Complete a pass to Dong and call Fly to trigger his double move with MvP. An interception or opposing fumble recovery primes Kreck and Seen for two seconds on their next regular offensive snap. Mesh and Fly require the original routes and computer control of the affected runners. During a match the pause menu shows progress for your own team only.
+
+On offense, choose Tricks in the playbook (default Y). The reverse and double pass transfer passing controls to the WR. Use 0 to target the QB. A fake field goal is available from the opposing 43 or closer in regular seven-a-side play. A hook and ladder needs a catch by WR1 and an available WR2 trailing for the pitch. The defense can steal a backward toss. Pitch with O to chain legal laterals, up to five per play. Use N for a single fake slide on a QB scramble.
+
+Choose one hand (7) for reach, toe tap (8) to secure a sideline ball or dive (E) in the direction of the stick. Time a jump (G) near the green mark 0.22 seconds before arrival. A defender can swat (Z) or try for an interception (X). A receiver can try a rip (F) in the final 0.18 seconds. Touch controls and remappable keys are under How to play.
+
+Marrero and Aidan default to captions. The pause menu controls captions and optional browser speech. Signed-in head-to-head rematch lines use the last result and streak for up to 24 opponents stored on this device. Match events carry the player and slot through the whistle for replays and reactions. Preview a special edition with View model → Signature. Custom celebrations take priority in live games. Combo state, catch choices and reactions never alter saved card attributes or league statistics.
+
 ## Sevens 3.0
 
 Keep the bot and Club assets on the same protocol. Official league feeds remain read-only to the game. XP, trophies, personal copy statistics, friendships, event standings and uniform designs are Club data. Playing cannot raise a card rating.

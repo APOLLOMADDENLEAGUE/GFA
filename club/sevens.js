@@ -91,6 +91,7 @@ const Sevens=(()=>{
         return Stadium.uniform(c.team,false,{},c.num||c.ovr,c.ovr,c.foil,c);
       });
   }
+  const connections=options=>typeof SevensConnections==='undefined'?'':SevensConnections.guide(options);
   function help(){
     return `<div class="sv-help">
       ${SevensKeys.list()}<h3>Call the play</h3><p>Attack to the right. Pick a formation and a passing play, then drag from any receiver to redraw their route. Tap a pencil to start away from the player. Pick the play again to reset. Save keeps up to 24 plays on this device. Select Load to call one, or use Playbooks in the main menu to name and share your routes.</p>
@@ -105,8 +106,9 @@ const Sevens=(()=>{
       <p>Tap a lineman before the snap. Speed rush off the edge or swim early. Bull through the middle or spin after contact. Each rusher gets one move per play. A missed move costs time. Once free, dash to close on the QB. Switching players keeps each defender’s remaining dashes.</p>
       <h3>Kicks and scoring</h3><p>Choose a lane and start the meter. Lock power on the right, then stop accuracy in the center. Use the same button or your context key for each step. Steer right to return a short kick. A touchback starts at the 25. In regulation, select Onside before the meter starts. Only a kick in the gold zone can be recovered, with at most a 12% chance. A miss gives away a short field. Punt on fourth down or attempt a field goal from the opposing 43 or closer. Stop the meter in gold for three.</p>
       <p>A touchdown scores six. Take a 33-yard PAT for one, or call a single play from the two. Conversion plays are untimed.</p>
-      <h3>Game broadcast</h3><p>Online games start with the top three starters from each side and a coin toss. Solo games go straight to the kickoff. After Q2, Marrero and Aidan break down the first half.</p>
+      <h3>Game broadcast</h3><p>Use Pause → Live booth to switch between captions, device voices or quiet. Online games start with the top three starters from each side and a coin toss. Solo games go straight to the kickoff. After Q2, Marrero and Aidan break down the first half.</p>
       <h3>Clock and overtime</h3><p>Four downs to gain 20 yards. Online quarters last one minute, solo quarters 45 seconds. The clock keeps running after an in-bounds tackle. Get out of bounds or use T/O to stop it. You have three timeouts per half. Snap within 12 seconds online or 16 solo. Delay costs five yards or half the distance. After a delay the next expiry snaps automatically. In OT both teams receive a kickoff and get a possession. If still tied, next score wins. Two timeouts each in OT.</p>
+      ${connections()}
       <h3>Earned abilities</h3><p>Signature powers and standard cards rated ${L.playbook.abilityOvr}+ OVR have an X under their feet. A silver X turns gold when a boost is ready and glows bright white when it activates. Most boosts trigger once per game. Pause to see progress.</p>
       ${L.cards['legend:storm']?`<p><b>Captain America</b> • Complete three passes with ColeWorld at QB. Before each of the next two snaps, choose a lightning pass, a strike on the nearest rusher or a flying hurdle. Use the three buttons or the corresponding receiver keys.</p>
       <p><b>With Frames</b> • Eden starts at 30 FPS. Each catch adds 10 FPS and one point to his playing attributes for that game. <b>Mr 200</b> • Get 200 receiving yards with that edition of Eden to power up his next target.</p>`:''}
@@ -177,6 +179,7 @@ const Sevens=(()=>{
         <div class="sv-names">${cards.map((c,i)=>`<span><button type="button" data-a="${mine?'asset':'card'}" data-v="${esc(mine?me.lineup[i]:c.id)}" aria-label="View ${esc(c.name)} card">${esc(c.name)}</button> <b>${hasAbility(c)?'<i class="sv-x" role="img" aria-label="Ability eligible"></i> ':''}${c.ovr}</b></span>`).join('')}</div></div>`;
     };
     return `<div class="sv-pair">${panel(homeId,user,'YOU')}${panel(rival,false,'CPU')}</div>
+      ${connections({cards:user?squadCards():(qb?L.showcases[qb]:L.alltime)[homeId].map(k=>L.cards[k]),onlyLinked:true})}
       ${screen==='practice'&&drill!=='lab'?'':coachPanel()}
       ${screen==='practice'?'':rulePanel()}
       ${user?screen==='practice'||rules?'':coinSwitch():`<label>Exhibition stars<select id="sv-stars">${opt('','Use all-time roster',!qb)+Object.entries(previews).filter(([key])=>L.showcases[key]).map(([key,label])=>opt(key,label,qb===key)).join('')}</select></label>
@@ -202,7 +205,7 @@ const Sevens=(()=>{
   function locker(){
     return `<div class="sv-row">${B('mode','Equip gear','gear','sv-main')+B('identity','Team Studio')+B('films','My Replays')+B('club','Uniforms','kits')+B('club','Auctions','market')+B('club',SevensExchange.label(),'trades')+B('club','Collection sets','sets')+B('pack','Browse packs')}</div>
       <p>Tap a starter to swap them with a bench player. Season I cards update with official game results. ${packOdds()}</p>
-      <h2>Starters</h2>${SevensSpotlight.links(me.lineup.map(id=>asset(id)?.card))}<div class="cards">${me.lineup.map(id=>card(asset(id).card,'asset',id)).join('')}</div>
+      <h2>Starters</h2>${connections({cards:squadCards(),button:B})}${SevensSpotlight.links(me.lineup.map(id=>asset(id)?.card))}<div class="cards">${me.lineup.map(id=>card(asset(id).card,'asset',id)).join('')}</div>
       <h2>Bench</h2><div class="cards">${me.inventory.filter(a=>!me.lineup.includes(a.id)).map(a=>card(a.card,'asset',a.id)).join('')||'<p>No bench cards yet.</p>'}</div>`;
   }
   // Each Eden edition has its own lineup. Resolve the button from the
@@ -228,7 +231,8 @@ const Sevens=(()=>{
         ${tries.length?`<div class="sv-row">${tries.filter(k=>L.showcases[k]).map(k=>B('try','Try '+previews[k],k)).join('')}</div>`:''}</section>`;
     }
     const swaps=all.filter(c=>c.series==='Out of Position');
-    return `<p>Tap a card to see its power. Choose View model to watch it in action, or try a lineup in a free exhibition.</p>
+    return `<p>Tap a card to see its power. Choose View model → Signature for a personal animation, or try a lineup in a free exhibition.</p>
+      ${connections({button:B})}
       ${swaps.length?`<section class="sv-switch-pair">
         <div class="sv-switch-copy"><h2>Out of Position</h2>
           <p>ColeWorld takes the snap. MvP runs the route. Complete three passes to bring the storm down for two plays.</p>
@@ -350,7 +354,7 @@ const Sevens=(()=>{
   function show(page='home'){
     if(!root||root.hidden)return;
     SevensVenues.force?.(null);
-    if(page==='home'&&location.hash==='#specials')history.replaceState(null,'','#sevens');
+    if(page==='home'&&['#specials','#duos'].includes(location.hash))history.replaceState(null,'','#sevens');
     const keepY=page===screen?root.scrollTop:0;
     const rackY=page==='gear'&&preview?$s('.sv-styles')?.scrollTop:0;
     const focus=page==='gear'&&screen==='gear'?document.activeElement:null;
@@ -506,6 +510,11 @@ const Sevens=(()=>{
     if(!root.hidden)return;
     modal.close();root.hidden=false;document.body.classList.add('sv-open');
     if(dest==='legends')return show('legends');
+    if(dest==='duos'){
+      const duo=L.showcase?.find(f=>f.id.startsWith('pair-'));
+      if(!duo)return show('showcase');
+      return SevensShowcase.click('set/'+duo.id,()=>show('showcase'),join);
+    }
     if(location.hash!=='#sevens')history.pushState(null,'','#sevens');
     if(dest==='resume')return join('resume');
     if(dest==='islandResume')return island(true);

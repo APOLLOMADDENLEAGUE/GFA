@@ -1,0 +1,20 @@
+.sv-duos{
+  margin:12px 0;border:1px solid #334d65;border-radius:12px;
+  padding:12px 15px;background:linear-gradient(120deg,#13263e,#101b30);text-align:left
+}
+.sv-duos>summary{cursor:pointer;font-weight:850;color:#9af3e6;font-size:17px}
+.sv-duos>p{font-size:14px;line-height:1.5;margin:10px 0}
+.sv-connections{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));text-align:left}
+.sv-connection{display:flex;flex-direction:column;gap:5px;padding:12px 14px;border-left:3px solid var(--link-color);border-radius:4px 9px 9px 4px;background:#0b162b}
+.sv-connection>div{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.sv-connection strong{font:700 22px/1.07 "Barlow Condensed",sans-serif;color:#f3f9ff}
+.sv-connection b{border:1px solid currentColor;color:var(--link-color);font-size:11px;padding:2px 5px;border-radius:4px;text-transform:uppercase}
+.sv-connection b[data-state=ready]{color:#ffda77}
+.sv-connection b[data-state=spent]{color:#99a7be}
+.sv-connection small{color:var(--link-color);font-weight:750}
+.sv-connection p{margin:0 0 5px;line-height:1.45;font-size:14px;color:#c4d7ec;flex:1}
+#sevens .sv-connection .sv-duo-try{align-self:flex-start;font-size:15px;border-color:#355675;background:#152840;color:#f5fbff}
+.sv-model .sv-acts{display:flex;gap:6px;padding:7px 7px 0}
+.sv-model .sv-acts button{flex:1;margin:0;width:auto;padding:8px 3px;min-width:0;line-height:1.2;font-size:14px}
+.sv-acts .sv-signature{border-color:#73f2df;color:#a1f3e9;background:#163042}
+.sv-acts .sv-signature[aria-pressed=true]{background:#87fce6;color:#091228}

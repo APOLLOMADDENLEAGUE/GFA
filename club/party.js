@@ -84,7 +84,7 @@ const SevensParty=(()=>{
     return regular;
   }
   function callable(g){
-    return g.party&&!g.party.watch&&g.stage==='live'&&g.attack===g.side&&!g.runner&&!g.scramble&&!g.ball&&g.eligible.includes(g.party.slot);
+    return g.party&&!g.party.watch&&g.stage==='live'&&g.attack===g.side&&(!g.runner||g.trick?.phase==='throw')&&g.trick?.phase!=='exchange'&&!g.scramble&&!g.ball&&g.eligible.includes(g.party.slot);
   }
   function controls(g,els,sides,B){
     const {actions,drive,buttons,desk}=els,p=g.party;

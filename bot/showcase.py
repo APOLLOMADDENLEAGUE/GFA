@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 from club_league import squad, arrange
 from club_store import require
+from pairs import PAIRS
 
 SLOTS=('QB','WR','WR','WR','OL','OL','OL')
 METRIC={'QB':'Pass Yards','WR':'Rec Yards','OL':'Sacks'}
@@ -63,6 +64,20 @@ def catalog(league):
         pair=lambda pos:[c['id'] for c in pool if c['role']==pos and c['id'] not in featured][:2]
         add('what-if','What If','What If','CSN at quarterback, Lunar at receiver and MvP in the trenches. Swap any two starters before kickoff.',
             featured[:2]+pair('WR')+featured[2:]+pair('OL'))
+    # Exhibition rosters are fixed on the server. A demo can't be used to
+    # swap unowned players into a coach's lineup or alter official results.
+    combos={
+        'thunder':('legend:storm','legend:chazz','legend:jd11','legend:frames'),
+        'hexxed':('legend:mvp','legend:bullfrog','legend:mai','legend:tech'),
+        'chip':('I:lunar','legend:bench','I:csn','legend:sparks'),
+        'dna':('legend:gunslinger','legend:kreck','legend:sealer','legend:tasmanian')
+    }
+    for key,attack in combos.items():
+        spec=PAIRS[key]
+        stars=attack[:2] if key in ('thunder','hexxed') else attack[1:3]
+        roster=[*attack,'legend:flavor','I:juice','I:pulzy']
+        if all(k in cards for k in roster):
+            add('pair-'+key,'Duos',spec['name'],spec['description'],roster,stars=stars)
     for qb,wr in [('lunar','csn'),('mvp','dong'),('gunslinger','juju'),('jipper','sebb')]:
         pair=[cards.get('I:'+k) for k in (qb,wr)]
         if not all(pair):continue

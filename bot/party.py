@@ -49,6 +49,9 @@ class PartySeven(Seven):
 
     def steer_offense(self,i,dt):
         s=self.attack
+        # On a WR pass the captain may already be steering the passer.
+        # Keep the QB on his outlet route unless the captain controls him.
+        if i==0 and self.passer and self.pocket() and self.controller(s,0)!=0:return False
         vx,vy=self.vectors.get((s,i),(0,0))
         if not (vx or vy):return i in self.manual_routes and not (self.ball or self.runner or self.scramble)
         if self.ball and self.portal and self.ball[0]==i:return False
@@ -58,6 +61,10 @@ class PartySeven(Seven):
         p[0]=clamp(p[0]+vx*scale,-9,108)
         p[1]=clamp(p[1]+vy*scale,.1,49.9)
         return True
+
+    def catch_stick(self,i):
+        s=self.attack
+        return self.vectors.get((s,i if (s,i) in self.seats else 0),(0,0))
 
     def defender_input(self,i):
         return self.vectors.get((1-self.attack,i),(0,0))
@@ -77,7 +84,7 @@ class PartySeven(Seven):
         slot=self.runner if (self.attack,self.runner) in self.seats else 0
         self.sticks[self.attack]=self.vectors.get((self.attack,slot),(0,0))
         # In a handoff to another user the captain remains the off-ball QB.
-        if slot and not self.loose and not self.trapped(0):self.steer_offense(0,dt)
+        if slot and not self.loose and not self.trapped(0) and not (self.exchanging() or self.passer and self.pocket()):self.steer_offense(0,dt)
         super().live(dt)
 
     def command(self,s,i,data):
@@ -97,7 +104,7 @@ class PartySeven(Seven):
         if self.loose or self.bound[s]==slot:return
         if op=='dash':return self.dash(s,slot)
         if s!=self.attack:
-            if op in ('jump','dive','swim','spin','bull','speed'):
+            if op in ('jump','dive','swim','spin','bull','speed','swat','pick'):
                 # The original simulation reads the selected defender during the
                 # command. Never let this request control a teammate's avatar.
                 prev=self.selected
@@ -105,7 +112,7 @@ class PartySeven(Seven):
                 try:super().input(s,op,n,data)
                 finally:self.selected=prev
             return
-        if op=='callBall' and i in self.receivers() and not self.ball and not self.runner and not self.scramble:
+        if op=='callBall' and i in self.receivers() and not self.ball and self.pocket() and not self.exchanging():
             if self.t>=self.calls.get(i,-2)+1.4:self.calls[i]=self.t
             return
         if self.control(s)!=slot:return
@@ -290,12 +297,19 @@ class Party:
         if pos:
             output.update(dashes=g.charges[s][slot],canDash=g.can_dash(s,slot),selected=None if atk else slot,
                           engaged=not atk and g.engaged(slot) and g.stage=='live',spent=not atk and slot in g.moves)
-            if i:output.update(canTimeout=False,caster=None,hexPick=None)
+            if i:output.update(canTimeout=False,caster=None,hexPick=None,tricks=[],canSlide=False)
+            if output.get('trick') and slot!=g.runner:
+                output['trick']=dict(output['trick'],ready=False)
         else:
-            output.update(routes=[],abilities=[],eligible=[],play=None,call=None,jobs=None,disguise=None,plan=None,waitDefense=False,hexPick=None,caster=None,selected=None,
+            output.update(routes=[],abilities=[],pairs=[],eligible=[],play=None,call=None,jobs=None,disguise=None,plan=None,waitDefense=False,hexPick=None,caster=None,selected=None,
                           depth=None,shade=None,approach='auto',ready=False,tempo=False,canDash=False,canTimeout=False,
                           meter=None,foot=None,onside=False,lane=1)
+            output.update(tricks=[],canSlide=False)
+            if output.get('trick'):
+                output['trick']=None if g.stage=='huddle' else dict(output['trick'],ready=False)
             if output.get('storm') and g.stage=='huddle':output['storm']=dict(output['storm'],mode=None)
+            if output.get('duel') and not output['duel']['result']:
+                output['duel']=dict(output['duel'],rip=False)
             if output.get('contact'):
                 output['contact']=dict(output['contact'],arc=g.arc if g.ball else None,pitch=None,ready=False)
         if initial:

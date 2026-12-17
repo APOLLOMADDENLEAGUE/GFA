@@ -135,9 +135,12 @@ const SevensPowers=(()=>{
   // Only the raised, closed fist can physically hold the hammer.
   const contact={2:[147,110],3:[53,42],4:[223,43],5:[172,31],
     6:[201,24],7:[58,92],9:[226,126],12:[225,83]};
-  function stormPose(c,i,t){
+  function stormPose(c,i,t,recall=1){
     const seed=Math.floor(t*1.4);
-    if(i===11)return hammer(c,seed);
+    if(i===11){
+      if(recall<1&&typeof SevensPersonality!=='undefined')return SevensPersonality.recall(c,recall,seed,hammer);
+      return hammer(c,seed);
+    }
     if(!contact[i])return;
     const [x,y]=contact[i],side=x>128?1:-1;
     halo(c,x,y,48,'#4fcfffea');

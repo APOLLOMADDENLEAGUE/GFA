@@ -575,6 +575,7 @@ const SevensKit=(()=>{
   };
   // Eye sockets in each 256px action and the final 224px head cell.
   function runner(c,near,far,img,u,id,tag,held,flip){
+    if(!near.kick&&typeof SevensPersonality!=='undefined')near=SevensPersonality.stride(u,near);
     const dim=motion[id],art=u.art,[w,h]=art?.body||builds[id];
     const weight=w/69,bulk=Math.pow(weight,.92);
     function joint(i,x,y,angle,width,height,px,py,back=false){
@@ -663,7 +664,7 @@ const SevensKit=(()=>{
       return true;
     }
     if(run){
-      SevensStride.draw(c,t,h,tag+(held?'+':'-'),(pen,near,far)=>
+      SevensStride.draw(c,t,h,tag+(u.editionId||'')+(held?'+':'-'),(pen,near,far)=>
         runner(pen,near,far,img,u,id,tag,held,flip),u.gear?.stride);
       return true;
     }
@@ -682,7 +683,7 @@ const SevensKit=(()=>{
     if(u.art){
       if(id==='storm'&&u.awake&&typeof SevensPowers!=='undefined'){
         c.save();c.translate(left,top);c.scale(size/256,size/256);
-        SevensPowers.stormPose(c,i,t);
+        SevensPowers.stormPose(c,i,t,u.recall);
         c.drawImage(img,i%4*256,(i>>2)*256,256,256,0,0,256,256);
         SevensPowers.stormDetails(c,i,t);c.restore();
       }else c.drawImage(img,i%4*256,(i>>2)*256,256,256,left,top,size,size);

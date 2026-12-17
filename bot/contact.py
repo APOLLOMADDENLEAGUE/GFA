@@ -6,13 +6,15 @@ velocity, tackle outcomes, ball coordinates for laterals, or action timestamps.
 from sevens_stats import credit
 from math import dist, hypot
 from club_league import clamp
+from catch_skills import CatchSkills
 
 TECHNIQUES=('stiff','hurdle','cutspin')
 ARC_SPEED=(1,1.22,.78)  # touch, bullet, lob
 
 
-class Contact:
+class Contact(CatchSkills):
     def reset_contact(self):
+        self.reset_skills()
         self.arc=0
         self.leaps={}
         self.bumped=set()
@@ -30,8 +32,8 @@ class Contact:
         if (self.stage!='live' or not self.ball or (s,i) in self.leaps or
                 self.bound[s]==i or i not in self.on_field(s)):return
         if s==self.attack:
-            if i!=self.ball[0] or self.trapped(i):return
-        elif i==self.tackle and self.recover>0:return
+            if i!=self.ball[0] or self.trapped(i) or self.catch_dive:return
+        elif self.t<self.stunned.get(i,-1) or (i==self.tackle and self.recover>0):return
         self.leaps[s,i]=self.t
 
     def on_field(self,s):
@@ -54,19 +56,24 @@ class Contact:
         s=1-self.attack
         point=[x+(y-x)*f for x,y in zip(a,b)]
         for i in self.on_field(s):
+            if self.bound[s]==i or self.t<self.stunned.get(i,-1):continue
             timing=self.jump_value(s,i)
             if timing>.40 and dist(self.d[i],point)<.78+.80*timing:
-                self.interception(i,point,'Jumped the pass!')
+                if self.ball_plays.get(i)=='swat':
+                    self.record_duel(i,point,'Swatted')
+                    self.end('Pass swatted!')
+                else:self.interception(i,point,'Jumped the pass!')
                 return True
         return False
 
     def interception(self,k,point,note='Intercepted!'):
         s=1-self.attack
+        if self.ball and not self.duel:self.record_duel(k,point,'Picked')
         self.celebrate=[s,k,'PICK']
         if not self.trying:
             self.stats[s]['picks']+=1
             credit(self,s,k,'int')
-            credit(self,self.attack,0,'passINT')
+            credit(self,self.attack,self.passer,'passINT')
         self.earn(s,k,'Lockout')
         self.earn(s,k,'Rune Prison')
         return self.end(note,turn=20 if point[0]>=100 else 100-point[0])
@@ -115,12 +122,14 @@ class Contact:
         return ''
 
     def move_speed(self):
+        if self.move_frame()=='slide':return .48 if self.t-self.trick[1]<.25 else 1.10
         # Committing too early costs speed. No move makes the carrier intangible.
         return {'stiff':.93,'hurdle':.98,'cutspin':.84}.get(self.move_frame(),1)
 
     def move_edge(self,i,diving,angle):
         kind=self.move_frame()
         if not kind:return 0
+        if kind=='slide':return -.24
         timing=clamp(1-abs(self.t-self.trick[1]-.245)*3.65,0,1)
         s,j=self.attack,self.runner
         trait={'stiff':'Strength','hurdle':'Jump','cutspin':'Agility'}[kind]
@@ -145,7 +154,7 @@ class Contact:
         return dict(arc=self.arc if side==self.attack or self.ball else None,hit=hit,
                     eta=round(max(0,self.ball[1]+self.ball[4]-self.t),3) if self.ball else None,
                     action=[move,round(self.t-self.trick[1],2)] if move else None,
-                    jumps=jumps,free=self.loose and self.loose['kind'],
+                    jumps=jumps,free='pitch' if self.trick_lob else self.loose and self.loose['kind'],
                     pitch=self.pitch_target() if side==self.attack else None,
                     ready=self.move_ready() and not self.evade and not self.bursting(self.attack,self.runner)
                     and self.t-self.pitch_time>=.42 and not self.trapped(self.runner))
@@ -202,19 +211,20 @@ class Contact:
         p[0]+=clamp((vx/10)*(.85-angle*.54)+.23-.34*help_count-.30*power,0,1.25)
         return i
 
-    def pitch_target(self):
-        if (self.loose or self.ball or not (self.runner or self.scramble) or self.trapped(self.runner)
-                or self.pitch_count>=2 or self.t-self.pitch_time<.9 or self.move_frame() or self.t>13
+    def pitch_target(self,preferred=None):
+        if (self.loose or self.ball or self.pocket() or self.trapped(self.runner)
+                or self.pitch_count>=5 or self.t-self.pitch_time<.9 or self.move_frame() or self.t>13
                 or self.drill=='duel' or self.evade>0 or self.t<self.phantom_until):return None
         p=self.o[self.runner]
         # No forward pass disguised as a lateral. Require a clear yard of
         # depth, a reachable teammate and an in-bounds receiving spot.
         choices=[i for i in self.on_field(self.attack) if not self.trapped(i)
                  and 0<self.o[i][0]<=p[0]-1 and 0<self.o[i][1]<50 and dist(self.o[i],p)<=16]
+        if preferred is not None:return preferred if preferred in choices else None
         return min(choices,key=lambda i:dist(self.o[i],p),default=None)
 
-    def pitch_back(self):
-        i=self.pitch_target()
+    def pitch_back(self,preferred=None):
+        i=self.pitch_target(preferred)
         if i is None:return
         self.pitch_time=self.t
         self.pitch_count+=1

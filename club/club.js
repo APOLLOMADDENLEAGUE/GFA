@@ -370,7 +370,10 @@ function turntable(c){
         <button type="button" data-pose="run" aria-pressed="false">Run</button>
         ${c.role==='OL'?'<button type="button" data-pose="block" aria-pressed="false">Block</button>':c.role==='QB'?'<button type="button" data-pose="pass" aria-pressed="false">Pass</button>':'<button type="button" data-pose="sky" aria-pressed="false">Catch</button>'}
       </div>
-      ${c.signature?'<button type="button" class="sv-effect" aria-pressed="false">✦ Power effects</button>':''}
+      ${c.foil||c.signature?`<div class="sv-acts">
+        ${c.foil?'<button type="button" data-pose="signature" class="sv-signature" aria-pressed="false">Signature</button>':''}
+        ${c.signature?'<button type="button" class="sv-effect" aria-pressed="false">✦ Power effects</button>':''}
+      </div>`:''}
     </div>
     <div class="sv-views"><button class="sv-change" type="button" aria-pressed="false">View model</button>${btn('flip','Flip card ↻','','quiet')}</div></div>`;
 }
@@ -398,7 +401,7 @@ function wireCard(c,instance){
   function renderModel(now){
     if(!view.isConnected||!modal.open||view.hidden)return;
     if(paused||now-last>=(pose==='run'||pose==='cut'?15:40)){
-      Stadium.modelStage(canvas,kit,pose,power,paused?elapsed:elapsed+now-started);
+      Stadium.modelStage(canvas,kit,pose,pose==='signature'?null:power,paused?elapsed:elapsed+now-started);
       last=now;
     }
     if(!paused)frame=requestAnimationFrame(renderModel);
@@ -410,7 +413,9 @@ function wireCard(c,instance){
     last=-Infinity;
     renderModel(performance.now());
   }
-  if(illustrated)SevensPlayers.ready(kit,()=>{if(paused&&!view.hidden&&modal.open&&view.isConnected)repaint()});
+  const artworkReady=()=>{if(paused&&!view.hidden&&modal.open&&view.isConnected)repaint()};
+  if(illustrated)SevensPlayers.ready(kit,artworkReady);
+  if(['sealer','flavor','tasmanian'].includes(c.foil)&&typeof SevensPersonality!=='undefined')SevensPersonality.ready(artworkReady);
   change.onclick=()=>{
     const show=view.hidden;
     view.hidden=!show;rotor.hidden=show;flip.hidden=show;
@@ -428,12 +433,18 @@ function wireCard(c,instance){
   const poses=view.querySelectorAll('[data-pose]');
   for(const el of poses)el.onclick=()=>{
     pose=el.dataset.pose;
+    if(effects)effects.setAttribute('aria-pressed',String(pose!=='signature'&&!!power));
     for(const b of poses)b.setAttribute('aria-pressed',String(b===el));
     elapsed=paused?(pose==='run'?295:570):0;
     started=performance.now();
     repaint();
   };
   if(effects)effects.onclick=()=>{
+    if(pose==='signature'){
+      pose='idle';elapsed=570;started=performance.now();
+      for(const b of poses)b.setAttribute('aria-pressed',String(b.dataset.pose===pose));
+      power=null;
+    }
     power=power?null:L.playbook.signatures[c.signature];
     effects.setAttribute('aria-pressed',String(!!power));repaint();
   };
@@ -765,6 +776,7 @@ window.addEventListener('popstate',()=>{if(L&&S){
   if(location.hash==='#packs')return go('shopPacks');
   if(['squad','sets','trades','season','collection','market'].includes(location.hash.slice(1)))return go(location.hash.slice(1));
   if(location.hash==='#specials')return Sevens.open('legends');
+  if(location.hash==='#duos')return Sevens.open('duos');
   if(location.hash==='#sevens')return Sevens.open();
   if(!Sevens.close())return history.pushState(null,'','#sevens');
   if(Arcade.valid(location.hash.slice(1)))return Arcade.open(location.hash.slice(1));
@@ -791,6 +803,7 @@ async function boot(){
     else if(hash==='packs')go('shopPacks');
     else if(['sets','trades','season','collection'].includes(hash))go(hash);
     else if(hash==='specials')Sevens.open('legends');
+    else if(hash==='duos')Sevens.open('duos');
     else if(hash==='sevens')Sevens.open();
     else if(Arcade.valid(hash))Arcade.open(hash);
   }catch(e){main.innerHTML=`<section class="load"><h2>Club connection paused</h2><p>${esc(e.message)}</p>${btn('retry','Try again','','primary')}</section>`}

@@ -1,0 +1,29 @@
+/* Live captions stay on the turf, never in the control or clock hitboxes. */
+.sv-grass>.sv-booth{
+  --speaker:#81f9e2;position:absolute;bottom:7px;left:7px;z-index:1;
+  display:flex;align-items:center;gap:.58em;width:max-content;max-width:min(580px,100% - 14px);
+  line-height:1.18;font-size:clamp(12px,2.4cqw,16px);font-weight:650;
+  pointer-events:none;border-left:3px solid var(--speaker);border-radius:2px 7px 7px 2px;
+  background:linear-gradient(105deg,#081532f7,#0b1836e8);box-shadow:0 1px 6px #0004;
+  color:white;padding:.42em .75em .42em .55em;
+}
+.sv-grass>.sv-booth[data-host="1"]{--speaker:#ffd777}
+.sv-booth b{font:800 1.09em/1 var(--title);color:var(--speaker);text-transform:uppercase;letter-spacing:.035em}
+.sv-booth span{overflow-wrap:anywhere;min-width:0}
+.sv-grass>.sv-clock-btn:not([hidden])~.sv-booth{max-width:min(580px,100% - 104px)}
+.sv-grass>.sv-buffs:not([hidden])~.sv-booth{bottom:clamp(43px,10cqh,58px)}
+.sv-grass>.sv-book:not([hidden])~.sv-booth{visibility:hidden}
+.sv-booth-settings{border-block:1px solid #364967;text-align:left;padding:11px 0;margin:14px 0}
+#sevens .sv-booth-settings h3{font:800 18px/1.2 var(--title);color:white;margin:0 0 8px}
+.sv-booth-settings [role="group"]{display:flex;flex-wrap:wrap;gap:6px}
+#sevens .sv-booth-settings button{flex:1 auto;font-size:16px;min-height:39px;padding:7px 9px}
+#sevens .sv-booth-settings button[aria-pressed="true"]{background:#85f7df;color:#091832;border-color:#85f7df}
+#sevens .sv-booth-settings p{color:#bed0eb;font-size:13px;line-height:1.35;margin:8px 0 0}
+.sv-booth-log{margin:10px auto;text-align:left;color:#e5eeff;line-height:1.4}
+.sv-booth-log summary{font:800 17px/1.2 var(--title);color:var(--ice);cursor:pointer}
+.sv-booth-log div{font-size:14px;border-top:1px solid #364967;padding:6px 0;margin-top:5px}
+.sv-booth-log b{color:#ffd777;margin-right:4px;white-space:nowrap}
+@container (max-width:400px) or (max-height:300px){
+  .sv-grass>.sv-booth{left:4px;bottom:5px;gap:6px;font-size:12px;padding:4px 7px;max-width:calc(100% - 8px)}
+  .sv-grass>.sv-clock-btn:not([hidden])~.sv-booth{max-width:calc(100% - 86px)}
+}
