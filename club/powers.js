@@ -80,8 +80,8 @@ const SevensPowers=(()=>{
   function hammer(c,x,y,h,time,dir,air=0,raised=false){
     c.save();c.translate(x,y);c.scale(dir*h/100,h/100);
     const t=time/350,angle=raised ? .79 : .4+.14*Math.cos(t);
-    const px=raised?16.8+21*Math.sin(angle):41+Math.sin(t*.69)*3;
-    const py=raised?-99-21*Math.cos(angle):-76+Math.sin(t)*3-air*24;
+    const px=raised?15.5+21*Math.sin(angle):41+Math.sin(t*.69)*3;
+    const py=raised?-98-21*Math.cos(angle):-76+Math.sin(t)*3-air*24;
     const seed=Math.floor(t*4);
     halo(c,px,py,37,'#189fffdb');
     if(raised){

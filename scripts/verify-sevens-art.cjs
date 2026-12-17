@@ -2,6 +2,7 @@
 // Run with node scripts/verify-sevens-art.cjs. Read the same catalog used
 // by the game without connecting to a service or touching an account.
 const assert = require('node:assert/strict');
+const {createHash} = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -23,6 +24,7 @@ const sources = order.filter(file=>['helmets.js','kits.js','editions.js','player
 const {S,P,K,E} = vm.runInNewContext(sources.map(read).join('\n')+
   '\n;({S:Stadium,P:SevensPlayers,K:SevensKit,E:SevensEditions})',
   {team:()=>({color:'#831297',trim:'#ffffff'})});
+const fingerprints=new Map();
 function image(name, width, height){
   const data = fs.readFileSync(path.join(root,'club/art',name+'.webp'));
   assert.equal(data.toString('ascii',8,12),'WEBP',name);
@@ -32,10 +34,15 @@ function image(name, width, height){
     assert.ok(data[20]&16,name+' is missing alpha');
     assert.equal(1+data.readUIntLE(24,3),width,name);
     assert.equal(1+data.readUIntLE(27,3),height,name);
+    const hash=createHash('sha256').update(data).digest('hex');
+    assert.ok(!fingerprints.has(hash),name+' duplicates '+fingerprints.get(hash));
+    fingerprints.set(hash,name);
   }
 }
 for(const sheet of ['helmets','uniform','eclipse-field','csn-field'])image(sheet);
-const unique = new Set(), dressed = new Set(), sheets = new Set(['skill','power','woman','womanPower']);
+const unique = new Set(), sheets = new Set(['skill','power','woman','womanPower']);
+const additions = new Set(['edenup','mr200','frames','sealer','kreck','tasmanian',
+  'flavor','tech','next','fear','storm','jd11']);
 const captain=S.uniform('pink-kangaroos',false,{},11,95,null,{id:'I:csn',role:'WR'});
 captain.kit='#ff0066';
 assert.equal(P.key(captain),'csn');
@@ -58,18 +65,12 @@ for(const c of cards){
   const kit=E.resolve(u);
   assert.equal(kit.skin,null,c.id);
   assert.ok(K.key(kit),c.id);
-  if(kit.outfit){
-    assert.equal(kit.outfit,c.foil,c.id);
-    assert.equal(kit.art,undefined,c.id);
-    assert.equal(K.key(kit),c.role==='OL'?'power':'skill',c.id);
+  if(additions.has(c.foil)){
+    assert.equal(kit.outfit,undefined,c.id);
     assert.equal(kit.kit,E.palettes[c.foil][0],c.id);
     assert.equal(u.kit,kit.kit,c.id);
-    assert.ok(!dressed.has(kit.outfit),c.id);
-    dressed.add(kit.outfit);
-    if(c.foil==='storm')assert.ok(E.resolve({...u,awake:true}).awake);
     if(c.foil==='jd11')assert.equal(kit.num,'11');
     if(c.foil==='kreck')assert.equal(kit.num,'1');
-    continue;
   }
   if(['halloween','turkey','icczz'].includes(c.foil)){
     assert.equal(kit.art,undefined,c.id);
@@ -77,16 +78,16 @@ for(const c of cards){
     continue;
   }
   const a=kit.art;
-  assert.equal(a.key,c.foil);
+  assert.equal(a?.key,c.foil,c.id);
   assert.ok(!unique.has(a.key),c.id);
   unique.add(a.key);
   assert.ok(a.head.length===4 && a.body.length===2,c.id);
   sheets.add(a.key);
-  if(['spot','confidence'].includes(c.foil)){
-    const active=E.resolve({...u,awake:true}).art;
-    assert.equal(active.key,c.foil+'Active');
-    sheets.add(active.key);
-  }
+  const active=E.resolve({...u,awake:true});
+  const alternate=['spot','confidence'].includes(c.foil);
+  assert.equal(active.art?.key,alternate?c.foil+'Active':c.foil,c.id+' when awake');
+  if(c.foil==='storm')assert.ok(active.awake);
+  sheets.add(active.art.key);
 }
 for(const key of sheets){
   image('athletes/'+key,1024,1024);
@@ -105,9 +106,8 @@ runtime.ready({...captain,role:'OL',model:'female',gear:{visor:'ice'}},()=>{});
 for(const key of sheets)for(const suffix of ['','-run']){
   assert.ok(loads.has('art/athletes/'+key+suffix+'.webp'),key+suffix);
 }
-assert.equal(sheets.size,32);
-assert.equal(unique.size,26);
-assert.deepEqual([...dressed].sort(),['edenup','mr200','frames','sealer','kreck','tasmanian',
-  'flavor','tech','next','fear','storm','jd11'].sort());
+for(const key of additions)assert.ok(unique.has(key),key+' needs its own model');
+assert.equal(sheets.size,44);
+assert.equal(unique.size,38);
 assert.equal(shared,12);
-console.log(regular,'regular,',shared,'shared tournament,',unique.size+1+dressed.size,'custom models');
+console.log(regular,'regular,',shared,'shared tournament,',unique.size+1,'custom models,',sheets.size,'sheet pairs');

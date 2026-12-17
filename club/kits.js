@@ -231,7 +231,7 @@ const SevensKit=(()=>{
     const {gloves,sleeves,cleats}=u.dyes||{};
     return [null,u.kit,u.band,u.pants,sleeves||'#202038',gloves||'#f5f6ff',u.goldCleats?'#ffba18':cleats||u.accent,u.art?.cape];
   }
-  // Ten 10×16 athletic block digits and a chest star. Open counters stay
+  // Ten 10×16 athletic block glyphs. Clipped corners and open counters stay
   // legible in the locker at any browser zoom without loading another font.
   const zero='2 0 8 0 10 2 10 14 8 16 2 16 0 14 0 2';
   const topHole='3 3 7 3 7 6.5 3 6.5';
@@ -245,13 +245,12 @@ const SevensKit=(()=>{
     ['0 2 2 0 9 0 9 3 3 3 3 6 8 6 10 8 10 14 8 16 2 16 0 14','3 9 7 9 7 13 3 13'],
     ['0 0 10 0 10 3 5 16 1.5 16 6.6 3 3 3 3 5 0 5'],
     ['0 2 2 0 8 0 10 2 10 6.5 8.5 8 10 9.5 10 14 8 16 2 16 0 14 0 9.5 1.5 8 0 6.5',topHole,'3 9.5 7 9.5 7 13 3 13'],
-    ['0 2 2 0 8 0 10 2 10 14 8 16 1 16 1 13 7 13 7 9.5 2 9.5 0 7.5',topHole],
-    ['5 0 6.4 5.8 10.6 6.1 7.1 9.9 8.6 16 5 12.3 1.4 16 2.9 9.9 -.6 6.1 3.6 5.8']
+    ['0 2 2 0 8 0 10 2 10 14 8 16 1 16 1 13 7 13 7 9.5 2 9.5 0 7.5',topHole]
   ];
   // A single reusable ink mask. Alpha is the whole print and red is its
   // interior. Each cell includes a one-unit seam around the digit.
   let inkMask;
-  const density=6,pitch=13,maskWidth=glyphs.length*pitch*density;
+  const density=6,pitch=13,maskWidth=10*pitch*density;
   function stencil(){
     if(inkMask)return inkMask;
     const c=buffer(maskWidth,18*density).getContext('2d',{willReadFrequently:true});
@@ -315,6 +314,18 @@ const SevensKit=(()=>{
   };
   // Per-athlete runner crops in 224px cells, ordered thigh, shin, shoe, arm, head, torso, carry.
   const motion={
+    edenup:[[59,4,105,216],[65,4,93,216],[4,47,216,130],[4,12,216,200],[25,4,173,216],[9,4,206,216],[5,4,214,216]],
+    mr200:[[60,4,104,216],[67,4,90,216],[4,45,216,133],[4,11,216,201],[24,4,176,216],[12,4,200,216],[4,5,216,214]],
+    frames:[[58,4,108,216],[62,4,99,216],[4,46,216,131],[4,9,216,205],[16,4,192,216],[7,4,209,216],[4,4,216,216]],
+    sealer:[[61,4,101,216],[68,4,87,216],[4,47,216,129],[4,8,216,208],[10,4,204,216],[13,4,198,216],[8,4,207,216]],
+    kreck:[[61,4,102,216],[65,4,94,216],[4,46,216,131],[4,6,216,211],[14,4,195,216],[10,4,203,216],[4,4,216,216]],
+    tasmanian:[[58,4,107,216],[64,4,96,216],[4,49,216,126],[4,13,216,197],[30,4,164,216],[9,4,205,216],[4,7,216,209]],
+    flavor:[[52,4,119,216],[65,4,94,216],[4,46,216,132],[4,9,216,206],[4,5,216,213],[4,6,216,212],[4,12,216,200]],
+    tech:[[60,4,104,216],[63,4,97,216],[4,50,216,124],[4,12,216,199],[23,4,178,216],[7,4,210,216],[4,4,215,216]],
+    next:[[54,4,115,216],[64,4,96,216],[4,49,216,125],[4,10,216,203],[11,4,201,216],[14,4,196,216],[7,4,210,216]],
+    fear:[[62,4,99,216],[64,4,95,216],[4,45,216,134],[4,12,216,200],[29,4,165,216],[19,4,185,216],[11,4,201,216]],
+    storm:[[60,4,104,216],[64,4,95,216],[4,38,216,147],[4,10,216,203],[17,4,190,216],[4,4,215,216],[4,6,216,212]],
+    jd11:[[56,4,112,216],[64,4,95,216],[4,46,216,132],[4,7,216,210],[25,4,173,216],[10,4,203,216],[6,4,212,216]],
     banned:[[63,4,98,216],[66,4,91,216],[4,51,216,122],[5,4,214,216],[10,4,203,216],[11,4,201,216],[4,5,216,213]],
     bench:[[57,4,109,216],[64,4,95,216],[4,50,216,123],[4,12,216,200],[15,4,193,216],[17,4,190,216],[8,4,208,216]],
     bullfrog:[[57,4,110,216],[63,4,98,216],[4,47,216,129],[4,5,216,213],[4,12,216,200],[8,4,207,216],[4,8,216,208]],
@@ -351,7 +362,31 @@ const SevensKit=(()=>{
   // Each action and runner sheet is lazy-loaded. Defer repainting a static
   // portrait only while one of its own dependencies is still outstanding.
   const sheets=new Map();
-  function sheet(id,run,repaint){
+  // Quan's illustrated #18 runs in the opposite direction on defense.
+  // Mirror just the jersey panel in local cloth coordinates so 18 reads
+  // correctly on both sides. Leave occluded numbers behind arms and ball.
+  const numberPanels=[
+    [140,91,29,32,-.05,.04],[154,111,32,25,-.97,.15],null,[120,94,34,33,.10,-.06],
+    [124,90,29,32,.14,-.14],[130,93,23,27,.07,-.05],[143,95,25,27,.13,-.08],[101,100,35,30,-.58,.24],
+    [132,113,24,13,-.84,.11],null,[132,81,24,27,-.14,.03],[122,104,30,34,.16,-.17],
+    null,[148,106,26,28,-.47,.19],[149,95,26,29,-.67,.31],[150,86,26,28,-.44,.17]
+  ];
+  function readableNumbers(img,run){
+    const size=run?224:256;
+    const panels=run?[null,null,null,null,null,[142,95,69,69,-.06,0],[161,89,55,68,.05,0]]:numberPanels;
+    const b=buffer(img.naturalWidth,img.naturalHeight),c=b.getContext('2d');
+    c.drawImage(img,0,0);
+    panels.forEach((r,i)=>{
+      if(!r)return;
+      const [cx,cy,w,h,k,l]=r,x=i%4*size+cx,y=(i>>2)*size+cy,det=1-k*l;
+      c.save();c.translate(x,y);c.transform(1,l,k,1,0,0);
+      c.beginPath();c.rect(-w/2,-h/2,w,h);c.clip();c.scale(-1,1);
+      c.transform(1/det,-l/det,-k/det,1/det,0,0);c.drawImage(img,-x,-y);
+      c.restore();
+    });
+    return b;
+  }
+  function sheet(id,run,repaint,flip=false){
     const name=run?id+'-run':id;
     let entry=sheets.get(name);
     if(!entry){
@@ -369,6 +404,9 @@ const SevensKit=(()=>{
       img.src='art/athletes/'+name+'.webp?v=1';
     }
     if(repaint)entry.jobs?.add(repaint);
+    if(flip&&id==='next'&&entry.image){
+      return entry.away??=readableNumbers(entry.image,run);
+    }
     return entry.image;
   }
   function ready(u,fn){
@@ -391,8 +429,9 @@ const SevensKit=(()=>{
   }
   const uniforms=new Map(),actionSize=256,runSize=224;
   function identity(u,id,flip){
-    if(u.art)return id;
-    return [id,u.outfit,u.surge||0,u.blank?'':u.num,flip?1:0,u.look,u.accent,u.gear?.shell,u.gear?.visor,u.gear?.mask,u.gear?.plate,u.gear?.towel,...arm(u,'left'),...arm(u,'right'),...colors(u)].join('|');
+    if(u.art&&id==='next'&&flip)return id+'Away';
+    if(u.art)return id==='storm'&&u.awake?id+'Charged':id;
+    return [id,u.blank?'':u.num,flip?1:0,u.look,u.accent,u.gear?.shell,u.gear?.visor,u.gear?.mask,u.gear?.plate,u.gear?.towel,...arm(u,'left'),...arm(u,'right'),...colors(u)].join('|');
   }
   // Mark pigment bands once per source tile, independent of team, player
   // number and gear. Revisiting a pose only needs a palette lookup.
@@ -437,74 +476,14 @@ const SevensKit=(()=>{
     return [sideDye('gloves')||(!u.gear?.[side+':gloves']&&u.dyes?.gloves)||'#f5f6ff',
       sideDye('sleeves')||(!u.gear?.[side+':sleeves']&&u.dyes?.sleeves)||(active?'#d79564':'#202038'),active?ink:''];
   }
-  // Cloth stripes sit beneath the printed number. Each is clipped by the
-  // artist's material masks, so a moving hand, glove or football stays clear.
-  function weave(tag,m,x,y){
-    if(m===4){
-      if(tag==='edenup')return (y+Math.abs((x+(Math.floor(y/8)%2)*5)%10-5))%8<1.9;
-      if(tag==='mr200')return (Math.floor(x/5)+Math.floor(y/5))%2===0;
-      if(tag==='frames')return y%15<3||x%16<3&&y%15<8;
-      if(tag==='flavor'||tag==='tasmanian')return y%43>27+10*Math.sin(x*.62+Math.sin(y*.2));
-      if(tag==='tech')return y%13<2||y%13>10;
-      if(tag==='next')return (x+y*.68)%18<3;
-      return y%36<4||y%36>29;
-    }
-    if(tag==='jd11')return (x+y*.76)%43<5||(x+y*.76)%43>40;
-    if(tag==='tech'||tag==='frames')return (Math.round(x/8)*8+y*.6)%49<3;
-    if(tag==='mr200')return x%48<4;
-    if(tag==='kreck'||tag==='fear'||tag==='sealer')return y%48<3;
-    if(tag==='flavor')return y%52>42+8*Math.sin(x*.5);
-    return (x+y*.61)%49<3;
-  }
-  // Cuff centres and the top seam of the vertical red and white panels.
-  // The waist follows each action instead of painting stripes on the arms.
-  const captainSeams=[
-    [132,82,0,84,126,172,125],[148,99,29,128,153,189,154],[128,91,5,118,105,174,105],
-    [125,85,-6,48,58,193,74],[121,86,8,90,104,205,39],[117,91,1,140,38,171,43],
-    [136,88,-7,67,118,184,40],[100,97,23,32,92,204,107],[138,93,36,200,78,222,85],
-    [147,132,61,220,117,219,129],[130,76,-10,42,91],[124,91,3,91,137,162,33],
-    [166,117,60,222,90],[139,103,24,68,105,169,111],[147,81,25,109,91,182,97],[141,78,27,108,111,182,102]
-  ];
-  const carrySeams=[[144,115,1],[150,115,3,86,162]];
-  function captainInks(run,i){
-    const [x0,y0,deg,x1,y1,x2,y2]=(run?carrySeams[i-5]:captainSeams[i])||[];
-    const cs=Math.cos(deg*rad),sn=Math.sin(deg*rad),step=run?22:7;
-    const white=palette('#f3f6ff'),red=palette('#eb1935'),shadow=palette('#05204b'),shine=palette('#4078af');
-    return (m,x,y)=>{
-      if(m===4){
-        if(run&&i===3)return x>108?red:white;
-        const r=run?52:16;
-        return (x-x1)**2+(y-y1)**2<r*r||(x-x2)**2+(y-y2)**2<r*r?red:white;
-      }
-      const a=x-x0,b=y-y0,across=a*cs+b*sn,down=b*cs-a*sn;
-      if(down>0&&down<4.1*step&&Math.abs(across)<3.5*step)
-        return Math.round(across/step)%2?red:white;
-      const w=run?17:6,dy=(y%(w*.7))/w;
-      const dx=(x/w+.5*Math.floor(y/(w*.7)))%1-.5;
-      const arc=dy+dx*dx*1.15;
-      return arc>.64?shadow:arc>.50?shine:null;
-    };
-  }
-  function dye(data,src,tones,near,far,i,run,s,outfit){
-    const mail=outfit==='storm'&&captainInks(run,i);
-
+  function dye(data,src,tones,near,far,i,run,s){
     const ramps=tones.map(hex=>hex&&palette(hex));
     const {pixels,material,index,light}=src;
     const arms=[near,far].map(([gloves,sleeves,tattoo])=>[palette(sleeves),palette(gloves),tattoo]);
     const ink=palette('#211433');
     data.set(pixels);
     for(let p=0;p<material.length;p++){
-      const m=material[p];
-      // On the skill sheet the boot shafts are dark neutral fabric.
-      if(!m){
-        if(mail&&(run?i===1:(p>>8)>134)){
-          const a=p*4,r=pixels[a],g=pixels[a+1],b=pixels[a+2];
-          if(pixels[a+3]&&b>g&&b>r&&r>g&&b>23){
-            data[a]=r*1.95;data[a+1]=g*.56;data[a+2]=b*.78;
-          }
-        }
-        continue;
-      }
+      const m=material[p];if(!m)continue;
       const a=p*4,k=index[p]*3;
       let ramp=ramps[m],shine=light[p]/211;
       if(m===4||m===5){
@@ -515,12 +494,6 @@ const SevensKit=(()=>{
           ramp=ink;shine*=.25;
         }
       }
-      if(mail&&(m===1||m===4)){
-        ramp=mail(m,p%s,Math.floor(p/s))||ramp;
-      }else if(outfit&&(m===1||m===4)){
-        const scale=run?.30:1;
-        if(weave(outfit,m,(p%s)*scale,Math.floor(p/s)*scale))ramp=ramps[2];
-      }
       for(let j=0;j<3;j++)data[a+j]=ramp[k+j]+(255-ramp[k+j])*shine;
     }
   }
@@ -528,10 +501,8 @@ const SevensKit=(()=>{
   // print onto the chest and preserve the painted fabric's folds and light.
   function print(data,src,u,s,fit,flip){
     if(!fit||u.blank||!/^\d{1,2}$/.test(u.num))return;
-    const [cx,cy,w,height,angle]=fit,cs=Math.cos(angle*rad),sn=Math.sin(angle*rad);
-    const crest=u.outfit==='storm';
-    const width=crest?w*2.35:w,h=crest?height*1.35:height;
-    const ink=stencil(),chars=crest?[10]:String(u.num),count=chars.length;
+    const [cx,cy,width,h,angle]=fit,cs=Math.cos(angle*rad),sn=Math.sin(angle*rad);
+    const ink=stencil(),chars=String(u.num),count=chars.length;
     const rgb=parseInt(u.kit.slice(1),16);
     const pale=((rgb>>16)*.299+(rgb>>8&255)*.587+(rgb&255)*.114)>166;
     const face=pale?[18,22,38]:[255,253,246],edge=pale?[255,254,247]:[19,16,33];
@@ -576,13 +547,13 @@ const SevensKit=(()=>{
     const fit=run?runningDigits[id]?.[i-5]:digits[id]?.[i];
     const marking=fit&&!u.blank?'|'+u.num+'|'+Number(!!flip):'';
     const near=arm(u,far?'left':'right'),other=arm(u,'left');
-    const k=run?id+'r'+i+(u.outfit||'')+tones.join('|')+([3,6].includes(i)?near.join('|'):'')+marking:tag+'a'+i;
+    const k=run?id+'r'+i+tones.join('|')+([3,6].includes(i)?near.join('|'):'')+marking:tag+'a'+i;
     if(uniforms.has(k))return uniforms.get(k);
     const s=run?runSize:actionSize,edge=run?0:18;
     const b=buffer(s+2*edge,s+2*edge),c=b.getContext('2d',{willReadFrequently:true});
     const data=c.createImageData(s,s);
     const src=template(img,id,i,run,s);
-    dye(data.data,src,tones,near,other,i,run,s,u.outfit);
+    dye(data.data,src,tones,near,other,i,run,s);
     print(data.data,src,u,s,fit,flip);
     c.putImageData(data,edge,edge);
     if(!run){
@@ -592,8 +563,7 @@ const SevensKit=(()=>{
       const [x,y,size,tilt]=hats[id][i];
       // The action art already contains flowing hair. Avoid drawing a
       // second ponytail over the illustrated motion of the first.
-      if(u.outfit)SevensEditions.head(c,u,x,y,size,tilt*rad,helmets);
-      else helmets.draw(c,{...u,model:'',look:u.look==='prism'?'prism':''},x,y,size,tilt*rad);
+      helmets.draw(c,{...u,model:'',look:u.look==='prism'?'prism':''},x,y,size,tilt*rad);
     }
     return remember(uniforms,k,b,104);
   }
@@ -602,6 +572,27 @@ const SevensKit=(()=>{
   const builds={
     skill:[67,69],woman:[62,68],power:[87,74],womanPower:[79,72]
   };
+  // Eye sockets in each 256px action and the final 224px head cell.
+  const stormEyes=[
+    [138,36,153,38],[181,40,198,44],[150,39,167,42],[122,37,138,40],
+    [119,36,134,39],[114,41,128,42],[133,52,147,52],[129,40,146,44],
+    [148,41,164,45],[176,99,190,101],[136,32,150,33],[115,49,130,49],
+    [172,76,186,76],[161,50,177,54],[168,36,183,39],[163,35,177,39],[111,109,164,116]
+  ];
+  function lightning(c,i,t){
+    const [x,y,a,b]=stormEyes[i],spark=Math.round(t*2)%2;
+    c.save();c.translate(x,y);c.rotate(Math.atan2(b-y,a-x));
+    const scale=Math.hypot(a-x,b-y)/16;
+    c.scale(scale,scale);
+    c.beginPath();c.moveTo(0,0);c.lineTo(-9,-3);c.lineTo(-16,3);
+    c.lineTo(-22,-2);c.lineTo(-33,4);c.lineTo(-42,spark?-4:6);
+    c.moveTo(16,0);c.lineTo(21,-5);c.lineTo(26,-3);c.lineTo(31,spark?-14:-9);
+    c.lineJoin='round';c.lineCap='round';
+    for(const [color,width] of [['#1933eb',6],['#31bfff',3.8],['#efffff',1.8]]){
+      c.strokeStyle=color;c.lineWidth=width;c.stroke();
+    }
+    c.fillStyle='#edffff';c.fillRect(-3,-2,7,4);c.fillRect(14,-2,5,4);c.restore();
+  }
   function runner(c,near,far,img,u,id,tag,held,flip){
     const dim=motion[id],art=u.art,[w,h]=art?.body||builds[id];
     const weight=w/69,bulk=Math.pow(weight,.92);
@@ -623,6 +614,16 @@ const SevensKit=(()=>{
       c.save();c.translate(-5,shoulder-7);c.rotate((25+Math.sin(phase*2)*7)*rad);
       const length=id==='mai'?88:id==='jipper'?112:104;
       c.drawImage(item(14,colors(u)),-length*.90,-10,length,length*.92+Math.cos(phase*2)*6);
+      c.restore();
+    }
+    if(id==='fear'){
+      // Follow the upper back with the folded wing from the last sprint cell.
+      c.save();c.translate(0,hip+4);c.rotate(lean*rad);
+      c.translate(-20,-55);c.rotate((-18+6*Math.sin(phase*2))*rad);
+      c.beginPath();c.moveTo(-59,-17);c.lineTo(17,-17);c.lineTo(17,-2);
+      c.quadraticCurveTo(3,-6,-7,10);c.quadraticCurveTo(-30,25,-31,32);
+      c.lineTo(-31,46);c.lineTo(-59,46);c.closePath();c.clip();
+      c.drawImage(img,733,246,76,63,-59,-17,76,63);
       c.restore();
     }
     if(id==='scrim'){
@@ -653,8 +654,13 @@ const SevensKit=(()=>{
     if(art){
       const [width,height,px,py]=art.head;
       joint(4,23+neck,headY,nod,width,height,px,py);
-    }else if(u.outfit)SevensEditions.head(c,u,25+neck,headY-19,53*Math.sqrt(bulk),nod*rad,helmets);
-    else helmets.draw(c,u,25+neck,headY-19,53*Math.sqrt(bulk),nod*rad);
+      if(id==='storm'&&u.awake){
+        const [sx,sy,sw,sh]=dim[4];
+        c.save();c.translate(23+neck,headY);c.rotate(nod*rad);
+        c.scale(width/sw,height/sh);c.translate(-sx-px*sw,-sy-py*sh);
+        lightning(c,16,phase);c.restore();
+      }
+    }else helmets.draw(c,u,25+neck,headY-19,53*Math.sqrt(bulk),nod*rad);
     return !(art?.cape&&!parts&&pending);
   }
   const offsets=[
@@ -666,10 +672,9 @@ const SevensKit=(()=>{
     if(!motion[id])return false;
     const kicking=!dive&&(pose==='kick'||pose==='punt');
     const run=kicking||!dive&&pose==='run';
-    const img=sheet(id,run);
+    const img=sheet(id,run,null,flip);
     if(!u.art||u.art.cape)init();
     if(!img||(!u.art&&!helmets?.loaded()))return false;
-    if(u.outfit==='storm'&&u.awake)u={...u,surge:1+(Math.floor(Date.now()/93)%2)};
     const tag=identity(u,id,flip),f=(Math.floor(t*2)%16+16)%16;
     c.imageSmoothingEnabled=true;
     if(kicking){
@@ -693,8 +698,12 @@ const SevensKit=(()=>{
     const [s,x]=offsets[i],size=h*s;
     const ground=i===9?.725:i===12?.778:i===8?.95:.99;
     const left=x*h-size/2,top=h*dy-size*ground;
-    if(u.art)c.drawImage(img,i%4*256,(i>>2)*256,256,256,left,top,size,size);
-    else{
+    if(u.art){
+      c.drawImage(img,i%4*256,(i>>2)*256,256,256,left,top,size,size);
+      if(id==='storm'&&u.awake){
+        c.save();c.translate(left,top);c.scale(size/256,size/256);lightning(c,i,t);c.restore();
+      }
+    }else{
       const tile=dyed(img,u,id,tag,i,false,flip),edge=size*18/256;
       c.drawImage(tile,left-edge,top-edge,size+2*edge,size+2*edge);
     }
