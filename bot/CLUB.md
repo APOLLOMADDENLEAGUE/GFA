@@ -50,7 +50,11 @@ The server runs a shared clock, selects the same conditions for both players, me
 
 ## Player ratings
 
-Open a card and select **Player ratings**. Receiving, Passing, Running, Defense and Line show the same base numbers that the server loads at kickoff. The inspector opens on the position most relevant to the card. Every card includes all positions for two-way play and trick passes.
+Open a card and select **Player ratings**. Receiving, Passing, Running, Defense and Line show the same base numbers that the server loads at kickoff. The inspector opens on the position most relevant to the card. Every card includes all positions for two-way play and trick passes. Choose **Compare with another card** to put two editions side by side. The first card stays on the left. Green highlights the higher rating. The library search also accepts specialties such as “Press corner” and “Deep threat”.
+
+Only 100 OVR editions can have base grades of 100. Speed is capped at 99 for every edition except Double Dash Demon Chazz and Glitch 1.1 Jimmy Numbers, both at 100. Temporary powers still apply during the match. For example, 99 Sparks has 99 speed and 86 contested catch, while 99 DongFrog has 92 speed and 99 contested catch. BonillaX has 99 break tackle.
+
+Special editions have fixed strengths and tradeoffs by card ID. For regular and archive cards with fewer than two recorded games, Sevens shifts up to four points per matchup rating between pairs of skills. The same edition always gets the same shifts for the same inputs and keeps the same total. These are game settings. Official player stats never include them.
 
 - Release competes with Press at the line. Catching changes reach. Ball tracking helps an automatically controlled receiver reach a lead pass. On a contested target, Contested catch and defensive Ball skills affect possession. Ball skills also affects swats.
 - Man coverage and Zone coverage use the assignment after the snap, including individual overrides. They affect reaction and footwork. A selected defender still stops with a neutral stick.

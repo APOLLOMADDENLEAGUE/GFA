@@ -74,9 +74,9 @@ console.log('Special card gallery, 12 powers, four exhibition lineups, team logo
 // miniature modal exercises actual category switching without browser APIs.
 const groups=run('Object.keys(ratingGroups)');
 const controls=Array.from(groups,textContent=>({textContent,focus:noop,setAttribute(k,v){this[k]=v}}));
-const area={innerHTML:''};
+const area={innerHTML:''},compare={value:''},overview={innerHTML:''};
 dialog.querySelectorAll=()=>controls;
-dialog.querySelector=sel=>sel==='.sv-grade-list'?area:controls[0];
+dialog.querySelector=sel=>({'.sv-grade-list':area,'.sv-compare':compare,'.sv-rating-overview':overview})[sel]||controls[0];
 for(const [id,start] of [['I:csn','Receiving'],['legend:storm','Passing'],['legend:kreck','Running'],
                          ['legend:sealer','Defense'],['legend:flavor','Line'],['legend:fear','Receiving']]){
   const c=catalog.cards[id];
@@ -101,3 +101,30 @@ run("playerRatings(L.cards['I:csn'],423)");
 assert.match(dialog.innerHTML,/data-a="asset" data-v="423"[^>]*>Back to card/);
 console.log('Gameplay ratings, position defaults, categories and return to owned copy passed.');
 
+// Comparing two cards preserves the active category, ownership and the
+// original player's column. Hidden rewards must stay out of the picker.
+run("playerRatings(L.cards['legend:sparks'],423)");
+assert.match(dialog.innerHTML,/Deep threat/);
+assert.doesNotMatch(dialog.innerHTML,/winter:|value="legend:sparks"/);
+assert.match(dialog.innerHTML,/value="legend:bullfrog"/);
+assert.match(dialog.innerHTML,/value="I:csn"/);
+assert.equal([...dialog.innerHTML.matchAll(/<option value="[^"]+"/g)].length,
+  Object.values(catalog.cards).filter(p=>p.drop!=='winter'&&p.id!=='legend:sparks').length);
+compare.value='legend:bullfrog';
+compare.onchange();
+assert.match(overview.innerHTML,/Jump ball specialist/);
+assert.match(overview.innerHTML,/aria-label="Sparks Speed 99".*aria-label="DongFrog Speed 92"/);
+assert.match(area.innerHTML,/class="sv-higher" aria-label="DongFrog Contested catch 99"/);
+assert.match(area.innerHTML,/aria-label="Sparks Contested catch 86"/);
+controls.find(tab=>tab.textContent==='Running').onclick();
+assert.match(area.innerHTML,/class="sv-higher" aria-label="DongFrog Jump 99"/);
+compare.value='legend:yac';
+compare.onchange();
+assert.match(area.innerHTML,/class="sv-higher" aria-label="BonillaX Break tackle 99"/);
+compare.value='';
+compare.onchange();
+assert.doesNotMatch(area.innerHTML,/sv-pair-row/);
+assert.match(overview.innerHTML,/data-a="asset" data-v="423"/);
+assert.match(area.innerHTML,/data-grade="Carrying"/);
+assert.ok(run('filter="Jump ball specialist";results()').includes('legend:bullfrog'));
+console.log('Card comparison, role search, highlighted winners and sealed rewards passed.');

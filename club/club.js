@@ -400,32 +400,69 @@ function primaryRatings(c){
   if(c.signature&&L.playbook?.signatures?.[c.signature]?.lockdown)return 'Defense';
   return /^RB\b/i.test(c.pos)?'Running':'Receiving';
 }
-function ratingList(c,group){
-  const values={'Throw power':c.power??c.skill,...c.attributes,...c.ratings};
+const ratingEdition=c=>c.edition||(c.season==='I'?'Season I':'Archive '+c.season);
+const ratingValues=c=>({'Throw power':c.power??c.skill,...c.attributes,...c.ratings});
+function ratingPair(c,other,k,left,right,help=''){
+  const mark=(card,v,opp)=>`<b class="${v>opp?'sv-higher':''}" aria-label="${esc(card.name)} ${esc(k)} ${v}">${v}</b>`;
+  return `<div class="sv-pair-row" data-grade="${esc(k)}">${mark(c,left,right)}<strong>${esc(k)}</strong>${mark(other,right,left)}
+    ${help?`<small>${esc(help)}</small>`:''}</div>`;
+}
+function ratingList(c,group,other){
+  const values=ratingValues(c),alt=other&&ratingValues(other);
   return ratingGroups[group].map(([k,help])=>{
     const n=values[k];
     if(!Number.isFinite(n))return '';
+    if(alt&&Number.isFinite(alt[k]))return ratingPair(c,other,k,n,alt[k],help);
     return `<div class="sv-grade" data-grade="${k}">
       <strong>${k}</strong><b>${n}</b><span class="sv-grade-meter" aria-hidden="true"><i style="width:${Math.max(0,Math.min(100,n))}%"></i></span>
       <small>${help}</small></div>`;
   }).join('');
 }
+function ratingHeader(c,back,key,other){
+  const front=[['OVR','ovr'],['Skill','skill'],['Speed','speed'],['Defense','def']];
+  if(other){
+    const side=(p,thumb)=>`<div>${thumb}<h3>${esc(p.name)}</h3><small>${esc(p.pos)} · ${esc(ratingEdition(p))}</small>
+      ${p.specialty?`<strong>${esc(p.specialty)}</strong>`:''}</div>`;
+    return `<div class="sv-pair">${side(c,card(c.id,back,key))}${side(other,card(other.id))}</div>
+      <div class="sv-pair-front">${front.map(([label,k])=>ratingPair(c,other,label,c[k],other[k])).join('')}</div>`;
+  }
+  return `<div class="sv-rating-head">
+    ${card(c.id,back,key)}
+    <div><small>${esc(c.pos)} · ${esc(ratingEdition(c))}</small><h3>${esc(c.name)}</h3>
+    ${c.specialty?`<strong>${esc(c.specialty)}</strong>`:''}
+    <div class="sv-rating-strip">${front.map(([label,k])=>`<span>${label}<b>${c[k]}</b></span>`).join('')}</div></div>
+    </div>`;
+}
+function ratingChoices(c){
+  const cards=Object.values(L.cards).filter(p=>p.id!==c.id&&!SevensExchange.hidden(p));
+  const groups=[['special','Special editions'],['I','Season I'],...['4','3','2','1'].map(s=>[s,'Archive '+s])];
+  return opt('','Compare with another card…')+groups.map(([season,title])=>{
+    const pool=cards.filter(p=>p.season===season).sort((a,b)=>a.name.localeCompare(b.name)||b.ovr-a.ovr);
+    if(!pool.length)return '';
+    return `<optgroup label="${title}">${pool.map(p=>opt(p.id,[p.name,p.ovr+' '+p.pos,ratingEdition(p)].join(' · '))).join('')}</optgroup>`;
+  }).join('');
+}
 function playerRatings(c,instance){
   const start=primaryRatings(c),back=instance?'asset':'card',key=instance||c.id;
-  const edition=c.edition||(c.season==='I'?'Season I':'Archive '+c.season);
-  dialog('Player ratings',`<div class="sv-rating-head">
-    ${card(c.id,back,key)}
-    <div><small>${esc(c.pos)} · ${esc(edition)}</small><h3>${esc(c.name)}</h3>
-    <div class="sv-rating-strip">${[['OVR',c.ovr],['Skill',c.skill],['Speed',c.speed],['Def',c.def]].map(([k,n])=>`<span>${k}<b>${n}</b></span>`).join('')}</div></div>
-    </div>
+  let group=start,other;
+  dialog('Player ratings',`<select class="sv-compare" aria-label="Compare with another card">${ratingChoices(c)}</select>
+    <div class="sv-rating-overview">${ratingHeader(c,back,key)}</div>
     <div class="sv-rating-groups" role="group" aria-label="Rating category">${Object.keys(ratingGroups).map(group=>`<button type="button" aria-pressed="${group===start}">${group}</button>`).join('')}</div>
     <div class="sv-grade-list" aria-live="polite" aria-label="Gameplay ratings">${ratingList(c,start)}</div>
     <p class="sv-grade-note">Base ratings before in-game boosts. Playing never changes the card’s OVR.</p>
     ${btn(back,'Back to card',key,'full quiet')}`,'sv-ratings');
   const controls=modal.querySelectorAll('.sv-rating-groups button');
+  const compare=modal.querySelector('.sv-compare');
+  const update=()=>{modal.querySelector('.sv-grade-list').innerHTML=ratingList(c,group,other)};
+  compare.onchange=()=>{
+    other=L.cards[compare.value];
+    modal.querySelector('.sv-rating-overview').innerHTML=ratingHeader(c,back,key,other);
+    update();
+  };
   for(const control of controls)control.onclick=()=>{
-    for(const other of controls)other.setAttribute('aria-pressed',String(other===control));
-    modal.querySelector('.sv-grade-list').innerHTML=ratingList(c,control.textContent);
+    for(const tab of controls)tab.setAttribute('aria-pressed',String(tab===control));
+    group=control.textContent;
+    update();
   };
   modal.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
 }
@@ -559,7 +596,7 @@ function inspect(id,instance){
   const source=c.source?.toLowerCase()===c.brand?.toLowerCase()&&c.series?c.series:c.source;
   dialog(c.name,`<div class="inspect">${turntable(c)}<div><b>${esc(c.rarity)}${c.ovr===100?(S?.issued?.includes(id)?' · In circulation':' · Available in packs'):''}</b><p class="sv-pose-help">Drag to tilt. Tap or swipe to flip.</p>
   ${id==='event:quan'?'<p>Minions formation • +5 throw power, 5% faster QB. Draw routes for any of the six teammates. A releasing lineman leaves his lane open.</p>':''}<b>${esc(c.brand||team(c.team).name)}</b>
-  <p class="sv-roles">${esc((c.styles||[]).join('  •  '))}</p><p>${esc(source)}${c.gp?' · '+c.gp+' games':''}</p><div class="stats">${Object.entries(c.stats).filter(([k,v])=>v).map(([k,v])=>`<span>${esc(k)} <b>${fmt(v)}</b></span>`).join('')||(c.edition?'Fixed event ratings':'Base ratings')}</div></div></div>
+  <p class="sv-roles">${esc(c.specialty||(c.styles||[]).join('  •  '))}</p><p>${esc(source)}${c.gp?' · '+c.gp+' games':''}</p><div class="stats">${Object.entries(c.stats).filter(([k,v])=>v).map(([k,v])=>`<span>${esc(k)} <b>${fmt(v)}</b></span>`).join('')||(c.edition?'Fixed event ratings':'Base ratings')}</div></div></div>
   ${c.power?`<p>Throw power <b>${c.power}</b> · ${Math.round(30+(c.power-55)*.68)} yd range · QB skill <b>${c.skill}</b></p>`:''}
   ${c.signature?powerInfo(c):hasAbility(c)?'<p><i class="sv-x" aria-hidden="true"></i> This card can earn abilities in Sevens. The ability depends on the position played.</p>':''}
   ${trial?btn('try-edition','Try in a free exhibition →',trial,'primary full'):''}
@@ -639,7 +676,7 @@ function results(){
   const search=s=>s.toLowerCase().replace(/['’]/g,'').trim();
   const query=search(filter);
   const cards=Object.values(L.cards).filter(c=>!SevensExchange.hidden(c)&&(!edition||c.season===edition)&&
-    search([c.name,c.brand,team(c.team).name,c.edition,c.series,c.source,c.signature].join(' ')).includes(query)).sort((a,b)=>b.ovr-a.ovr);
+    search([c.name,c.brand,team(c.team).name,c.edition,c.series,c.source,c.signature,c.specialty].join(' ')).includes(query)).sort((a,b)=>b.ovr-a.ovr);
   return `<p>${cards.length} player editions · Ranked by overall</p><div class="cards">${cards.slice(0,limit).map(c=>card(c.id)).join('')}</div>${limit<cards.length?btn('more','Show more','','full'):''}`;
 }
 function packOdds(){

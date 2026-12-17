@@ -482,6 +482,23 @@ dialog.sv-ratings{max-width:min(96vw,620px);padding:clamp(12px,3vw,22px)}
 .sv-rating-head{display:grid;grid-template-columns:clamp(74px,20vw,105px) minmax(0,1fr);align-items:center;gap:clamp(12px,3vw,22px);margin:15px 0 18px;padding:12px;background:linear-gradient(112deg,#1c3851,#0a1325 70%);border:1px solid #2c4b62;border-radius:12px}
 .sv-rating-head h3{font:italic 900 clamp(23px,6.3vw,39px)/1 var(--title);margin:4px 0 12px;overflow-wrap:anywhere}
 .sv-rating-head>div>small{display:block;color:var(--mint);font-weight:750;overflow-wrap:anywhere}
+.sv-rating-head>div>strong{display:block;margin:-6px 0 12px;font-size:14px;color:#ffda83}
+.sv-compare{width:100%;margin-top:12px;border-color:#426782;color:var(--mint);font-size:16px;white-space:nowrap;text-overflow:ellipsis}
+.sv-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;text-align:center;margin:12px 0 4px}
+.sv-pair>div{border:1px solid #335371;border-radius:12px;padding:10px 5px;background:linear-gradient(#203c56,#0d182c)}
+.sv-pair .card{width:clamp(57px,16vw,80px);margin:auto}
+.sv-pair h3{margin:7px 0 2px;font:italic 900 clamp(19px,5vw,26px)/1 var(--title);overflow-wrap:anywhere}
+.sv-pair small,.sv-pair>div>strong{display:block;line-height:1.25;font-size:13px;color:#c2d3e4}
+.sv-pair>div>strong{color:#ffda83;margin-top:4px}
+.sv-pair-front{margin:6px 0 13px}
+.sv-pair-row{display:grid;grid-template-columns:1fr minmax(46%,auto) 1fr;align-items:center;gap:3px 6px;text-align:center;padding:9px 0;border-bottom:1px solid #2a3c57}
+.sv-pair-row strong{font:700 18px/1.1 var(--title)}
+.sv-pair-row b{font:800 23px/1 var(--title);font-variant-numeric:tabular-nums;color:#c0cfe1;padding:3px}
+.sv-pair-row b.sv-higher{background:#154037;color:var(--mint);border-radius:6px}
+.sv-pair-row small{grid-column:1/-1;color:#bed0e7;font-size:14px;line-height:1.3}
+.sv-pair-front .sv-pair-row{padding:2px 0}
+.sv-pair-front .sv-pair-row strong{color:#b7cadf;text-transform:uppercase;font-size:15px}
+.sv-pair-front .sv-pair-row b{font-size:19px}
 .sv-rating-strip{display:flex;justify-content:space-between;max-width:320px;gap:3px;font:700 clamp(10px,2.6vw,13px)/1 var(--title);text-transform:uppercase;color:#b7cadf}
 .sv-rating-strip b{display:block;color:white;margin-top:3px;font:800 clamp(20px,5vw,30px)/1 var(--title)}
 .sv-rating-strip span:first-child b{color:var(--mint)}

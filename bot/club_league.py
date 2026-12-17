@@ -1,6 +1,6 @@
 """GFA catalog, odds and settlement from official regular-season data only."""
 from signatures import POWERS, PRINTS, UNIQUE
-from match_ratings import match_ratings
+from match_ratings import PROFILES, match_ratings, printed
 import hashlib
 import math
 import random
@@ -211,13 +211,16 @@ def football(c):
     h,v,d=c['skill'],c['speed'],c['def']
     line=c['role']=='OL'
     per=lambda k:(number(c.get('stats',{}).get(k)) or 0)/max(1,c.get('gp',0))
-    grade=lambda x:round(clamp(x,45,100))
-    iq=grade(.54*c['ovr']+.32*h+.14*d+min(3,per('INTs')))
-    return {'Routes':grade(.82*h+.18*iq+min(4,.5*per('Receptions'))-13*line),
-            'Awareness':iq,'Pocket':grade(.76*h+.24*iq-min(6,per('Pass INTs'))),
-            'Agility':grade(.49*v+.36*h+.15*iq-4*line),'Jump':grade(.44*d+.35*h+.21*v),
-            'Strength':grade(.52*h+.48*d+(4 if line else -4)),
-            'Rush':grade(.68*d+.32*h+min(4,per('Sacks'))-(0 if line else 8))}
+    iq=round(clamp(.54*c['ovr']+.32*h+.14*d+min(3,per('INTs')),45,100 if c['ovr']==100 else 99))
+    return printed(c, {
+        'Routes':.82*h+.18*iq+min(4,.5*per('Receptions'))-13*line,
+        'Awareness':iq,
+        'Pocket':.76*h+.24*iq-min(6,per('Pass INTs')),
+        'Agility':.49*v+.36*h+.15*iq-4*line,
+        'Jump':.44*d+.35*h+.21*v,
+        'Strength':.52*h+.48*d+(4 if line else -4),
+        'Rush':.68*d+.32*h+min(4,per('Sacks'))-(0 if line else 8)
+    })
 
 def styles(c):
     a=c['attributes']
@@ -234,19 +237,19 @@ def styles(c):
 
 def legends(cards):
     # Keep awards separate from regular editions, CPU rosters and starters.
-    for player,edition,era,source,speed,defense in [
-        ('Shaq','MVP','2','Back-to-back MVP • Archive 2 stats',99,96),
-        ('Dootmean','All-Time','2','Career • Archives 1–4',98,99),
-        ('MvP','Champion','4','Two-time champion • Archive 4 stats',98,99),
-        ('Mai','Triple Crown','2','Led REC, YDS and TD • Archive 2',99,98),
-        ('Gunslinger','Champion','1','Goat Factory • Archive 1 champion',98,96),
-        ('Spxrks','2× Champion','3','Tidal × Road Runners • Archive 3 stats',99,98)]:
+    for player,edition,era,source,skill,speed,defense,arm in [
+        ('Shaq','MVP','2','Back-to-back MVP • Archive 2 stats',96,96,89,96),
+        ('Dootmean','All-Time','2','Career • Archives 1–4',95,93,99,None),
+        ('MvP','Champion','4','Two-time champion • Archive 4 stats',99,84,93,97),
+        ('Mai','Triple Crown','2','Led REC, YDS and TD • Archive 2',99,94,90,None),
+        ('Gunslinger','Champion','1','Goat Factory • Archive 1 champion',97,87,84,99),
+        ('Spxrks','2× Champion','3','Tidal × Road Runners • Archive 3 stats',96,99,87,None)]:
         base=cards[era+':'+uid(player)]
         tag='sparks' if player=='Spxrks' else player.lower()
         key='legend:'+tag
         special=dict(base,id=key,season='special',edition=edition,foil=tag,photo=None,
-                     skill=99,speed=speed,ovr=99,source=source,**{'def':defense})
-        if special['role']=='QB':special['power']=99
+                     skill=skill,speed=speed,ovr=99,source=source,**{'def':defense})
+        if arm:special['power']=arm
         if tag=='sparks':
             special.update(name='Sparks',teams=['tidal','toronto-road-runners'],brand='Tidal × Road Runners')
         if player=='Dootmean':
@@ -257,18 +260,18 @@ def legends(cards):
         cards[key]=special
 
     # Commissioner editions do not change season rosters, stats or awards.
-    for tag,name,team,edition,speed,defense in [
-            ('reaper','Death','apollo','Rookie of the Year',99,98),
-            ('bullfrog','DongFrog','hexxed','PubSmasher',98,99)]:
+    for tag,name,team,edition,skill,speed,defense in [
+            ('reaper','Death','apollo','Rookie of the Year',96,98,92),
+            ('bullfrog','DongFrog','hexxed','PubSmasher',96,92,95)]:
         key='legend:'+tag
         cards[key]=dict(id=key,name=name,team=team,teams=[team],num=None,photo=None,
                         pos='WR',role='WR',season='special',edition=edition,foil=tag,
-                        source='Sevens • '+edition,gp=0,stats={},ovr=99,skill=99,speed=speed,
+                        source='Sevens • '+edition,gp=0,stats={},ovr=99,skill=skill,speed=speed,
                         **{'def':defense})
     cards['legend:eclipse']=dict(cards['legend:mvp'],id='legend:eclipse',foil='eclipse',
         edition='2× Champion',brand='Shinigami × Road Runners',team='shinigami',
         teams=['shinigami','toronto-road-runners'],source='Two-time champion • Archive 4 stats',
-        ovr=100,skill=100,speed=99,power=100)
+        ovr=100,skill=100,speed=99,power=100,**{'def':99})
     # These are fixed game ratings, never inputs to league stats or CPU squads.
     # Keep the original edition IDs for cards already in inventories and auctions.
     events=[
@@ -312,8 +315,8 @@ def legends(cards):
         ('spot','Dootmean','WR','ghost','The Spot','Spot Bot',100,100,99,98),
         ('glitch','Jimmy Numbers','WR','spartans','Glitch 1.1','Spartans',90,91,100,82),
         ('chazz','Chazz','WR','apollo','Double Dash Demon','Apollo',92,94,100,88),
-        ('world','ColeWorld','WR','pink-kangaroos','Never Miss a Pug','Epic Games Playtest',99,99,97,99),
-        ('sandal','Deion Sandals','DL','ghost','Sandals','Sole Crusher',99,99,92,99),
+        ('world','ColeWorld','WR','pink-kangaroos','Never Miss a Pug','Epic Games Playtest',99,95,95,98),
+        ('sandal','Deion Sandals','DL','ghost','Sandals','Sole Crusher',99,92,94,99),
         ('viking','Resp','OL','toronto-road-runners','Champion','Road Runners',97,99,89,98),
         ('creator','Icy','FLEX','apollo','Game Dev','Gridiron Creator',100,100,99,100),
         ('confidence','Broly','WR','alien','With Confidence','Limit Break',92,93,94,91),
@@ -321,7 +324,7 @@ def legends(cards):
         ('scrim','Matteh','QB','fang','Scrim Edition','Scrim Night',96,97,92,90),
         ('doom','Sebb','WR','mambas','One Week Peak','Dr Doom',95,96,93,95),
         ('bench','Icczz','RB','pink-kangaroos','Bench Player','Six Strong',96,97,94,94),
-        ('yac','BonillaX','WR','doomsday','YAC God','Breakaway',99,99,99,97),
+        ('yac','BonillaX','WR','doomsday','YAC God','Breakaway',99,97,97,84),
         ('banned','AK41','WR','mambas','Banned','Lockout',97,97,97,99)]:
         key='legend:'+tag
         cards[key]=dict(id=key,name=name,team=team,teams=[team],num=None,photo=None,
@@ -337,10 +340,10 @@ def legends(cards):
         ('sealer','Seen','RB','shinigami','Game Sealer','Shinigami Champion',95,93,96,99),
         ('kreck','Kreck','RB','philly-cheesesteaks','NGL MVP Champion','Philly Cheesesteaks',96,98,97,93),
         ('tasmanian','DEVIL','WR','mambas','Tasmanian','Mambas',93,94,97,89),
-        ('flavor','Resp','OL','hexxed','Flavortown','Hexxed',99,99,93,99),
+        ('flavor','Resp','OL','hexxed','Flavortown','Hexxed',99,99,84,97),
         ('tech','Bloopy','WR','san-diego-samurai','Bloopy Tech','San Diego Samurai',96,98,97,93),
-        ('next','Quan','WR','rat-pack','Thank You Next','Rat Pack',99,99,99,99),
-        ('fear','Fear','FLEX',None,'In Memory','GFA',99,99,99,99),
+        ('next','Quan','WR','rat-pack','Thank You Next','Rat Pack',99,97,98,88),
+        ('fear','Fear','FLEX',None,'In Memory','GFA',99,99,91,96),
         ('storm','ColeWorld','QB','pink-kangaroos','Captain America','Pink Kangaroos',93,94,95,91),
         ('jd11','MvP','WR','hexxed','JD11','Hexxed',92,93,95,88)):
         key='legend:'+tag
@@ -370,9 +373,12 @@ def legends(cards):
         if c['ovr']==100 and key not in UNIQUE:raise ValueError('Missing unique edition')
         if key not in ('legend:chazz','legend:glitch'):c['speed']=min(99,c['speed'])
         if c['role']=='QB' and 'power' not in c:c['power']=c['skill']
+        for field in ('skill','def','power'):
+            if field in c:c[field]=min(c[field],100 if c['ovr']==100 else 99)
         c['attributes']=football(c)
         if c['season']=='special':
             # A print based on an archive card has its own skill and position.
+            if key in PROFILES:c['specialty']=PROFILES[key][0]
             c['ratings']=match_ratings(c,c['attributes'])
         c['styles']=styles(c)
 
