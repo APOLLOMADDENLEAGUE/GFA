@@ -34,7 +34,7 @@ Each of the 16 Season I sets uses the December 16 roster including substitutes. 
 
 The selected defender moves only on user input. Playbooks can save up to 24 defenses per device, with assignments for each defender. When the offense locks first, the game clock stops until the defense selects a call or the play clock expires. A late lock gives the defense at least three seconds.
 
-Block duration depends on blocking skill and defensive rating. AI and manual rushers use the same contests, with an early swim or late spin once per rusher per play. Speed affects pursuit and routes. All 14 players get two directional bursts per snap. AI dash decisions use OVR. An engaged rusher cannot dash out of a block. DB defense and receiver skill determine contested picks. Throw power sets pass velocity and a base range of 30–60 yards.
+On passing downs, Pass block and blocking skill compete against defensive rating to set the initial hold time. AI and manual rushers use the same contests, with an early swim or late spin once per rusher per play. Speed affects pursuit and routes. All 14 players get two directional bursts per snap. AI dash decisions use OVR. An engaged rusher cannot dash out of a block. DB defense and receiver skill determine contested picks. Throw power sets pass velocity and a base range of 30–60 yards.
 
 Cards with a signature and base cards rated at least 96 OVR when the game starts can earn abilities in their assigned lineup position. The X under each eligible player is silver by default, gold when ready and glowing white during the effect. Both teams see the markers. Charged abilities activate once per match. With Frames gives a passive bonus on every recorded catch. Cannon follows three completions, Phantom follows 20 positive QB rush yards, High Point follows two receptions and Surge follows a lineman’s sack. Progress is visible in the pause menu. Conversions and returns do not add to offensive yardage or consume abilities.
 
@@ -47,6 +47,18 @@ Open `/club/#dash`, `/club/#kick` or `/club/#read` for the arcade. Visitors can 
 - Pocket Read uses five timed passing plays. Select a lane or press 1–3 when a defender pulls away. Faster completions earn more points. Score 225 to win solo.
 
 The server runs a shared clock, selects the same conditions for both players, measures kick power and only discloses the open receiver when coverage breaks. Kicking and passing clients send `arcade: 2` when joining.
+
+## Player ratings
+
+Open a card and select **Player ratings**. Receiving, Passing, Running, Defense and Line show the same base numbers that the server loads at kickoff. The inspector opens on the position most relevant to the card. Every card includes all positions for two-way play and trick passes.
+
+- Release competes with Press at the line. Catching changes reach. Ball tracking helps an automatically controlled receiver reach a lead pass. On a contested target, Contested catch and defensive Ball skills affect possession. Ball skills also affects swats.
+- Man coverage and Zone coverage use the assignment after the snap, including individual overrides. They affect reaction and footwork. A selected defender still stops with a neutral stick.
+- Short, Mid and Deep accuracy reduce pressure errors and wind drift. Use the depth beyond the line of scrimmage, with blends at 8–14 and 20–28 yards. A clean throw in still air goes where aimed. The current passer supplies the ratings even on trick plays.
+- Carrying reduces fumbles on hard hits. Break tackle competes with Tackling, alongside approach angle, speed, timing and help.
+- Pass block also counters rush moves. Bull rush uses Power moves. Speed, swim and spin use Finesse moves.
+
+The catalog keeps the 17 grades in `ratings`, separate from the seven original `attributes` used on the compact card back. They are game estimates based on underlying skills, position, available league production and edition strengths. The formulas limit the influence of small samples and skip missing data. They do not feed OVR, inventory or league totals. With Frames boosts the new grades for that match only. The Island keeps its own equal ratings.
 
 ## Showtime and Out of Position
 

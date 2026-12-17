@@ -356,6 +356,80 @@ function powerInfo(c,slot){
   const effect=alt?{QB:'Throw 8 yards farther with extra velocity.',WR:'Extra reach and a short burst on the catch.',OL:'Break off the block earlier and pursue faster.'}[role]:p.description;
   return `<div class="sv-power-info" style="--glow:${p.color}"><b>✦ ${esc(p.name)}</b>${goal} → next ${!alt&&p.flash?'dash':!alt&&p.transform?'offensive snap':role==='QB'?'pass':role==='WR'?'target':'defensive snap'}. ${esc(effect)}${slot==null?' Once per game in the listed role.':''}</div>`;
 }
+
+const ratingGroups={
+  Receiving:[
+    ['Release','Beat press at the line and get into the route sooner.'],
+    ['Routes','Cut more sharply and keep separation on breaks.'],
+    ['Catching','Reach passes farther away from your body.'],
+    ['Contested catch','Hold on in traffic and fight off interceptions.'],
+    ['Ball tracking','Close on lead throws faster when following the ball.']
+  ],
+  Passing:[
+    ['Throw power','Throw farther and put more speed on the ball.'],
+    ['Short accuracy','Place quick throws through pressure or wind.'],
+    ['Mid accuracy','Hit intermediate routes under pressure or in wind.'],
+    ['Deep accuracy','Limit drift and pressure misses on deep shots.'],
+    ['Pocket','Stay accurate with a defender in your face.']
+  ],
+  Running:[
+    ['Break tackle','Run through contact and stay on your feet.'],
+    ['Carrying','Protect the ball from fumbles on hard hits.'],
+    ['Agility','Change direction and spin away from tackles.'],
+    ['Strength','Fight through contact, blocks and stiff arms.'],
+    ['Jump','Go up for a high ball or hurdle a low tackle.']
+  ],
+  Defense:[
+    ['Man coverage','Mirror a receiver and react sooner in man.'],
+    ['Zone coverage','Read routes and close on throws in your zone.'],
+    ['Press','Jam a receiver and delay the release.'],
+    ['Ball skills','Pick off passes and knock throws away.'],
+    ['Tackling','Finish hits and stop runners from breaking free.'],
+    ['Awareness','Read cuts and react to the ball sooner.']
+  ],
+  Line:[
+    ['Pass block','Hold the pocket and counter pass rush moves.'],
+    ['Rush','Fight through blockers on bull and swim moves.'],
+    ['Power moves','Drive through the blocker with a bull rush.'],
+    ['Finesse moves','Beat a block with a speed, swim or spin move.']
+  ]
+};
+function primaryRatings(c){
+  if(c.role==='QB')return 'Passing';
+  if(c.role==='OL')return 'Line';
+  if(c.signature&&L.playbook?.signatures?.[c.signature]?.lockdown)return 'Defense';
+  return /^RB\b/i.test(c.pos)?'Running':'Receiving';
+}
+function ratingList(c,group){
+  const values={'Throw power':c.power??c.skill,...c.attributes,...c.ratings};
+  return ratingGroups[group].map(([k,help])=>{
+    const n=values[k];
+    if(!Number.isFinite(n))return '';
+    return `<div class="sv-grade" data-grade="${k}">
+      <strong>${k}</strong><b>${n}</b><span class="sv-grade-meter" aria-hidden="true"><i style="width:${Math.max(0,Math.min(100,n))}%"></i></span>
+      <small>${help}</small></div>`;
+  }).join('');
+}
+function playerRatings(c,instance){
+  const start=primaryRatings(c),back=instance?'asset':'card',key=instance||c.id;
+  const edition=c.edition||(c.season==='I'?'Season I':'Archive '+c.season);
+  dialog('Player ratings',`<div class="sv-rating-head">
+    ${card(c.id,back,key)}
+    <div><small>${esc(c.pos)} · ${esc(edition)}</small><h3>${esc(c.name)}</h3>
+    <div class="sv-rating-strip">${[['OVR',c.ovr],['Skill',c.skill],['Speed',c.speed],['Def',c.def]].map(([k,n])=>`<span>${k}<b>${n}</b></span>`).join('')}</div></div>
+    </div>
+    <div class="sv-rating-groups" role="group" aria-label="Rating category">${Object.keys(ratingGroups).map(group=>`<button type="button" aria-pressed="${group===start}">${group}</button>`).join('')}</div>
+    <div class="sv-grade-list" aria-live="polite" aria-label="Gameplay ratings">${ratingList(c,start)}</div>
+    <p class="sv-grade-note">Base ratings before in-game boosts. Playing never changes the card’s OVR.</p>
+    ${btn(back,'Back to card',key,'full quiet')}`,'sv-ratings');
+  const controls=modal.querySelectorAll('.sv-rating-groups button');
+  for(const control of controls)control.onclick=()=>{
+    for(const other of controls)other.setAttribute('aria-pressed',String(other===control));
+    modal.querySelector('.sv-grade-list').innerHTML=ratingList(c,control.textContent);
+  };
+  modal.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+}
+
 function turntable(c){
   const rows={Overall:c.ovr,Skill:c.skill,Speed:c.speed,Defense:c.def,'Throw power':c.power,...c.attributes};
   return `<div class="turntable"><div class="rotor">${card(c.id,'flip')}
@@ -375,12 +449,15 @@ function turntable(c){
         ${c.signature?'<button type="button" class="sv-effect" aria-pressed="false">✦ Power effects</button>':''}
       </div>`:''}
     </div>
-    <div class="sv-views"><button class="sv-change" type="button" aria-pressed="false">View model</button>${btn('flip','Flip card ↻','','quiet')}</div></div>`;
+    <div class="sv-views"><button class="sv-change" type="button" aria-pressed="false">View model</button>${btn('flip','Flip card ↻','','quiet')}</div>
+    ${c.ratings?'<button type="button" class="sv-show-grades"><svg aria-hidden="true" viewBox="0 0 24 20"><path d="M1 17h21M4 14V9m6 5V6m6 8V2"/></svg>Player ratings<span aria-hidden="true">›</span></button>':''}</div>`;
 }
 function wireCard(c,instance){
   const wrap=modal.querySelector('.turntable'),rotor=wrap.querySelector('.rotor');
   const view=wrap.querySelector('.sv-model'),change=wrap.querySelector('.sv-change'),flip=wrap.querySelector('[data-a="flip"].quiet');
   const figure=view.querySelector('.sv-figure'),canvas=figure.querySelector('canvas'),effects=view.querySelector('.sv-effect');
+  const ratings=wrap.querySelector('.sv-show-grades');
+  if(ratings)ratings.onclick=()=>playerRatings(c,instance);
   const number=c.num||(c.foil?c.ovr:undefined);
   const kit=Stadium.uniform(instance?me.kit:c.team,instance&&me.away,me?.gear?.[instance],number,c.ovr,c.foil,c);
   kit.blank=!c.num&&!c.foil;

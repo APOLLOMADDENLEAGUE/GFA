@@ -69,3 +69,35 @@ assert.ok(jimmy.includes(catalog.teams.spartans.logo)&&!jimmy.includes(catalog.t
 assert.ok(run('filter="Out of Position";results()').includes('2 player editions'));
 assert.ok(run('filter="Eden \'em";results()').includes('legend:edenup'));
 console.log('Special card gallery, 12 powers, four exhibition lineups, team logos, search and sealed rewards passed.');
+
+// The same labels should appear on the card and in the server grades. A
+// miniature modal exercises actual category switching without browser APIs.
+const groups=run('Object.keys(ratingGroups)');
+const controls=Array.from(groups,textContent=>({textContent,focus:noop,setAttribute(k,v){this[k]=v}}));
+const area={innerHTML:''};
+dialog.querySelectorAll=()=>controls;
+dialog.querySelector=sel=>sel==='.sv-grade-list'?area:controls[0];
+for(const [id,start] of [['I:csn','Receiving'],['legend:storm','Passing'],['legend:kreck','Running'],
+                         ['legend:sealer','Defense'],['legend:flavor','Line'],['legend:fear','Receiving']]){
+  const c=catalog.cards[id];
+  run(`inspect('${id}')`);
+  assert.match(dialog.innerHTML,/sv-show-grades/);
+  run(`playerRatings(L.cards['${id}'])`);
+  assert.ok(dialog.innerHTML.includes('aria-pressed="true">'+start+'</button>'));
+  const values={};
+  for(const btn of controls){
+    btn.onclick();
+    assert.equal(btn['aria-pressed'],'true');
+    assert.equal(controls.filter(b=>b['aria-pressed']==='true').length,1);
+    for(const [,label,v] of area.innerHTML.matchAll(/data-grade="([^"]+)">\s*<strong>[^<]+<\/strong><b>(\d+)<\/b>/g)){
+      assert.equal(values[label],undefined,'Repeated '+label);
+      values[label]=Number(v);
+    }
+  }
+  assert.equal(Object.keys(c.ratings).length,17);
+  assert.deepEqual(values,{...c.attributes,...c.ratings,'Throw power':c.power??c.skill});
+}
+run("playerRatings(L.cards['I:csn'],423)");
+assert.match(dialog.innerHTML,/data-a="asset" data-v="423"[^>]*>Back to card/);
+console.log('Gameplay ratings, position defaults, categories and return to owned copy passed.');
+

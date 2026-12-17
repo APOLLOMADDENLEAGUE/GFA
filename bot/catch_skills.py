@@ -176,7 +176,8 @@ class CatchSkills:
             self.record_duel(k if covered else None,point,name,collision,jump)
             return name
         if covered and intent=='swat':
-            chance=clamp(.48+.34*db-.17*wr-.065*gap,.15,.9)
+            touch=clamp((self.grade(1-a,k,'Ball skills')-80)*.0025,-.08,.08)
+            chance=clamp(.48+.34*db-.17*wr-.065*gap+touch,.15,.9)
             if miss>radius or random()<chance:return result('Swatted')
             # Missing the swat leaves the receiver an easier catch.
             drop*=.52

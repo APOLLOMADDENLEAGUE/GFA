@@ -4,6 +4,7 @@ import random
 
 from collections import deque
 from club_league import arrange, clamp, football
+from match_ratings import match_ratings
 from signatures import BY_NAME, signature
 from pairs import Combos, PAIRS, THUNDER
 from sevens_stats import credit
@@ -146,7 +147,10 @@ class Seven(TrickPlays,Contact):
         self.beat_id=0
         self.storm_left=[0,0]
         self.clear_sky=0.
-        self.grades=[[c.get('attributes') or football(c) for c in team] for team in self.cards]
+        def grades(c):
+            core=c.get('attributes') or football(c)
+            return {**core,**(c.get('ratings') or match_ratings(c,core))}
+        self.grades=[[grades(c) for c in team] for team in self.cards]
         self.analytics=[analysis(),analysis()]
         self.tape=[deque(maxlen=6),deque(maxlen=6)]
         self.coaching=(0,0)
@@ -394,7 +398,9 @@ class Seven(TrickPlays,Contact):
         def raised(teams):
             updated=[list(team) for team in teams]
             c=teams[s][i]
-            updated[s][i]={**c,**{k:c[k]+1 for k in ('skill','speed','def','power') if k in c},'attributes':grades}
+            changed={k:c[k]+1 for k in ('skill','speed','def','power') if k in c}
+            updated[s][i]={**c,**changed,'attributes':{k:grades[k] for k in c.get('attributes',grades)},
+                           'ratings':{k:grades[k] for k in c.get('ratings',())}}
             return updated
         boosted=self.cards is not self.match_cards
         self.match_cards=raised(self.match_cards)
@@ -811,20 +817,30 @@ class Seven(TrickPlays,Contact):
     def observe(self):
         self.frames.append((self.t,[tuple(p) for p in self.o]))
 
-    def cover_mark(self,i):
+    def coverage_read(self,i):
+        # Use the snap assignment, not the shell shown in the huddle or the
+        # player's lineup slot. A benched receiver frees his man to play hook.
+        role,j=self.job(i)
+        if role==MAN and j==self.bench:role,j=HOOK,2
+        side=1-self.attack
+        iq=self.grade(side,i,'Awareness')
+        if role in ZONE_DEPTH:skill=self.grade(side,i,'Zone coverage')
+        elif role==MAN and j:skill=self.grade(side,i,'Man coverage')
+        else:return role,j,iq,1  # Rushers and QB spies keep normal reads and pace.
+        return role,j,.4*iq+.6*skill,1+clamp((skill-80)*.0016,-.05,.035)
+
+    def cover_mark(self,i,read=None):
         # Coverage sees past positions, never the opponent's private waypoints.
-        skill=self.grade(1-self.attack,i,'Awareness')
+        role,j,skill,_=read or self.coverage_read(i)
         lag=clamp(.11+(98-skill)*.005,.09,.4)
         seen=next((p for t,p in reversed(self.frames) if t<=self.t-lag),self.origins)
         earlier=next((p for t,p in reversed(self.frames) if t<=self.t-lag-.12),self.origins)
         seen,earlier=self.combos.decoy(self,seen,earlier)
         style=self.style(1-self.attack,i)
-        role,j=self.job(i)
         if role==RUSH_JOB:return self.o[0]
         if role==SPY or (role==MAN and j==0):
             x,y=seen[0]
             return [max(self.x+3,x+6)+self.depth,clamp(y+self.shade,1,49)]
-        if role==MAN and j==self.bench:role,j=HOOK,2
         if role in ZONE_DEPTH:
             # Each zone has both a lane and a drop depth. Match routes entering
             # this area, then pass them off instead of tailing a decoy forever.
@@ -1221,7 +1237,15 @@ class Seven(TrickPlays,Contact):
         chase(target,point,reach,1)
         heat=self.heat()
         pocket=self.grade(self.attack,self.passer,'Pocket')
-        self.error=heat*(.6+max(0,100-pocket)*.096)*(.62+.38*distance(qb,target)/reach)
+        # Use the reachable depth beyond the line, not the distance across
+        # the field. Blend the bands so moving the aim a pixel has no cliff.
+        depth=target[0]-self.x
+        short=self.grade(self.attack,self.passer,'Short accuracy')
+        mid=self.grade(self.attack,self.passer,'Mid accuracy')
+        deep=self.grade(self.attack,self.passer,'Deep accuracy')
+        accuracy=short+(mid-short)*clamp((depth-8)/6,0,1)+(deep-mid)*clamp((depth-20)/8,0,1)
+        precision=.68*pocket+.32*accuracy
+        self.error=heat*(.6+max(0,100-precision)*.096)*(.62+.38*distance(qb,target)/reach)
         if self.arc==1:self.error*=1.17
         focus=lightning or arm.get('focus')
         if focus:self.error=0
@@ -1229,6 +1253,7 @@ class Seven(TrickPlays,Contact):
             target[0]=clamp(target[0]-self.error*.55,self.x-9,108)
             target[1]=clamp(target[1]+self.error*(1 if target[1]>=25 else -1),0,50)
         drift=self.conditions['wind']*min(1.5,duration(target)**2)
+        drift*=clamp(1+(80-accuracy)*.009,.7,1.3)
         if drift and not focus:target[1]=clamp(target[1]+drift,.1,49.9)
         flight=duration(target)
         if i is None:i=min(self.receivers(),key=lambda j:distance(self.path(j,self.t+flight),target))
@@ -1678,7 +1703,10 @@ class Seven(TrickPlays,Contact):
             if not self.trapped(i) and i not in self.receivers():self.assign(i,i)
 
     def assign(self,i,j):
-        edge=clamp((self.cards[self.attack][j]['skill']-self.cards[1-self.attack][i]['def'])/44,-1,1)
+        block=self.cards[self.attack][j]['skill']
+        if not self.scramble:
+            block=.4*block+.6*self.grade(self.attack,j,'Pass block')
+        edge=clamp((block-self.cards[1-self.attack][i]['def'])/44,-1,1)
         hold=R.uniform(2.02,2.79)+.69*edge
         if i<4:hold=R.uniform(1.87,2.5)+.42*edge
         if self.scramble:hold=.92+.38*edge+R.uniform(-.14,.18)
@@ -1702,10 +1730,14 @@ class Seven(TrickPlays,Contact):
         burst=r['speed']-b['speed']
         agility=self.grade(s,i,'Agility')-self.grade(1-s,j,'Agility')
         read=self.grade(s,i,'Awareness')-self.grade(1-s,j,'Awareness')
-        rush=self.grade(s,i,'Rush')-b['skill']
-        return {'speed':.6*burst+.4*agility+(3 if i!=5 else -4),
-                'bull':.72*power+.28*rush+(4 if i==5 else 0),
-                'swim':.57*rush+.43*read,'spin':.72*agility+.28*read}
+        block=b['skill'] if self.scramble else self.grade(1-s,j,'Pass block')
+        rush=self.grade(s,i,'Rush')-block
+        bull=self.grade(s,i,'Power moves')-block
+        finesse=self.grade(s,i,'Finesse moves')-block
+        return {'speed':.36*burst+.24*agility+.4*finesse+(3 if i!=5 else -4),
+                'bull':.43*power+.17*rush+.4*bull+(4 if i==5 else 0),
+                'swim':.34*rush+.26*read+.4*finesse,
+                'spin':.43*agility+.17*read+.4*finesse}
 
     def rush_move(self,i,move):
         if not self.engaged(i) or i in self.moves:return
@@ -1801,7 +1833,7 @@ class Seven(TrickPlays,Contact):
 
     def catch_matchup(self,i,k,miss,gap,covered,boosted,extra,grip):
         a=self.attack
-        hand=self.cards[a][i]['skill']
+        hand=.35*self.cards[a][i]['skill']+.65*self.grade(a,i,'Catching')
         coverage=self.cards[1-a][k]['def']
         jump=self.grade(a,i,'Jump')-self.grade(1-a,k,'Jump')
         body=self.grade(a,i,'Strength')-self.grade(1-a,k,'Strength')
@@ -1838,6 +1870,11 @@ class Seven(TrickPlays,Contact):
         # Committing to the strip too soon leaves both hands exposed.
         if self.rip_eta is not None and self.rip_eta>RIP_WINDOW:edge-=.08
         if mode=='onehand':edge-=.04
+        # Hands set reach. Only a defender in range can turn the play
+        # into a fight for possession, without changing anyone's reach.
+        if covered:
+            hand=.5*hand+.5*self.grade(a,i,'Contested catch')
+            coverage=.35*coverage+.65*self.grade(1-a,k,'Ball skills')
         pick=pick_chance(coverage,hand,gap,shield+edge+(.045 if mode=='attack' else 0))
         drop=(.21+(coverage-hand)*.004-shield-edge if covered else 0)
         if covered:drop+=dict(secure=-.09,rac=.095,attack=.01,dive=.05,sideline=-.04,toe=-.095,onehand=.09)[mode]
@@ -1954,7 +1991,11 @@ class Seven(TrickPlays,Contact):
                     else:chase(p,self.portal[1],self.speed(i),dt)
                     continue
                 gap=distance(p,target)
-                track=1.04*max(q.get('track',1) for q in powers)
+                # Tracking helps close on a lead pass. A signature boost
+                # still uses its full speed and never stacks with this bonus.
+                tracking=self.grade(self.attack,i,'Ball tracking')
+                track=1+clamp((tracking-50)*.00125,0,.075)
+                track=max(track,1.04*max(q.get('track',0) for q in powers))
                 if gap>1 and gap>self.speed(i)*track*eta*.92:
                     self.ai_dash(self.attack,i,'track')
                 chase(p,target,self.speed(i)*max(track,self.boost(self.attack,i)),dt)
@@ -1997,11 +2038,16 @@ class Seven(TrickPlays,Contact):
             mark=carrier
             # A neutral stick means stop. It never hands the avatar back to AI.
             manual=self.human_defender(i)
-            rushing=self.job(i)[0]==RUSH_JOB
             if self.pressure(i,p,carrier,manual,dt):continue
+            read=self.coverage_read(i)
+            role,_,reaction,footwork=read
+            rushing=role==RUSH_JOB
+            # Only scale footwork while covering a pass. User direction and
+            # a neutral stick still come entirely from the controller.
+            if not running:sp*=footwork
             rusher=rushers.get(i,{})
             gap=distance(p,carrier)
-            lag=clamp(.17+(95-self.grade(1-self.attack,i,'Awareness'))*.005,.14,.42)
+            lag=clamp(.17+(95-reaction)*.005,.14,.42)
             if self.ball and not rushing:
                 left=max(0,self.ball[1]+self.ball[4]-t)
                 if t-self.ball[1]>lag and 2<distance(p,self.ball[3])<left*sp+3:
@@ -2029,7 +2075,7 @@ class Seven(TrickPlays,Contact):
                 p[1]+=vy*sp*dt
             elif self.ball and (not rushing or distance(p,self.ball[3])<6):
                 if t-self.ball[1]<lag:
-                    mark=self.cover_mark(i) if not rushing else self.o[0]
+                    mark=self.cover_mark(i,read) if not rushing else self.o[0]
                 else:
                     point=self.ball[3]
                     eta=max(0,self.ball[1]+self.ball[4]-t)
@@ -2043,7 +2089,7 @@ class Seven(TrickPlays,Contact):
             elif rushing:
                 mark=carrier
             else:
-                mark=self.cover_mark(i)
+                mark=self.cover_mark(i,read)
                 sp*=1.04 if self.call==3 and t<1.45 else .95
             if not manual:chase(p,mark,sp,dt)
             p[0]=clamp(p[0],-9,108)

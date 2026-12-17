@@ -473,6 +473,36 @@ dialog.sv-inspect{max-width:min(94vw,746px)}
 }
 @media(prefers-reduced-motion:reduce){.rotor{transition:none}}
 
+
+/* Full ratings remain legible at phone widths without stretching card art. */
+.turntable .sv-show-grades{width:100%;margin-top:8px;color:#071828;background:var(--mint);font-weight:800;display:flex;justify-content:space-between;align-items:center}
+.turntable .sv-show-grades:hover{background:#92ffdd}
+.sv-show-grades svg{width:22px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2}
+dialog.sv-ratings{max-width:min(96vw,620px);padding:clamp(12px,3vw,22px)}
+.sv-rating-head{display:grid;grid-template-columns:clamp(74px,20vw,105px) minmax(0,1fr);align-items:center;gap:clamp(12px,3vw,22px);margin:15px 0 18px;padding:12px;background:linear-gradient(112deg,#1c3851,#0a1325 70%);border:1px solid #2c4b62;border-radius:12px}
+.sv-rating-head h3{font:italic 900 clamp(23px,6.3vw,39px)/1 var(--title);margin:4px 0 12px;overflow-wrap:anywhere}
+.sv-rating-head>div>small{display:block;color:var(--mint);font-weight:750;overflow-wrap:anywhere}
+.sv-rating-strip{display:flex;justify-content:space-between;max-width:320px;gap:3px;font:700 clamp(10px,2.6vw,13px)/1 var(--title);text-transform:uppercase;color:#b7cadf}
+.sv-rating-strip b{display:block;color:white;margin-top:3px;font:800 clamp(20px,5vw,30px)/1 var(--title)}
+.sv-rating-strip span:first-child b{color:var(--mint)}
+.sv-rating-groups{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.sv-rating-groups button{flex:1 1 16%;padding:7px 4px;font:700 16px var(--title);border-color:#344763}
+.sv-rating-groups button[aria-pressed=true]{color:#061926;background:var(--mint);border-color:var(--mint)}
+.sv-grade{display:grid;grid-template-columns:auto 1fr 37px;align-items:center;column-gap:13px;row-gap:2px;padding:10px 2px;border-bottom:1px solid #2a3c57}
+.sv-grade strong{font:700 20px/1.12 var(--title)}
+.sv-grade>b{color:#ffe08d;font:800 24px/1 var(--title);grid-column:3;text-align:right;font-variant-numeric:tabular-nums}
+.sv-grade-meter{grid-area:1/2;height:7px;background:#29415d;border-radius:2px;overflow:hidden}
+.sv-grade-meter i{display:block;background:linear-gradient(90deg,#38aacf,#69ffdb);height:100%}
+.sv-grade small{grid-column:1/-1;font-size:14px;line-height:1.35;color:#b9cbe2}
+.sv-ratings .sv-grade-note{font-size:13px;margin:12px 0}
+@media(max-width:510px){
+ .sv-rating-groups button{flex-basis:29%;font-size:15px}
+ .sv-grade{column-gap:9px;padding-block:9px}
+ .sv-grade strong{font-size:17px}
+ .sv-rating-head{padding:9px;margin:10px 0 13px}
+}
+
+
 .sv-roles{font:800 17px var(--title);color:#43dcca}
 .sv-actions{flex-wrap:wrap}
 #sevens .sv-actions button{min-width:42px}

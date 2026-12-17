@@ -87,8 +87,10 @@ class Contact(CatchSkills):
         defender=min(self.jammers(i),key=lambda j:dist(self.d[j],p),default=None)
         if defender is None or dist(self.d[defender],p)>1.75:return
         self.bumped.add(i)
-        technique=.63*self.grade(s,i,'Routes')+.37*self.grade(s,i,'Agility')
-        jam=.64*self.grade(1-s,defender,'Strength')+.36*self.grade(1-s,defender,'Awareness')
+        technique=(.60*self.grade(s,i,'Release')+.25*self.grade(s,i,'Routes')
+                   +.15*self.grade(s,i,'Agility'))
+        jam=(.60*self.grade(1-s,defender,'Press')+.25*self.grade(1-s,defender,'Strength')
+             +.15*self.grade(1-s,defender,'Awareness'))
         edge=clamp((technique-jam)*.016,-.42,.42)
         # Route distance is integrated, so the receiver cannot snap ahead
         # again on the next frame. Better technique loses less time at contact.
@@ -167,6 +169,8 @@ class Contact(CatchSkills):
         vel=lambda q,old:[(x-y)/max(.001,dt) for x,y in zip(q,old)]
         vx,vy=vel(p,carrier_start)
         pace=clamp(hypot(vx,vy)/11,0,1.22)
+        resistance=(.60*self.grade(a,j,'Break tackle')+.27*self.grade(a,j,'Strength')
+                    +.13*self.grade(a,j,'Agility'))
         def force(i):
             q=self.d[i]
             u,v=vel(q,defense_start[i])
@@ -175,8 +179,8 @@ class Contact(CatchSkills):
             dx,dy=(q[0]-p[0],q[1]-p[1])
             closing=((vx-u)*dx+(vy-v)*dy)/max(.15,hypot(dx,dy))
             angle=clamp(closing/21,0,1)
-            drive=.52*self.grade(1-a,i,'Strength')+.48*self.cards[1-a][i]['def']
-            resistance=.68*self.grade(a,j,'Strength')+.32*self.grade(a,j,'Agility')
+            drive=(.60*self.grade(1-a,i,'Tackling')+.27*self.grade(1-a,i,'Strength')
+                   +.13*self.cards[1-a][i]['def'])
             diving=i==self.tackle and self.dive>0
             power=.42+.55*angle+.16*diving+.14*self.bursting(1-a,i)-.27*pace
             power+=clamp((drive-resistance)*.010,-.42,.42)
@@ -198,7 +202,8 @@ class Contact(CatchSkills):
         if help_count and not self.trying:self.stats[1-a]['gang']+=1
         if not self.trying and 3<p[0]<98 and self.drill!='duel':
             risk=power+.18*self.bursting(a,j)+.22*(self.move_frame()=='hurdle')
-            risk+=self.conditions.get('amount',0)*.08+(80-self.grade(a,j,'Awareness'))*.004
+            security=.80*self.grade(a,j,'Carrying')+.20*self.grade(a,j,'Awareness')
+            risk+=self.conditions.get('amount',0)*.08+(80-security)*.004
             if risk>1 and random()<clamp((risk-1)*.16,.01,.13):
                 row['fumbles']+=1
                 q=self.d[i]

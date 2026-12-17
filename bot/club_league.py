@@ -1,5 +1,6 @@
 """GFA catalog, odds and settlement from official regular-season data only."""
 from signatures import POWERS, PRINTS, UNIQUE
+from match_ratings import match_ratings
 import hashlib
 import math
 import random
@@ -161,6 +162,7 @@ def catalog(season,archive,champions):
     teams['philly-cheesesteaks']=dict(id='philly-cheesesteaks',name='Philly Cheesesteaks',
         logo='/club/art/philly.svg',color='#00564e',trim='#ffac32',current=False)
     cards={}
+    evidence={}
     portraits={k.casefold():'/'+v for k,v in season.get('playerPortraits',{}).items()}
     for p in season['players']:
         if p.get('portrait'):
@@ -174,6 +176,8 @@ def catalog(season,archive,champions):
                 if tid and not old['team']:old['team']=tid
                 return
         fields={k:number(stats.get(k)) for k in CATEGORIES+('Pass INTs','Rush TDs')}
+        # Use supplied inputs for game ratings without changing published box scores.
+        evidence[key]={**fields,**{k:number(stats.get(k)) for k in ('Attempts','Completions','Pancakes','YAC')}}
         cards[key]=dict(id=key,name=name,season=era,pos=pos or 'FLEX',role=role(pos),team=tid,
                         teams=list(dict.fromkeys(cards.get(key,{}).get('teams',[])+([tid] if tid else []))),
                         num=num,photo=portraits.get(name.casefold()),gp=gp,
@@ -198,6 +202,8 @@ def catalog(season,archive,champions):
             if str(champ['season'])==era:
                 for pos,name in champ['roster']:old(name,pos,team(champ['team']))
     rate_cards(cards,season,archive)
+    for key,c in cards.items():
+        c['ratings']=match_ratings(c,football(c),evidence[key])
     return teams,cards
 
 def football(c):
@@ -365,6 +371,9 @@ def legends(cards):
         if key not in ('legend:chazz','legend:glitch'):c['speed']=min(99,c['speed'])
         if c['role']=='QB' and 'power' not in c:c['power']=c['skill']
         c['attributes']=football(c)
+        if c['season']=='special':
+            # A print based on an archive card has its own skill and position.
+            c['ratings']=match_ratings(c,c['attributes'])
         c['styles']=styles(c)
 
 def squad(cards,preferred=(),randomize=False):
