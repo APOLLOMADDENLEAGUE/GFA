@@ -149,12 +149,12 @@ async function discord(){
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
   location.assign(API+'discord?challenge='+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''));
 }
-const SEVENS_VERSION=9;
+const SEVENS_VERSION=10;
 function requireRefresh(){
   if(document.querySelector('dialog.sv-reload'))return;
   const notice=document.createElement('dialog');
   notice.className='sv-reload';
-  notice.innerHTML='<h2>Game update ready</h2><p>Refresh GFA Club to see the new uniforms, gear and cards.</p><button class="primary full">Refresh now</button>';
+  notice.innerHTML='<h2>Game update ready</h2><p>Refresh GFA Club to load Sevens 2.0 and its new controls.</p><button class="primary full">Refresh now</button>';
   notice.oncancel=e=>e.preventDefault();
   notice.querySelector('button').onclick=()=>{
     const url=new URL(location.href);url.searchParams.set('v',Date.now());location.replace(url.href);
@@ -204,7 +204,7 @@ function card(id,a='card',v=id,extra=''){
   const art=id==='I:csn'?'csn-cover':id==='legend:eclipse'?'eclipse-cover':
     c.foil&&/^(legend|event):[a-z0-9-]+$/.test(id)?'covers/'+id.split(':')[1]:'';
   const cover=art?`<img class="sv-cover" loading="lazy" decoding="async" src="art/${art}.webp?v=1" alt="">`:'';
-  return `<button type="button" data-a="${a}" data-v="${esc(v)}" data-rarity="${esc(c.rarity)}" class="card${foil}${cover?' sv-painted':''} ${extra}" style="--team:${esc(t.color)};--accent:${esc(t.trim)};${foil?'--shine:'+esc(signature.color):''}" aria-label="${esc(c.name)} · ${c.ovr} · ${esc(c.edition)||(c.season==='I'?'Season I • Live':'Archive '+c.season)}${hasAbility(c)?' · Ability eligible':''}">
+  return `<button type="button" data-a="${a}" data-v="${esc(v)}" data-rarity="${esc(c.rarity)}" class="card${c.drop?' sv-drop sv-'+c.drop:''}${foil}${cover?' sv-painted':''} ${extra}" style="--team:${esc(t.color)};--accent:${esc(t.trim)};${foil?'--shine:'+esc(signature.color):''}" aria-label="${esc(c.name)} · ${c.ovr} · ${esc(c.edition)||(c.season==='I'?'Season I • Live':'Archive '+c.season)}${hasAbility(c)?' · Ability eligible':''}">
   ${foil?'<span class="sv-hall" aria-hidden="true"><b>GFA</b></span>':''}
   <span class="face">${portrait||(c.photo?`<img loading="lazy" src="${esc(c.photo)}" alt="">`:`<sv-athlete data-player="${esc(c.id)}" aria-hidden="true"></sv-athlete>`)}${cover}</span>
   <span class="rating"><span>${c.ovr}</span><small>${esc(c.pos)}</small>${hasAbility(c)?'<i class="sv-x" aria-hidden="true"></i>':''}</span>${cardBadge(c)}
@@ -436,7 +436,7 @@ function packShop(){
       <details><summary>Full odds</summary>${L.packBands.map(([low,high],i)=>p.weights[i]?`<div class="pack-chance"><span>${low===high?low:low+'–'+high}</span><b>${percentage(p.weights[i])}</b></div>`:'').join('')}</details>
       ${btn('pack','Open '+coins(p.cost),tier,'full',!!me?.favorite&&me.balance<p.cost)}</div></section>`;
   }).join('')}</div>
-  <p>Every 100 is one of one across GFA. If all have been pulled, the 100 roll awards a 99. Availability is checked at opening. 96+ includes 99s and 100s. Full odds show the featured card’s rating at opening. Each edition within a rating band has equal odds. Live ratings can change later.</p>
+  <p>Every 100 is one of one across GFA. If all have been pulled, the 100 roll awards a 99. Availability is checked at opening. 96+ includes 99s and 100s. Full odds show the featured card’s rating at opening. Eligible editions within a band have equal odds. Ranked and Zero Below rewards are separate. Live ratings can change later.</p>
   ${btn('game','Back to Sevens','seven','quiet')}`;
 }
 function openPack(tier){
@@ -468,7 +468,7 @@ function shop(){
       const preview={handle:me?.handle||'GFA',kit:me?.kit||'pink-kangaroos',plate:me?.plate||'plate:base',banner:me?.banner||'bg:night'};
       if(!kit)preview[k.startsWith('bg:')?'banner':'plate']=k;
       return `<section class="panel">${kit?`<div class="kits">${jersey(t,false)}${jersey(t,true)}</div>`:profileBanner(preview)}
-      <div class="row"><b>${esc(name)}</b>${own?kit?`<div class="actions">${[0,1].map(n=>btn('kit',n?'Away':'Home',k+'|'+n,me?.kit===t&&me.away===n?'primary':'')).join('')}</div>`:btn('equip',me?.banner===k||me?.plate===k?'Equipped':'Equip',k,'',me?.banner===k||me?.plate===k):btn('buy',coins(cost)+' Buy',k)}</div></section>`
+      <div class="row"><b>${esc(name)}</b>${own?kit?`<div class="actions">${[0,1].map(n=>btn('kit',n?'Away':'Home',k+'|'+n,me?.kit===t&&me.away===n?'primary':'')).join('')}</div>`:btn('equip',me?.banner===k||me?.plate===k?'Equipped':'Equip',k,'',me?.banner===k||me?.plate===k):cost<0?'<small>Sevens reward</small>':btn('buy',coins(cost)+' Buy',k)}</div></section>`
     }).join('')}</div>`}`;
 }
 function market(){

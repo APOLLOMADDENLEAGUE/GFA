@@ -162,3 +162,25 @@
 @media(prefers-reduced-motion:reduce){
   .sv-coin.spin{animation:none}
 }
+
+/* The recording surface needs a real CSS size so field framing works.
+   Keep it out of keyboard order, the visual viewport and the normal flow. */
+#sevens canvas.sv-offscreen-film{
+  position:fixed;left:-3000px;top:0;pointer-events:none;opacity:0;
+  width:var(--film-width);height:calc(var(--film-width) * .5625);border:0;border-radius:0;max-width:none
+}
+.sv-share-film{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;min-height:44px}
+.sv-share-film span{font:600 14px/1.25 Barlow,sans-serif;color:#c7dcff}
+#sevens .sv-share-film :is(button,a){display:inline-flex;align-items:center;padding:10px 15px;border:0;border-radius:5px;background:var(--ice);color:#091431;text-decoration:none;font:800 17px/1 var(--title);text-transform:uppercase}
+.sv-mic,.sv-links{margin:13px auto;overflow:hidden;text-align:left;border-radius:8px;background:#0a142c;border:1px solid #435b7d}
+.sv-mic>div{display:flex;align-items:center;padding:0 12px;gap:12px;background:repeating-linear-gradient(110deg,#a8d3ff0b 0 4px,transparent 4px 16px),linear-gradient(114deg,#aa523b,#553257 42%,#0c1f40 43%);border-bottom:2px solid #f5af53}
+.sv-mic canvas{width:min(25%,108px);max-width:108px;flex-shrink:0;height:auto}
+#sevens .sv-mic small{color:var(--gold);font:800 clamp(13px,2vw,16px)/1.2 var(--title);letter-spacing:.06em;margin:0;text-transform:uppercase}
+.sv-mic strong{display:block;font:italic 900 clamp(23px,6vw,34px)/1.16 var(--title);text-transform:uppercase;overflow-wrap:anywhere}
+.sv-mic span{color:#d6e9ff;font:700 15px/1.25 var(--title)}
+#sevens :is(.sv-links,.sv-mic) summary{padding:12px 15px;cursor:pointer;font:800 18px/1.1 var(--title);color:var(--ice);text-transform:uppercase}
+#sevens :is(.sv-links,.sv-mic) p,.sv-links>div{margin:0 15px 12px;font:500 15px/1.4 Barlow,Arial,sans-serif;color:#dce9ff}
+:is(.sv-links,.sv-mic) b{color:var(--gold);font:800 17px/1 var(--title);margin-right:8px}
+
+/* Keep the live cut-in clear of the compact weather readout. */
+.sv-grass>.sv-on-camera~.sv-sky{visibility:hidden}

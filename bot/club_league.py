@@ -318,6 +318,16 @@ def legends(cards):
                         pos=pos,role=role(pos),season='special',
                         edition=edition,brand=brand,foil=tag,series='Sideline' if tag in ('scrim','doom','bench','yac') else 'Rift',source='Sevens • '+brand,
                         gp=0,stats={},ovr=ovr,skill=skill,speed=speed,**{'def':defense})
+    # Standalone, fixed event prints, excluded from normal pack pools.
+    for key,name,tid,pos,num,edition,ovr,skill,speed,defense in (
+        ('winter:csn','CSN','pink-kangaroos','WR',11,'Polar Express',97,98,97,93),
+        ('winter:pulzy','Pulzy','fang','OL',None,'Icebreaker',96,97,85,98),
+        ('winter:jett','Jett','the-burger-people','WR',None,'Whiteout',95,94,96,96),
+        ('ranked:lunar','Lunar','pink-kangaroos','QB',None,'Diamond Cut',98,99,93,94)):
+        drop=key.split(':')[0]
+        cards[key]=dict(id=key,name=name,team=tid,teams=[tid],pos=pos,role=pos,season='special',
+                        num=num,photo=None,drop=drop,edition=edition,ovr=ovr,skill=skill,speed=speed,
+                        gp=0,stats={},source='Zero Below' if drop=='winter' else 'Ranked • Diamond',**{'def':defense})
     for c in cards.values():
         key=c['id']
         if key in POWERS:c['signature']=POWERS[key]['name']
@@ -406,6 +416,7 @@ def valid(g):
 
 class League:
     def __init__(self,season,archive,champions):
+        self.champions=champions
         self.teams,self.cards=catalog(season,archive,champions)
         self.season=season
         self.games={g['id']:g for g in season['games']}

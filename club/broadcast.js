@@ -1,6 +1,6 @@
 'use strict';
 // Each clock, roster index, toss result and halftime vote comes from the match.
-function sevensBroadcast(panel,sides,B){
+function sevensBroadcast(panel,sides,B,volume,audioContext){
   const name=i=>esc(sides[i].name),face=v=>v==='heads'?'Heads':'Tails';
   const venue=window.SevensVenues?.current()||'classic',info=window.SevensVenues?.info();
   if(info)panel.style.setProperty('--location','url("'+info.src+'")');
@@ -12,10 +12,13 @@ function sevensBroadcast(panel,sides,B){
   }
   const outfits=sides.map((s,i)=>s.cards.map((k,j)=>{
     const p=L.cards[k];
-    return Stadium.uniform(s.team,i?!sides[0].away:!!s.away,s.gear[j],p.num||[7,11,88,81,72,55,74][j],p.ovr,p.foil,p);
+    const u=Stadium.uniform(s.team,i?!sides[0].away:!!s.away,s.gear[j],p.num||[7,11,88,81,72,55,74][j],p.ovr,p.foil,p);
+    return s.neon?SevensModes.kit(u,s.neon):u;
   }));
-  let stage='',state='',canvas,halftime,started,midfieldAt,reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const label=(side,g)=>side===g.side?'You':name(side);
+  const spotlight=SevensSpotlight.create(sides,outfits,volume,audioContext);
+  const guest=g=>g.party&&!g.party.captain;
+  let stage='',state='',passive,canvas,halftime,started,midfieldAt,reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const label=(side,g)=>side===g.side&&!g.party?.watch?'You':name(side);
   function lineup(g,i){
     const cards=g.show.captains[i].map(j=>{
       const p=L.cards[sides[i].cards[j]];
@@ -24,7 +27,7 @@ function sevensBroadcast(panel,sides,B){
         <div><b>${p.ovr} <small>${esc(p.pos)}</small></b><canvas width="152" height="152" aria-hidden="true"></canvas></div>
         <strong>${copy}</strong><span>${edition}</span></div>`;
     });
-    return `<section style="--stripe:${team(sides[i].team).color}"><header>${logo(sides[i].team)}<span>${name(i)}</span>${i===g.side?'<small>YOU</small>':''}</header>
+    return `<section style="--stripe:${team(sides[i].team).color}"><header>${logo(sides[i].team)}<span>${name(i)}</span>${i===g.side&&!g.party?.watch?'<small>YOU</small>':''}</header>
       <div class="sv-top-three">${cards.join('')}</div></section>`;
   }
   function ceremony(g){
@@ -32,7 +35,7 @@ function sevensBroadcast(panel,sides,B){
     let title='',copy='',actions='';
     if(stage==='midfield'){
       title='Meet at midfield';
-      copy='Top three starters from each side';
+      copy=spotlight.rival?'Rivalry • '+esc(spotlight.rival.title):'Top three starters from each side';
     }else if(stage==='call'){
       title='Coin toss';
       copy=g.side===1?'Call it in the air':'Waiting for '+name(1)+' to call';
@@ -45,8 +48,13 @@ function sevensBroadcast(panel,sides,B){
       copy=g.side===s.winner?'Choose the opening possession':'Waiting for '+name(s.winner);
       if(g.side===s.winner)actions=B('receive','Receive','','sv-main')+B('kickfirst','Kick');
     }else{
-      title=label(s.receiver,g)+(g.side===s.receiver?' receive':' receives');
-      copy=label(1-s.receiver,g)+(g.side===1-s.receiver?' get':' gets')+' the second half';
+      title=label(s.receiver,g)+(g.side===s.receiver&&!g.party?.watch?' receive':' receives');
+      copy=label(1-s.receiver,g)+(g.side===1-s.receiver&&!g.party?.watch?' get':' gets')+' the second half';
+    }
+    if(guest(g)){
+      actions='';
+      if(stage==='call')copy='Waiting for '+name(1)+' to call';
+      if(stage==='choose')copy='Waiting for '+name(s.winner)+' to choose';
     }
     el.innerHTML=`<div class="sv-call"><strong>${title}</strong><span>${copy}</span></div><div class="sv-buttons">${actions}</div>`;
     const coin=panel.querySelector('.sv-coin');
@@ -101,11 +109,13 @@ function sevensBroadcast(panel,sides,B){
         c.beginPath();c.arc(x,y,2+j%6,0,7);c.stroke();
       }
     }
+    if(stage==='midfield')spotlight.entrance(c,w,h,time);
+    if(stage==='midfield'&&!reduce&&time<1.52)return;
     // Stagger the arrivals so the three silhouettes stay readable on approach.
     const spread=Math.min(1.42,Math.max(1,w/1024));
     for(const j of [1,0,2])for(const i of [0,1]){
       const kit=outfits[i][g.show.captains[i][j]];
-      const walk=reduce?1:Math.min(1,Math.max(0,age-.12*j)/1.65);
+      const walk=reduce?1:Math.min(1,Math.max(0,age-1.45-.09*j)/1.57);
       const x=w/2+(i?1:-1)*((j===0?121:237)*spread+(1-walk)*(w/2-94));
       const y=[240,161,327][j];
       c.fillStyle='#05142f77';c.beginPath();c.ellipse(x,y,59,11,0,0,7);c.fill();
@@ -128,7 +138,7 @@ function sevensBroadcast(panel,sides,B){
       firsts:name(better)+' has moved the chains '+(high-low)+' more time'+(high-low===1?'':'s')+'.'
     };
     const qb=L.cards[sides[g.show.receiver].cards[0]].name;
-    return [lead+detail,(analysis[key]||'Even on both sides of the ball.')+' '+name(g.show.receiver)+' gets the kickoff with '+esc(qb)+' at QB.'];
+    return [lead+(spotlight.desk.halftime()||detail),(analysis[key]||'Even on both sides of the ball.')+' '+name(g.show.receiver)+' gets the kickoff with '+esc(qb)+' at QB.'];
   }
   function desk(g){
     const lines=report(g);
@@ -205,10 +215,14 @@ function sevensBroadcast(panel,sides,B){
       midfieldAt=performance.now()-(next==='midfield'?g.t*1000:4000);
       state='';
     }
-    if(stage!==next){stage=next;started=performance.now()-g.t*1000;if(!halftime)ceremony(g)}
+    if(stage!==next||passive!==guest(g)){
+      stage=next;passive=guest(g);state='';
+      started=performance.now()-g.t*1000;
+      if(!halftime)ceremony(g);
+    }
     if(halftime&&state!==String(g.show.votes.length)){
       state=String(g.show.votes.length);
-      panel.querySelector('.sv-vote').innerHTML=g.show.votes.includes(g.side)?'Waiting for rival':B('continue',g.solo?'Second half →':'Ready • '+state+'/2','','sv-main');
+      panel.querySelector('.sv-vote').innerHTML=guest(g)?'Captains ready • '+state+'/2':g.show.votes.includes(g.side)?'Waiting for rival':B('continue',g.solo?'Second half →':'Ready • '+state+'/2','','sv-main');
     }
     const clock=panel.querySelector('time'),text=g.remaining+'s';
     if(clock.textContent!==text)clock.textContent=text;
@@ -222,5 +236,5 @@ function sevensBroadcast(panel,sides,B){
       if(!el.hidden)host(el.getContext('2d'),i,t+i*1.4,active);
     });
   }
-  return {update,paint};
+  return {update,paint,spotlight};
 }

@@ -32,7 +32,7 @@ Block duration depends on blocking skill and defensive rating. AI and manual rus
 
 All special cards and base cards rated at least 96 OVR when the game starts can earn abilities in their assigned lineup position. The X under each eligible player is silver by default, gold when ready and glowing white during the effect. Both teams see the markers. Each player can activate each ability once per match. Cannon follows three completions, Phantom follows 20 positive QB rush yards, High Point follows two receptions and Surge follows a lineman’s sack. Progress is visible in the pause menu. Conversions and returns do not add to offensive yardage or consume abilities.
 
-Sevens protocol version 6 requires refreshed clients for matchmaking and packs. Signature powers override a standard ability by position. The visible effects and usage counts come from the server. Solo games support pause and slower aiming. Live routes are private to the offense. A device-local play slot stores formation and route offsets. The server validates movement, throws, coverage and routes. Games close after 45 minutes. Season mode uses 15 regular games and an eight-win playoff threshold. All-time rosters use linked editions, with reserves for short rosters. Five historical teams have no player links and appear only in the uniform shop. Player art falls back to team marks. Uniform designs use team colors.
+Sevens protocol version 10 requires refreshed clients for matchmaking and packs. Signature powers override a standard ability by position. The visible effects and usage counts come from the server. Solo games support pause and slower aiming. Live routes are private to the offense. The device-local playbook stores up to 24 plays and imports the previous slot. GFA2 codes share names, formation, play and route offsets only. The server validates movement, throws, coverage and routes. Games close after 45 minutes. Season mode uses 15 regular games and an eight-win playoff threshold. All-time rosters use linked editions, with reserves for short rosters. Five historical teams have no player links and appear only in the uniform shop. Player art falls back to team marks. Uniform designs use team colors.
 
 Open `/club/#dash`, `/club/#kick` or `/club/#read` for the arcade. Visitors can practice without a record, coins or account. Signed-in players can play solo, enter a quick match or share a private room code. Both players must choose the same game and entry. Free play rewards are capped at 300 per day across all games. Optional 25-coin challenges pay 50 total to the winner and return both entries on an online tie. The solo challenge limit is 12 per day.
 
@@ -42,6 +42,20 @@ Open `/club/#dash`, `/club/#kick` or `/club/#read` for the arcade. Visitors can 
 
 The server runs a shared clock, selects the same conditions for both players, measures kick power and only discloses the open receiver when coverage breaks. Kicking and passing clients send `arcade: 2` when joining.
 
+## Sevens 2.0
+
+Deploy the Club backend and the static Club assets together. Refresh open tabs after deployment. The arena is in memory, so restarting the process ends active games. Existing pending entries are reconciled at startup. The database changes add tables and leave official league files untouched.
+
+* Party football is free. The host can invite a second side or search for an equally sized squad. Each side has one to seven seats and AI fills gaps. Captains bring their starting seven and call plays. Use the separate spectator code for read-only access. A Club account and starter are required.
+* Ranked is free 1v1. Eight-week seasons start on December 14, 2026 Eastern. Coach rank starts at 250 RP, with tiers every 500 through Champion at 2,500. The top 25 with a win earn Legend placement. Matching widens while waiting. Up to three public meetings per pair count each hour. Only the coach’s record and rewards change.
+* Zero Below runs December 1–25 Eastern in Valhalla. The December 25 Cup counts the first three event games. Daily claims reset at midnight Eastern. Contributors to the 50-touchdown goal can claim the Ice helmet through January 7. The 450-coin pack contains two base cards and one winter print. All coins are for play only.
+* Game Modes contains GFA Moments, Draft Champions, Gauntlet, After Dark, Schoolyard and Mayhem. Moments uses official final scores in fictional late-game scenarios. The client stores exhibition runs in the current tab and the After Dark uniform on the device. No exhibition changes league statistics or card attributes.
+* The Stadiums menu contains three free and six purchasable fields. A signed-in home selection persists on the account. Special modes can override the venue during play. Gear includes separate left and right arm options. Special outfits and golden cleats retain priority.
+* Default inputs include G for a timed jump, H for throw trajectory, F for stiff arm, U for hurdle, I for ball carrier spin and O for a backward lateral. Touch controls and key remapping are available. Loose balls are recovered automatically.
+* Broadcast effects and postgame highlight exports run on the device. Export requires canvas recording and a supported MediaRecorder codec. The video stays on the device unless the user shares it.
+
 ## Validation
 
 From the repository root run `python3 -m unittest discover -s bot/tests`. The Club tests use temporary databases, two live socket clients, the repository's official league fixtures and a simulated Discord exchange. Run the existing league validations in .github/workflows/validate-stats.yml as well.
+
+Run the client checks with `for test in scripts/verify-sevens-*.cjs scripts/verify-game-link.cjs; do node "$test" || exit 1; done`.

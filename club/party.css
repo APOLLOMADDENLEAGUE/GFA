@@ -1,0 +1,45 @@
+#sevens .sv-party-start{margin-top:18px;border-color:#3ca999;background:linear-gradient(123deg,#163e4a,#101a35 75%)}
+.sv-party-start small,.sv-lobby small{color:var(--ice);font:800 15px/1.15 var(--title);letter-spacing:.055em;text-transform:uppercase}
+.sv-party-start h2,.sv-lobby h2{margin:4px 0}
+.sv-party-input,.sv-party-links,.sv-crews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sv-party-input label,.sv-lobby label{display:grid;gap:5px;min-width:0}
+.sv-party-input select,.sv-party-input input,.sv-lobby select{width:100%;min-width:0}
+.sv-party-input:has(#sv-party-type option:checked[value="create"]) .sv-party-code,
+.sv-party-input:has(#sv-party-type option:checked:not([value="create"])) .sv-party-size{display:none}
+.sv-lobby .sv-box{width:min(100%,740px);min-width:0}
+.sv-lobby header,.sv-party-links>div,.sv-crew>div,#sevens .sv-crew>button{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.sv-party-links{margin-top:10px}
+.sv-party-links>div{background:#081731;padding:5px 9px;border-radius:6px;flex-wrap:wrap;gap:0}
+.sv-party-links strong{font:800 22px var(--title);user-select:all;letter-spacing:.09em}
+.sv-lobby p{font-size:14px;line-height:1.4;color:var(--muted);margin:11px 0}
+.sv-lobby p[role=alert]{color:#ffc692}
+.sv-lobby .sv-row,.sv-party-start .sv-row{margin:14px 0 4px}
+.sv-lobby .sv-party-foot{text-align:center;font-size:12px}
+.sv-crew{--accent:#70e6f4;min-width:0;background:#09152c;border-radius:8px;overflow:hidden}
+.sv-crew[data-team="1"]{--accent:#ffb28b}
+.sv-crew header{background:linear-gradient(100deg,#294268,#172648);border-top:3px solid var(--accent);min-height:48px;padding:6px 9px;color:var(--accent);text-transform:uppercase;font:800 21px var(--title)}
+.sv-crew header b{flex:auto}
+.sv-crew header small{color:#dae8ff}
+.sv-crew header .logo{width:28px;height:28px;object-fit:contain}
+.sv-crew>div,#sevens .sv-crew>button{width:100%;min-height:48px;padding:5px 9px;text-align:left;border:0;border-top:1px solid #34425a;font:700 14px/1.2 var(--body,system-ui);text-transform:none}
+#sevens .sv-crew>button{box-shadow:none;border-radius:0;background:linear-gradient(105deg,#101d37,#162f47)}
+.sv-crew span,.sv-crew b,.sv-crew em{display:block;min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.sv-crew em{max-width:46%;font-style:normal;color:var(--accent);font:800 15px var(--title);flex-shrink:0}
+.sv-crew button em{color:var(--ice);text-decoration:underline}
+.sv-crew span small{font-size:12px;color:#92a6c7}
+.sv-crews{margin-bottom:14px}
+.sv-crew .sv-my-seat{box-shadow:inset 3px 0 var(--gold);background:#f4b8431a}
+.sv-crew .sv-my-seat em{color:var(--gold)}
+@media(max-width:575px){
+ .sv-lobby{padding:7px}.sv-lobby .sv-box{padding:10px}
+ .sv-party-links,.sv-crews{gap:6px}
+ .sv-party-links>div{padding:4px 7px}
+ .sv-party-links small{width:100%;font-size:12px}
+ .sv-party-links strong{font-size:18px}
+ #sevens .sv-party-links button.sv-plain{font-size:14px;padding:3px}
+ .sv-crew>div,#sevens .sv-crew>button{display:grid;gap:1px;grid-template-columns:minmax(0,1fr);padding:4px 8px;font-size:13px;min-height:55px}
+ .sv-crew em{font-size:13px;max-width:100%}
+ .sv-crew header{padding:5px;gap:4px;font-size:18px;min-height:36px}
+ .sv-crew header .logo{width:22px;height:22px}
+ .sv-lobby h2{font-size:26px}.sv-lobby p{font-size:13px}
+}

@@ -13,8 +13,10 @@ import aiohttp
 from aiohttp import web
 
 import club_store as s
+import competition
 from club_store import Problem, require, now, rows, one
 from club_league import League
+import extra_modes
 from club_games import Arena
 from sevens import BOOK
 
@@ -69,9 +71,10 @@ class Club:
             db.execute('DELETE FROM actions WHERE ts<?',(now()-86400*14,))
         self.league=league
         self.synced=ts
-        self.catalog=dict(arcade=2,showcases=league.showcases,teams=league.teams,cards=league.cards,alltime=league.alltime,current=league.current,
+        self.catalog=dict(arcade=2,champions=league.champions,venueCosts=competition.VENUES,showcases=league.showcases,teams=league.teams,cards=league.cards,alltime=league.alltime,current=league.current,
             board=[{k:v for k,v in g.items() if k!='props'} for g in league.board],
             futures=league.futures,synced=ts,playbook=BOOK,gear=s.GEAR,packs=s.PACKS,packBands=s.PACK_BANDS,cosmetics=s.COSMETICS,pack=s.PACK_COST,kit=s.KIT_COST,start=s.START)
+        self.catalog['extraModes']=extra_modes.catalog(league)
         self.events={g['id']:g for g in league.board}
 
     async def refresh(self):
@@ -202,7 +205,7 @@ class Club:
                    "SELECT owner,max(score) score FROM records WHERE mode=? GROUP BY owner")
             boards[key]=rows(db,"SELECT m.handle,m.plate,m.banner,m.kit,t.score FROM ("+inner+
                 ") t JOIN members m ON m.id=t.owner ORDER BY t.score DESC, m.handle LIMIT 20",*(() if key=='pick' else (key,)))
-        return dict(me=self.store.profile(db,u['id'],self.admin(u)) if u else None,market=market,boards=boards,issued=s.issued(db),
+        return dict(competitions=competition.status(db,u['id'] if u else None),me=self.store.profile(db,u['id'],self.admin(u)) if u else None,market=market,boards=boards,issued=s.issued(db),
                     locks=s.locks(db,self.league),now=now(),synced=self.synced,stale=now()-self.synced>900)
 
     async def serve(self,r):

@@ -1,0 +1,11 @@
+#sevens .sv-shop .sv-slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:5px}
+#sevens .sv-shop .sv-slots button,#sevens .sv-arms button{min-height:40px;padding:5px 2px;font-size:16px;line-height:1.1}
+#sevens .sv-arms{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:-1px 0 10px;padding:5px;border:1px solid #374d74;border-radius:9px;background:#080f23}
+#sevens .sv-arms button{background:none;border-color:transparent;color:#c5d4f1;box-shadow:none}
+#sevens .sv-arms button.is-chosen{color:#eaffff;background:#16475b;border-color:var(--ice)}
+#sevens .sv-arms button:focus-visible{outline:3px solid #fff}
+#sevens .sv-shop .sv-styles strong{overflow-wrap:anywhere;max-width:100%}
+@media(max-width:620px){
+ #sevens .sv-shop .sv-slots{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ #sevens .sv-shop .sv-slots button,#sevens .sv-arms button{min-height:36px;font-size:clamp(12px,3.6vw,16px);overflow-wrap:anywhere}
+}

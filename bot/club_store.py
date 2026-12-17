@@ -15,7 +15,10 @@ from datetime import datetime
 
 from club_league import EAST, squad
 
+PRIZES={'bg:rush':('Rush · Silver','Background',-1),'bg:cup':('Christmas Cup','Background',-1),
+        'plate:elite':('Champion','Nameplate',-1)}
 COSMETICS = {
+    **PRIZES,
     'bg:night':('Midnight','Background',0),'bg:ember':('Heat check','Background',220),
     'bg:aurora':('Northern lights','Background',320),'bg:gold':('Championship gold','Background',600),
     'bg:ice':('Ice storm','Background',300),'bg:team':('Home colors','Background',240),
@@ -28,15 +31,37 @@ GEAR={
              'royal':('Gilded crown',330),'nova':('Supernova',420),
              'falcon':('Silver wings',375),'comet':('Comet tail',325),'ronin':('Crimson crest',450),
              'orca':('Riptide fin',340),'circuit':('Night circuit',285),
-             'ram':('Iron horns',395),'cherry':('Cherry blossom',245)},
+             'ram':('Iron horns',395),'cherry':('Cherry blossom',245),
+             'champion':('Champion',1),'ice':('Zero Below',1)},
+    'mask':{'team':('Standard',0),'cage':('Steel grid',110),'fang':('Fangs',175),
+            'gilt':('Gold bars',225),'voltage':('Volt guard',180)},
     'visor':{'clear':('Clear',0),'black':('Smoke',75),'ice':('Blue mirror',140),'flare':('Solar flare',170),
-             'prism':('Prism',220),'toxic':('Acid green',150),'rose':('Rose tint',125),'violet':('Ultraviolet',175)},
+             'prism':('Prism',220),'toxic':('Acid green',150),'rose':('Rose tint',125),'violet':('Ultraviolet',175),
+             'chrome':('Quicksilver',185),'sunset':('Sunset',200),'aurora':('Aurora',220)},
     'gloves':{'standard':('Team gloves',0),'lemon':('Volt',65),'candy':('Bubblegum',95),'gold':('24K',160),
               'plasma':('Plasma',125),'glacier':('Frostbite',90),'ember':('Hot hands',110),'midnight':('Midnight',80)},
     'sleeves':{'team':('Standard',0),'black':('Blackout',90),'arctic':('Polar stripe',145),
                'wrap':('Wrist tape',60),'blaze':('Embers',175),'pulse':('Electric',165)},
     'cleats':{'team':('Classic',0),'neon':('Lime flash',115),'ice':('Ice blue',125),
-              'rose':('Bubblegum',120),'eclipse':('Deep space',190),'flame':('Afterburn',155)}}
+              'rose':('Bubblegum',120),'eclipse':('Deep space',190),'flame':('Afterburn',155),
+              'mint':('Sea glass',155),'onyx':('Onyx',140)},
+    'tattoo':{'team':('No ink',0),'bands':('Black bands',80),'bolt':('Bolt',120),
+              'waves':('Tidal ink',150),'scales':('Dragon scales',180)},
+    'towel':{'team':('No towel',0),'snow':('Classic white',60),'fire':('Fire trail',100),
+             'check':('Checkered',140),'volt':('Volt bolt',125)},
+    'plate':{'team':('No plate',0),'chrome':('Steel',110),'gold':('Gold star',240),
+             'pixel':('Bit crush',180),'flame':('Redline',160)},
+    'number':{'team':('Original number',0)},
+    'stride':{'team':('Classic',0),'dash':('Track star',160),'high':('High step',190),'power':('Freight train',185)},
+    'dance':{'team':('Classic',0),'spike':('Spike',160),'shuffle':('Shuffle',195),
+             'spin':('Sky spin',210),'snowball':('Snowball',1)},
+    'aura':{'team':('Original',0),'solar':('Sunburst',225),'orbit':('Ion orbit',240),
+            'bloom':('Cherry haze',215),'ghost':('Spectral',225)}}
+# These require a grant in the items table. A shop request can never grant one.
+REWARD_GEAR={'gear:shell:champion','gear:shell:ice','gear:dance:snowball'}
+ARM_GEAR=('gloves','sleeves','tattoo')
+PERFORMANCE_GEAR=('stride','dance','aura')  # Movement and effects only. No attribute changes.
+
 # One weighted feature roll in basis points. Two lower base slots can
 # never smuggle an elite card into a pack outside the displayed odds.
 PACK_BANDS=((100,100),(99,99),(96,98),(90,95),(85,89),(80,84),(75,79))
@@ -196,7 +221,7 @@ def draw_pack(league,pack,claimed=()):
     a,b=pack['base']
     pool=[k for k,c in league.cards.items() if a<=c['ovr']<=b and 'edition' not in c]
     if lo==100 and all(k in claimed for k in UNIQUE):lo=hi=99
-    feature=[k for k,c in league.cards.items() if lo<=c['ovr']<=hi and k not in claimed]
+    feature=[k for k,c in league.cards.items() if lo<=c['ovr']<=hi and not c.get('drop') and k not in claimed]
     require(len(pool)>=2 and feature,'This pack is unavailable while cards refresh.',409)
     return RNG.sample(pool,2)+[RNG.choice(feature)]
 
@@ -247,16 +272,29 @@ def lineup_action(db,u,data,league,op):
     if op=='gear':
         asset=integer(data.get('asset'))
         slot,style=data.get('slot'),data.get('style')
-        require(isinstance(slot,str) and isinstance(style,str) and style in GEAR.get(slot,{}))
+        require(isinstance(slot,str) and isinstance(style,str))
+        hand=data.get('hand','both')
+        require(hand=='both' or (hand in ('left','right') and slot in ARM_GEAR))
+        custom_number=slot=='number' and re.fullmatch(r'(?:00|[1-9]?[0-9])',style)
+        require(custom_number or style in GEAR.get(slot,{}))
         owned=next((i for i in inventory(db,user) if i['id']==asset and not i['listing']),None)
         require(owned and owned['card'] in league.cards,'Choose a card in your locker.')
-        require(not league.cards[owned['card']].get('foil'),'Signature editions keep their own outfit.')
-        title,cost=GEAR[slot][style]
+        card=league.cards[owned['card']]
+        require(not card.get('foil') or slot in PERFORMANCE_GEAR,'Signature editions keep their own outfit.')
+        require(slot!='cleats' or card['ovr']<99,'Gold cleats stay on 99 and 100 OVR cards.')
+        title,cost=('Jersey number',0) if custom_number else GEAR[slot][style]
         key='gear:'+slot+':'+style
         if cost and not one(db,'SELECT 1 FROM items WHERE owner=? AND item=?',user,key):
+            require(key not in REWARD_GEAR,'Earn this reward in the event first.')
             require(data.get('buy') is True,'Unlock this gear first.')
             move(db,user,-cost,'Gear · '+title,key)
             db.execute('INSERT INTO items VALUES(?,?)',(user,key))
+        if hand!='both':
+            slot=hand+':'+slot
+        elif slot in ARM_GEAR:
+            # 'Both' replaces any previous pair of per-arm overrides.
+            db.execute('DELETE FROM equipment WHERE owner=? AND asset=? AND slot IN (?,?)',
+                       (user,asset,'left:'+slot,'right:'+slot))
         db.execute('INSERT OR REPLACE INTO equipment VALUES(?,?,?,?)',(user,asset,slot,style))
     if op in ('buy','equip'):
         key=data.get('item')
@@ -264,6 +302,7 @@ def lineup_action(db,u,data,league,op):
         cost=COSMETICS[key][2] if key in COSMETICS else KIT_COST
         owned=key in DEFAULTS or one(db,'SELECT 1 FROM items WHERE owner=? AND item=?',user,key)
         if op=='buy':
+            require(key not in PRIZES,'Earn this in Sevens.')
             require(not owned,'Already in your locker.')
             move(db,user,-cost,COSMETICS[key][0] if key in COSMETICS else 'Uniforms · '+league.teams[key[4:]]['name'])
             db.execute('INSERT INTO items VALUES(?,?)',(user,key))
@@ -364,7 +403,8 @@ class Store:
         self.path=path
         path.parent.mkdir(exist_ok=True,parents=True)
         with self.transaction() as db:
-            db.executescript(SCHEMA)
+            from competition import SCHEMA as COMPETITIONS
+            db.executescript(SCHEMA+COMPETITIONS)
             for r in rows(db,'SELECT * FROM pending'):
                 if r['fee']:move(db,r['owner'],r['fee'],'Interrupted game refund','refund:'+r['id'])
             db.execute('DELETE FROM pending')
@@ -384,6 +424,9 @@ class Store:
     def action(self,db,u,data,league,admin=False):
         user=u['id']
         op=data.get('op')
+        if op in ('venue','snowpack','advent','community'):
+            import competition
+            return competition.action(db,u,data,league)
         if op=='daily':
             require(move(db,user,100,'Daily bonus','daily:'+today()),'Bonus already collected today.')
         elif op in ('pack','starter','gear','buy','equip','lineup','list'):
@@ -398,7 +441,8 @@ class Store:
     def profile(self,db,user,admin=False):
         u=dict(one(db,'SELECT id,handle,balance,favorite,lineup,banner,plate,kit,away,campaign,discord IS NOT NULL AS linked FROM members WHERE id=?',user))
         for key in ('lineup','campaign'):u[key]=json.loads(u[key] or 'null')
-        u.update(admin=admin,gear=equipment(db,user),inventory=inventory(db,user),items=DEFAULTS+[r[0] for r in db.execute('SELECT item FROM items WHERE owner=?',(user,))],
+        from competition import profile
+        u.update(venue=profile(db,user),admin=admin,gear=equipment(db,user),inventory=inventory(db,user),items=DEFAULTS+[r[0] for r in db.execute('SELECT item FROM items WHERE owner=?',(user,))],
             journal=rows(db,'SELECT amount,reason,ts FROM journal WHERE owner=? ORDER BY id DESC LIMIT 35',user),
             daily=not one(db,'SELECT 1 FROM journal WHERE owner=? AND ref=?',user,'daily:'+today()),
             history=rows(db,'SELECT mode,score,ts,detail FROM records WHERE owner=? ORDER BY id DESC LIMIT 15',user),

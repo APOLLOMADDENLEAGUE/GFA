@@ -11,7 +11,7 @@ const SevensPlayers=(()=>{
     // The illustrated #11 wears the Pink Kangaroos home kit. Keep purchased
     // gear, away colours and every other edition on the customisable rig.
     if(u.editionId==='I:csn'&&!u.skin&&u.num==='11'&&u.team==='pink-kangaroos'&&
-      u.kit==='#ff0066'&&!u.goldCleats&&Object.keys(u.gear||{}).every(k=>k==='visor'&&u.gear[k]==='clear'))return 'csn';
+      u.kit==='#ff0066'&&!u.goldCleats&&Object.keys(u.gear||{}).every(k=>['stride','dance','aura'].includes(k)||k==='visor'&&u.gear[k]==='clear'))return 'csn';
   }
   function key(u){
     return original(u)||u.skin||regular?.key(u);
@@ -97,7 +97,7 @@ const SevensPlayers=(()=>{
     if(!dive&&pose==='run'){
       if(typeof SevensStride==='undefined')return false;
       SevensStride.draw(c,t,h,id+(held?'+':'-'),(pen,near,far)=>
-        runner(pen,near,far,img,id,held));
+        runner(pen,near,far,img,id,held),u.gear?.stride);
       return true;
     }
     let i=held?2:0,dy=0;
