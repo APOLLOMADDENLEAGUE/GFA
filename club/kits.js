@@ -1,7 +1,6 @@
 'use strict';
-// Standard cards share four bodies, one motion system and the same equipment
-// rack. The atlas stores dye channels, so neither a new jersey nor a new
-// player requires another sheet. All coordinates are in a 224-unit figure.
+// Standard players wear four interchangeable builds. Each special edition
+// has a full action sheet and matching articulated sprint parts.
 const SevensKit=(()=>{
   const cell=160,rad=Math.PI/180,cache=new Map();
   const helmets=typeof SevensHelmets==='undefined'?null:SevensHelmets;
@@ -31,12 +30,6 @@ const SevensKit=(()=>{
     source.onerror=()=>{pending=null};
     source.src='art/uniform.webp?v=1';
     helmets.ready(()=>{});
-  }
-  function ready(u,fn){
-    if(!key(u)||!helmets)return;
-    init();
-    if(!parts)pending?.add(fn);
-    else if(!helmets.loaded())helmets.ready(fn);
   }
   // A palette is shared by every garment of the same colour. Its light
   // end keeps the fabric's highlights, including on dark team uniforms.
@@ -82,7 +75,6 @@ const SevensKit=(()=>{
     const {gloves,sleeves,cleats}=u.dyes||{};
     return [null,u.kit,u.band,u.pants,sleeves||'#202038',gloves||'#f5f6ff',u.goldCleats?'#ffba18':cleats||u.accent,u.art?.cape];
   }
-  const bodies={skill:[0,65,69,1,1],power:[1,87,73,1.30,1.16],woman:[2,60,68,.9,1],womanPower:[3,80,72,1.19,1.1]};
   const numerals=['75557','26227','71747','71717','55711','74717','74757','71111','75757','75717'];
   // Keep the printed numbers independent of browser fonts at field size.
   function number(c,u,width,flip){
@@ -107,163 +99,286 @@ const SevensKit=(()=>{
     [-19,-115,78,-10],[1,-123,70,-7],[25,-111,54,-3],[53,-84,38,1],
     [74,-57,22,1],[78,-30,7,-4],[68,-4,-5,-8],[52,13,-7,-7]
   ];
-  // Shoulder and elbow angles are measured from straight down. Plant,
-  // reach and recovery are selected from match state, never game inputs.
-  // Field runners repeat the same sixteen contact frames. Store the
-  // composed frames at 2x typical field size so mobile browsers need a
-  // single blit per runner. Keep close-ups at the full asset resolution.
-  const runs=new Map();
-  function runFrame(c,u,h,held,flip,build,f){
-    const tag=[build,u.art?.key,u.look,u.num,u.blank,u.goldCleats,u.kit,u.accent,u.band,u.pants,
-      u.gear?.shell,u.gear?.visor,u.dyes?.sleeves,u.dyes?.gloves,u.dyes?.cleats,held,flip,f].join('|');
-    let frame=runs.get(tag);
-    if(!frame){
-      frame=canvas();frame.height=148;
-      const ctx=frame.getContext('2d');ctx.translate(80,130);
-      draw(ctx,u,112,f/2,'run',held,false,flip);
-      if(runs.size>=256)runs.delete(runs.keys().next().value);
-    }else runs.delete(tag);
-    runs.set(tag,frame);
-    const z=h/112;
-    c.save();c.imageSmoothingEnabled=true;
-    c.drawImage(frame,-80*z,-130*z,160*z,148*z);c.restore();
-    return true;
+  // Helmet socket (x, y, diameter, tilt) and chest print in 256px action cells.
+  const hats={
+    skill:[[127,28,56,0],[177,33,68,11],[147,31,63,5],[111,28,61,4],[112,27,61,-6],[102,37,49,-12],[125,44,49,-8],[121,33,65,10],[156,43,60,7],[175,91,54,5],[126,27,58,0],[108,43,55,-5],[180,68,56,0],[150,52,56,9],[165,31,61,9],[160,28,56,7]],
+    power:[[133,27,59,0],[176,32,69,11],[144,30,65,5],[110,26,63,4],[112,26,66,-6],[106,35,51,-12],[129,40,55,-8],[121,32,66,10],[157,41,65,7],[176,91,56,5],[124,25,61,0],[106,44,64,-5],[177,63,64,0],[156,48,60,9],[171,30,61,9],[164,29,61,7]],
+    woman:[[139,29,53,0],[171,32,65,11],[161,31,63,5],[130,33,59,4],[118,26,59,-6],[119,36,48,-12],[125,43,49,-8],[124,32,63,10],[155,36,60,7],[174,96,48,5],[122,24,48,0],[116,47,49,-5],[178,69,54,0],[154,53,58,9],[164,35,59,9],[156,30,56,7]],
+    womanPower:[[138,32,56,0],[173,39,64,11],[142,35,63,5],[126,32,61,4],[121,33,59,-6],[126,36,44,-12],[132,42,45,-8],[125,42,60,10],[147,38,59,7],[176,95,53,5],[134,29,54,0],[118,41,54,-5],[175,71,58,0],[162,55,56,9],[164,38,60,9],[162,32,59,7]]
+  };
+  const digits={
+    skill:[[131,88,73],[170,88,70],null,[110,82,65],[120,80,65],null,[128,89,52],[116,91,65],null,null,[133,74,51],[113,91,58],null,[145,101,55],[162,87,61],[155,86,57]],
+    power:[[137,87,88],[169,87,82],null,[109,80,75],[120,79,78],null,[132,85,60],[116,90,72],null,null,[131,72,66],[111,92,70],null,[151,97,68],[168,86,79],[159,87,74]],
+    woman:[[143,85,73],[164,87,70],null,[129,87,65],[126,79,65],null,[128,88,52],[119,90,65],null,null,[129,71,51],[121,95,58],null,[149,102,55],[161,91,61],[151,88,57]],
+    womanPower:[[142,88,88],[166,94,82],null,[125,86,75],[129,86,78],null,[135,87,60],[120,100,72],null,null,[141,76,66],[123,89,70],null,[157,104,68],[161,94,79],[157,89,74]]
+  };
+  // Per-athlete runner crops in 224px cells, ordered thigh, shin, shoe, arm, head, torso, carry.
+  const motion={
+    banned:[[63,4,98,216],[66,4,91,216],[4,51,216,122],[5,4,214,216],[10,4,203,216],[11,4,201,216],[4,5,216,213]],
+    bench:[[57,4,109,216],[64,4,95,216],[4,50,216,123],[4,12,216,200],[15,4,193,216],[17,4,190,216],[8,4,208,216]],
+    bullfrog:[[57,4,110,216],[63,4,98,216],[4,47,216,129],[4,5,216,213],[4,12,216,200],[8,4,207,216],[4,8,216,208]],
+    chazz:[[63,4,97,216],[66,4,92,216],[4,46,216,131],[4,11,216,202],[16,4,192,216],[15,4,193,216],[8,4,208,216]],
+    confidence:[[62,4,99,216],[71,4,81,216],[4,47,216,129],[4,13,216,198],[8,4,208,216],[21,4,182,216],[4,7,216,209]],
+    confidenceActive:[[59,4,105,216],[68,4,88,216],[4,52,216,120],[4,8,216,207],[17,4,189,216],[19,4,185,216],[6,4,212,216]],
+    creator:[[64,4,96,216],[66,4,92,216],[4,52,216,120],[4,7,216,210],[11,4,202,216],[15,4,194,216],[6,4,211,216]],
+    doom:[[60,4,104,216],[63,4,97,216],[4,48,216,127],[4,14,216,195],[11,4,202,216],[15,4,193,216],[7,4,210,216]],
+    dootmean:[[63,4,97,216],[66,4,92,216],[4,52,216,119],[4,5,216,214],[7,4,210,216],[11,4,202,216],[6,4,211,216]],
+    glitch:[[60,4,104,216],[66,4,92,216],[4,45,216,133],[4,5,216,214],[9,4,206,216],[16,4,192,216],[4,4,215,216]],
+    gunslinger:[[61,4,102,216],[66,4,91,216],[4,50,216,124],[5,4,213,216],[4,6,216,211],[8,4,208,216],[4,8,216,208]],
+    jbx:[[60,4,103,216],[67,4,89,216],[4,49,216,126],[4,6,216,211],[22,4,180,216],[12,4,199,216],[4,5,216,214]],
+    jipper:[[62,4,100,216],[66,4,91,216],[4,47,216,129],[4,7,216,210],[13,4,198,216],[11,4,202,216],[4,4,215,216]],
+    kenny:[[61,4,102,216],[66,4,92,216],[4,44,216,136],[4,7,216,209],[4,6,216,212],[6,4,212,216],[4,8,216,208]],
+    live:[[59,4,105,216],[67,4,89,216],[4,47,216,130],[4,4,216,215],[17,4,189,216],[21,4,182,216],[4,4,215,216]],
+    mai:[[61,4,102,216],[66,4,91,216],[4,47,216,130],[6,4,212,216],[29,4,166,216],[8,4,207,216],[4,8,216,207]],
+    mvp:[[56,4,111,216],[67,4,90,216],[4,46,216,132],[4,10,216,204],[4,5,216,214],[9,4,206,216],[4,4,216,216]],
+    power:[[48,4,128,216],[62,4,100,216],[4,51,216,121],[4,8,216,207],[6,4,211,216],[4,4,215,216],[4,7,216,210]],
+    quan:[[59,4,106,216],[64,4,96,216],[4,43,216,137],[4,7,216,209],[10,4,204,216],[8,4,208,216],[4,13,216,198]],
+    reaper:[[63,4,97,216],[68,4,88,216],[4,52,216,119],[4,4,216,215],[4,5,216,213],[8,4,208,216],[4,6,216,212]],
+    sandal:[[61,4,102,216],[69,4,85,216],[4,43,216,137],[4,4,216,216],[36,4,152,216],[12,4,199,216],[4,7,216,210]],
+    scrim:[[60,4,104,216],[68,4,88,216],[4,48,216,127],[4,10,216,204],[12,4,199,216],[10,4,204,216],[4,6,216,211]],
+    shaq:[[63,4,97,216],[67,4,89,216],[4,45,216,134],[4,6,216,212],[8,4,207,216],[10,4,203,216],[4,5,216,213]],
+    skill:[[64,4,95,216],[67,4,90,216],[4,47,216,129],[4,8,216,207],[8,4,207,216],[12,4,199,216],[5,4,214,216]],
+    sparks:[[56,4,112,216],[66,4,91,216],[4,50,216,124],[4,7,216,210],[18,4,188,216],[10,4,204,216],[4,9,216,206]],
+    spot:[[62,4,100,216],[68,4,88,216],[4,50,216,124],[4,9,216,205],[11,4,201,216],[17,4,190,216],[4,4,216,215]],
+    spotActive:[[64,4,95,216],[68,4,88,216],[4,53,216,117],[4,9,216,206],[20,4,184,216],[18,4,187,216],[10,4,204,216]],
+    viking:[[58,4,107,216],[68,4,88,216],[4,48,216,127],[4,11,216,202],[4,4,215,216],[11,4,201,216],[4,6,216,212]],
+    woman:[[58,4,107,216],[67,4,90,216],[4,52,216,119],[4,12,216,200],[4,23,216,177],[22,4,180,216],[12,4,200,216]],
+    womanPower:[[58,4,108,216],[68,4,88,216],[4,48,216,128],[4,6,216,212],[4,10,216,204],[7,4,210,216],[4,7,216,210]],
+    world:[[63,4,98,216],[65,4,94,216],[4,46,216,131],[4,4,216,215],[14,4,196,216],[8,4,208,216],[4,7,216,210]],
+    yac:[[61,4,101,216],[64,4,95,216],[4,51,216,122],[4,5,216,214],[5,4,214,216],[16,4,192,216],[4,4,215,216]]
+  };
+  // Each action and runner sheet is lazy-loaded. Defer repainting a static
+  // portrait only while one of its own dependencies is still outstanding.
+  const sheets=new Map();
+  function sheet(id,run,repaint){
+    const name=run?id+'-run':id;
+    let entry=sheets.get(name);
+    if(!entry){
+      const img=new Image();
+      entry={jobs:new Set()};
+      sheets.set(name,entry);
+      img.decoding='async';
+      img.onload=()=>{
+        const tasks=entry.jobs;entry.jobs=null;
+        if(img.naturalWidth!==(run?896:1024)||img.naturalHeight!==(run?448:1024))return;
+        entry.image=img;
+        for(const fn of tasks)fn();
+      };
+      img.onerror=()=>{entry.jobs=null};
+      img.src='art/athletes/'+name+'.webp?v=1';
+    }
+    if(repaint)entry.jobs?.add(repaint);
+    return entry.image;
   }
-  function draw(c,u,h,t,pose,held,dive,flip){
-    const build=key(u);
-    if(!build||!helmets)return false;
-    init();if(!parts||!helmets.loaded())return false;
-    const art=u.art,id=art?.key,texture=art&&SevensEditions.image(art);
-    if(art&&!texture)return false;
-    const [body,bw,height,bulk,shoulder]=bodies[build],dyes=colors(u);
-    const [w,bh]=art?.body||[bw,height];
-    const mass=art?Math.max(.80,Math.min(w/66,1.34)):bulk;
-    const pad=art?Math.sqrt(mass):shoulder;
-    const spot=id==='spot'||id==='spotActive';
-    const contrast=id==='sparks'?[null,u.kit,u.band,'#b02718','#e47413','#ffd02d',dyes[6]]:null;
-    const f=(Math.floor(t*2)%16+16)%16,swing=Math.cos(f*Math.PI/8+1.05);
-    const breath=Math.sin(t*.64),power=body%2===1;
-    const advance=(a,n)=>[Math.sin(a*rad)*n,Math.cos(a*rad)*n];
-    const run=pose==='run',catching=pose==='sky'||pose==='catch';
-    if(run&&!dive&&h<100)return runFrame(c,u,h,held,flip,build,f);
-    const contact=pose==='block'||pose==='swim'||pose==='spin';
-    let tilt=3+breath*1.6,hip=-102,look=0;
-    let near=[-10,-12,0],far=[12,5,0],arm=[-12,17],rear=[8,19],open=false;
-    if(run){
-      hip+=stride[f][3];tilt=power?23:17;look=7;
-      near=stride[f];far=stride[(f+8)%16];
-      arm=[-7-54*swing,76-50*swing];rear=[-7+54*swing,76+50*swing];
-    }else if(pose==='huddle'||pose==='ready'){
-      hip=-81;tilt=24+breath*2;look=9;
-      near=[15,-59,2];far=[52,-20,0];arm=[-1,14];rear=[13,22];open=true;
-    }else if(pose==='pass'){
-      hip=-92;tilt=-7+breath*2;look=-4;
-      near=[-10,-41,4];far=[37,3,0];arm=[-65,-177];rear=[65,133];open=true;
-    }else if(pose==='release'){
-      const follow=Math.min(1,Math.max(0,t/6));
-      hip=-88;tilt=19+12*follow;look=6+7*follow;near=[-32,-44,46];far=[44,3,0];
-      arm=[128-45*follow,112-60*follow];rear=[-44,14];open=true;
-    }else if(catching){
-      hip=-107;tilt=11;look=-22;
-      near=[-13,-38,36];far=[69,-17,18];
-      arm=[95,112];rear=[127,166];open=true;
-    }else if(pose==='celebrate'){
-      hip=-94;tilt=0;look=-12;
-      near=[-8,-35,5];far=[30,0,0];rear=[138,179];
-    }else if(pose==='juke'){
-      hip=-80;tilt=-23;look=6;
-      near=[-34,-21,0];far=[51,37,0];rear=[66,57];open=true;
-    }else if(pose==='kick'){
-      const kick=Math.sin(Math.PI*f/16);hip=-102;tilt=-13*kick;
-      near=[-5,1,0];far=[-32+134*kick,-56+145*kick,0];arm=[-53,0];rear=[72,71];open=true;
-    }else if(contact){
-      hip=-79;tilt=36+breath*2;look=21;
-      near=[-23,-58,38];far=[60,-16,0];
-      arm=pose==='swim'?[138,120-5*f]:[58,105];rear=[70,92];open=true;
+  function ready(u,fn){
+    const id=u.art?.key||key(u);
+    if(!id||!motion[id])return;
+    sheet(id,false,fn);
+    sheet(id,true,fn);
+    if(!u.art||u.art.cape){
+      init();
+      if(!parts)pending?.add(fn);
+      else if(!helmets.loaded())helmets.ready(fn);
     }
-    if(dive){
-      hip=-36;tilt=71;look=32;near=[-72,-103,67];far=[-56,-97,72];
-      arm=[91,107];rear=[98,120];open=true;
+  }
+  function buffer(w,h){
+    const b=document.createElement('canvas');b.width=w;b.height=h;return b;
+  }
+  function remember(store,id,value,limit){
+    if(store.size>=limit)store.delete(store.keys().next().value);
+    store.set(id,value);return value;
+  }
+  const uniforms=new Map(),runs=new Map(),actionSize=256,runSize=224;
+  function identity(u,id,flip){
+    if(u.art)return id;
+    return [id,u.blank?'':u.num,flip?1:0,u.look,u.accent,u.gear?.shell,u.gear?.visor,...colors(u)].join('|');
+  }
+  // Mark pigment bands once per source tile, independent of team, player
+  // number and gear. Revisiting a pose only needs a palette lookup.
+  const masks=new Map();
+  function template(img,id,i,run,s){
+    const name=id+(run?'-run':'')+i;
+    if(masks.has(name))return masks.get(name);
+    const c=buffer(s,s).getContext('2d',{willReadFrequently:true});
+    c.drawImage(img,i%4*s,(i>>2)*s,s,s,0,0,s,s);
+    const pixels=c.getImageData(0,0,s,s).data;
+    const material=new Uint8Array(s*s),index=new Uint8Array(s*s),light=new Uint8Array(s*s);
+    const hair=!run&&id.startsWith('woman')&&hats[id][i];
+    for(let a=0,p=0;a<pixels.length;a+=4,p++){
+      if(!pixels[a+3])continue;
+      const r=pixels[a],g=pixels[a+1],b=pixels[a+2];
+      const hi=Math.max(r,g,b),lo=Math.min(r,g,b),d=hi-lo;
+      if(d<15||hi<34)continue;
+      const hue=hi===r?(g-b)/d:hi===g?2+(b-r)/d:4+(r-g)/d;
+      const h=(hue<0?hue+6:hue)*60;
+      let m=1;
+      if(run&&i===2)m=6;
+      else if(h<40||h>353)continue; // leather
+      else if(h<76)m=5;
+      else if(h<154)m=2;
+      else if(h<209)m=run&&i<2?3:4;
+      else if(h<252)m=3;
+      else if(hair&&p%s<hair[0]-hair[2]*.33&&(p>>8)<hair[1]+hair[2]*.78&&h<330
+        &&(hi<165||(p>>8)<hair[1]+hair[2]*.30))m=8;
+      else if(h<292){
+        if(hi<98||d<hi*.53)continue; // ink in the socks
+        m=6;
+      }
+      material[p]=m;
+      index[p]=Math.min(255,Math.round(hi*.82+lo*.26));
+      light[p]=Math.max(0,lo-44);
     }
-    if(held&&!catching&&!dive&&pose!=='pass'){
-      arm=[-9,103];if(!run&&pose!=='celebrate'&&pose!=='juke')rear=[14,-87];
+    return remember(masks,name,{pixels,material,index,light},48);
+  }
+  function dye(data,src,tones){
+    const ramps=tones.map(hex=>hex&&palette(hex));
+    const {pixels,material,index,light}=src;
+    data.set(pixels);
+    for(let p=0;p<material.length;p++){
+      const m=material[p];if(!m)continue;
+      const a=p*4,k=index[p]*3,ramp=ramps[m],shine=light[p]/211;
+      for(let j=0;j<3;j++)data[a+j]=ramp[k+j]+(255-ramp[k+j])*shine;
     }
-    c.save();c.scale(h/224,h/224);c.imageSmoothingEnabled=true;
-    function part(i,x,y,width,height,a,px=.5,py=.5,tones=dyes){
-      c.save();c.translate(x,y);c.rotate(a*rad);
-      c.drawImage(item(i,tones),-width*px,-height*py,width,height);c.restore();
+  }
+  function print(c,u,x,y,w,flip,angle=0){
+    if(u.blank||!u.num)return;
+    c.save();c.translate(x,y);c.rotate(angle*rad);c.scale(w/72,w/72);
+    number(c,u,72,flip);c.restore();
+  }
+  function dyed(img,u,id,tag,i,run,flip){
+    const tones=colors(u);
+    tones.push(u.look==='twintail'?'#ff4388':'#452051');
+    // No player number or helmet is baked into the runner pieces.
+    const k=run?id+'r'+i+tones.join('|'):tag+'a'+i;
+    if(uniforms.has(k))return uniforms.get(k);
+    const s=run?runSize:actionSize,edge=run?0:18;
+    const b=buffer(s+2*edge,s+2*edge),c=b.getContext('2d',{willReadFrequently:true});
+    const data=c.createImageData(s,s);
+    dye(data.data,template(img,id,i,run,s),tones);
+    c.putImageData(data,edge,edge);
+    if(!run){
+      c.translate(edge,edge);
+      const [x,y,size,tilt]=hats[id][i];
+      const st=digits[id][i];
+      if(st)print(c,u,...st,flip);
+      // The action art already contains flowing hair. Avoid drawing a
+      // second ponytail over the illustrated motion of the first.
+      helmets.draw(c,{...u,model:'',look:u.look==='prism'?'prism':''},x,y,size,tilt*rad);
     }
-    function painted(i,x,y,width,height,a,px,py,mirror=false){
-      c.save();c.translate(x,y);c.rotate(a*rad);
-      if(mirror)c.scale(-1,1);
-      c.drawImage(texture,i%4*224,(i>>2)*224,224,224,-width*px,-height*py,width,height);
+    return remember(uniforms,k,b,104);
+  }
+  // Seven hand-painted components per runner. The two torso variants
+  // switch possession without drawing a duplicate forearm over the ball.
+  const builds={
+    skill:[67,69],woman:[62,68],power:[87,74],womanPower:[79,72]
+  };
+  // Keep all 16 phases of the 14 field players available. Viewer-sized
+  // frames are substantially larger and use their own smaller pool.
+  const portraits=new Map();
+  function runner(img,u,id,tag,f,held,large,flip){
+    const k=tag+(held?'+':'-')+(large?'H':'L')+f;
+    const pool=large?portraits:runs;
+    if(pool.has(k))return pool.get(k);
+    const scale=large?1:.5;
+    const b=buffer(320*scale,272*scale),c=b.getContext('2d');
+    c.scale(scale,scale);c.translate(160,252);
+    const dim=motion[id],art=u.art,[w,h]=art?.body||builds[id];
+    const weight=w/69,bulk=Math.pow(weight,.92);
+    function joint(i,x,y,angle,width,height,px,py){
+      const [sx,sy,sw,sh]=dim[i];
+      c.save();c.translate(x,y);c.rotate(angle*rad);
+      if(art)c.drawImage(img,i%4*runSize+sx,(i>>2)*runSize+sy,sw,sh,-px*width,-py*height,width,height);
+      else c.drawImage(dyed(img,u,id,tag,i,true),sx,sy,sw,sh,-px*width,-py*height,width,height);
       c.restore();
     }
-    function portal(x,y,r){
-      c.beginPath();c.fillStyle=u.awake?'#ffefff':'#0b0620';
-      c.ellipse(x,y,r,r*.8,.6,0,Math.PI*2);c.fill();
+    const hip=-102+stride[f][3],phase=f*Math.PI/8;
+    function leg(far){
+      const [thigh,shin,foot]=stride[(f+(far?8:0))%16];
+      const x=(far?5:-5)*bulk;
+      const kx=x+Math.sin(thigh*rad)*49,ky=hip+Math.cos(thigh*rad)*49;
+      const ax=kx+Math.sin(shin*rad)*46,ay=ky+Math.cos(shin*rad)*46;
+      joint(0,x,hip,-thigh,33*bulk,70,.47,.17);
+      joint(1,kx,ky,-shin-5,22*bulk,58,.56,.14);
+      joint(2,ax,ay,foot,39*Math.sqrt(bulk),22,.28,.48);
     }
-    function leg(back,angles){
-      const [thigh,shin,foot]=angles;
-      const x=(back?9:-9)*mass;
-      const [dx,dy]=advance(thigh,48),[ax,ay]=advance(shin,46);
-      const kx=x+dx,ky=hip+dy;
-      const tones=back&&contrast||dyes;
-      part(spot||id==='mvp'?13:5,kx,ky,21*mass,56,-shin-3,.54,.14,tones);
-      part(u.goldCleats?15:6,kx+ax,ky+ay,39*pad,u.goldCleats?28*pad:22*pad,foot,.28,u.goldCleats?.55:.44);
-      part(id==='banned'?18:id==='live'?12:4,x,hip,32*mass,66,-thigh,.5,.14,tones);
-      if(spot){portal(x+dx*.58,hip+dy*.58,6);portal(kx+ax*.3,ky+ay*.3,3)}
+    const swing=Math.cos(phase+1.05),lean=18+Math.sin(phase*2)*2;
+    const shoulder=hip-h*.65;
+    if(art?.cape&&parts){
+      c.save();c.translate(-5,shoulder-7);c.rotate((25+Math.sin(phase*2)*7)*rad);
+      const length=id==='mai'?88:id==='jipper'?112:104;
+      c.drawImage(item(14,colors(u)),-length*.90,-10,length,length*.92+Math.cos(phase*2)*6);
+      c.restore();
     }
-    function chest(x,y){
-      return [x*Math.cos(tilt*rad)-y*Math.sin(tilt*rad),hip+x*Math.sin(tilt*rad)+y*Math.cos(tilt*rad)];
-    }
-    let highBall;
-    function armAt(back,angles){
-      const [shoulder,elbow]=angles;
-      const [sx,sy]=chest(w*(back?.335:-.306),-bh*.685-(back&&catching?7:0));
-      const tones=back&&contrast||dyes;
-      const [ux,uy]=advance(shoulder,32),[fx,fy]=advance(elbow,29);
-      const ex=sx+ux,ey=sy+uy,hx=ex+fx,hy=ey+fy;
-      part(art?12:7,sx,sy,(art?24:30)*pad,46,-shoulder-4,.44,.23,tones);
-      part(art?13:8,ex,ey,(art?18:16)*mass,36,-elbow,.5,.105,tones);
-      if(spot){portal(sx+ux*.35,sy+uy*.35,5);portal(ex+fx*.5,ey+fy*.5,3)}
-      const grip=held&&(catching||dive?back:!back);
-      if(grip){
-        if(dive||catching)highBall=[hx+8,hy-12,37,23,dive?-17:-40];
-        else if(pose==='pass')part(11,hx,hy-7,36,22,-14);
-        else part(11,hx-8,hy-6,37,24,-14);
+    if(id==='scrim'){
+      // The tabby's tail swings independently, behind the planted leg.
+      c.save();c.translate(-10,hip-1);c.rotate(Math.sin(phase)*.13);
+      const sweep=7*Math.sin(phase*2);
+      for(const [radius,off,lighter,darker] of [[9,0,'#210f22','#210f22'],[7.6,0,'#713410','#3b1922'],
+        [6,-1,'#c36a1f','#542223'],[3.9,-3,'#f49734','#893d25'],[1.6,-5,'#ffe488','#c85e21']]){
+        for(let n=0;n<=20;n++){
+          const p=n/20,x=-54*p-11*Math.sin(Math.PI*p),y=8*Math.sin(p*3.9)-21*p*p+sweep*p;
+          c.fillStyle=n%8<5?lighter:darker;
+          c.beginPath();c.arc(x,y+off,radius,0,2*Math.PI);c.fill();
+        }
       }
-      if(open&&(!grip||pose==='pass'||dive||catching))part(10,hx,hy,18*pad,22*pad,180-elbow,.5,.83,tones);
-      else part(9,hx,hy,20*pad,17*pad,90-elbow,.16,.52,tones);
-      if(id==='banned')part(17,ex+fx*.81,ey+fy*.81,20,23,0,.5,.3);
+      c.restore();
     }
-    if(id==='bench'){
-      const [hx,hy]=chest(5,-bh*.83);
-      helmets.hair(c,hx+1,hy-19,55,(look+breath*5)*rad,true);
+    leg(true);
+    joint(3,17+w*.23,shoulder+1,-10-47*swing,57*bulk,58,.27,.23);
+    leg(false);
+    const chest=held?6:5,top=hip+4;
+    joint(chest,0,top,lean,w*(held?1.12:1),h,held?.60:.54,.92);
+    if(!art){
+      c.save();c.translate(0,top);c.rotate(lean*rad);
+      print(c,u,w*.13,-h*(held?.54:.49),w*(held?.56:.86),flip);
+      c.restore();
     }
-    if(art?.cape){
-      const [cx,cy]=chest(-w*.31,-bh*.77);
-      const wave=Math.sin(t*1.8);
-      part(14,cx,cy,run?123:93,119+wave*7,dive?56:run?25+wave*7:-19+wave*3,.91,.10);
-    }
-    leg(true,far);armAt(true,rear);leg(false,near);
-    if(id==='live')part(16,0,hip,71,51,tilt*.35,.5,.17);
-    if(id==='reaper')part(19,7,hip,85,80,tilt*.5,.64,.15);
-    if(art)painted(art.index+art.offset,0,hip,w,bh,tilt,.5,.93,flip&&id==='jipper');
-    else part(body,0,hip,w,bh,tilt,.5,.93);
-    if(!u.blank&&u.num){
-      const [tx,ty]=chest(w*.14,-bh*.43);
-      c.save();c.translate(tx,ty);c.rotate(tilt*rad);
-      number(c,u,w,flip);c.restore();
-    }
-    armAt(false,arm);
-    const [nx,ny]=chest(5,-bh*.83),size=53*(power?1.05:1);
+    if(!held)joint(3,14-w*.34,shoulder-3,9+56*swing,57*bulk,58,.28,.22);
+    const angle=6+Math.sin(phase*2)*3;
     if(art){
       const [width,height,px,py]=art.head;
-      painted(art.index,nx,ny,width,height,look,px,py);
-    }else helmets.draw(c,u,nx+4,ny-19,size,look*rad);
-    if(highBall)part(11,...highBall);
-    c.restore();return true;
+      joint(4,24,hip-h*.77,angle,width,height,px,py);
+    }else helmets.draw(c,u,26,hip-h*.77-19,53*Math.sqrt(bulk),angle*rad);
+    if(art?.cape&&!parts&&pending)return b;
+    return remember(pool,k,b,large?40:256);
+  }
+  const offsets=[
+    [1.02,0],[.86,.03],[.94,.01],[.98,0],[.98,.075],[1.09,.02],[1.1,.02],[.90,.03],
+    [.99,.045],[1.17,0],[1,.09],[1.07,0],[1.17,0],[1.1,0],[.96,0],[.99,0]
+  ];
+  function draw(c,u,h,t,pose,held,dive,flip){
+    const id=u.art?.key||key(u);
+    if(!motion[id])return false;
+    const run=!dive&&pose==='run';
+    const img=sheet(id,run);
+    if(!u.art||u.art.cape)init();
+    if(!img||(!u.art&&!helmets?.loaded()))return false;
+    const tag=identity(u,id,flip),f=(Math.floor(t*2)%16+16)%16;
+    c.imageSmoothingEnabled=true;
+    if(run){
+      const unit=h/224;
+      c.drawImage(runner(img,u,id,tag,f,held,h>88,flip),-160*unit,-252*unit,320*unit,272*unit);
+      return true;
+    }
+    let i=held?2:0,dy=0;
+    if(dive){i=held?12:9;dy=.035}
+    else if(pose==='sky'||pose==='catch'){i=held?6:5;dy=-.035}
+    else if(pose==='pass')i=held?3:4;
+    else if(pose==='release')i=4;
+    else if(pose==='celebrate')i=held?11:0;
+    else if(pose==='huddle'||pose==='ready')i=held?2:1;
+    else if(pose==='kick')i=f<4?15:f<12?10:4;
+    else if(pose==='juke')i=held?7:13;
+    else if(pose==='block'||pose==='swim'||pose==='spin')i=held?2:8;
+    const [s,x]=offsets[i],size=h*s;
+    const ground=i===9?.725:i===12?.778:i===8?.95:.99;
+    const left=x*h-size/2,top=h*dy-size*ground;
+    if(u.art)c.drawImage(img,i%4*256,(i>>2)*256,256,256,left,top,size,size);
+    else{
+      const tile=dyed(img,u,id,tag,i,false,flip),edge=size*18/256;
+      c.drawImage(tile,left-edge,top-edge,size+2*edge,size+2*edge);
+    }
+    return true;
   }
   function swatch(canvas,u,slot){
     if(!key(u)||!helmets)return false;

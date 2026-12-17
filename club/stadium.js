@@ -2213,6 +2213,9 @@ const Stadium=(()=>{
       const card=L.cards[key];
       return uniform(s.team,i?!sides[0].away:!!s.away,s.gear[j],card?.num||[7,11,88,81,72,55,74][j],card?.ovr,card?.foil,card);
     }));
+    // Warm the two sheets for each distinct player design during the
+    // coin toss. Do not gate the match or the network on image loading.
+    if(illustrated)for(const side of kits)for(const suit of side)illustrated.ready(suit,()=>{});
     // Show base eligibility before marker data is available. Only the
     // match server can advance an X to ready or active.
     const baseMarkers=sides.map(s=>s.cards.map(key=>Number(!!L.cards[key]?.signature||L.cards[key]?.ovr>=L.playbook?.abilityOvr)));
