@@ -18,3 +18,10 @@
 .sv-model .sv-acts button{flex:1;margin:0;width:auto;padding:8px 3px;min-width:0;line-height:1.2;font-size:14px}
 .sv-acts .sv-signature{border-color:#73f2df;color:#a1f3e9;background:#163042}
 .sv-acts .sv-signature[aria-pressed=true]{background:#87fce6;color:#091228}
+
+/* Perspective is for the flipping card only. The live canvas and its pause
+   button need a flat layer outside the card's 3-D clipping context. */
+.turntable:has(> .sv-model:not([hidden])){perspective:none}
+.turntable .sv-model{position:relative;isolation:isolate;overflow:visible}
+.sv-model .sv-figure{z-index:1;border-radius:11px 11px 0 0;transition:none}
+.sv-figure canvas{border-radius:inherit}
