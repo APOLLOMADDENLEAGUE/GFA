@@ -23,6 +23,7 @@ reported_team_totals={
     'i-r03-g07':{'hellhounds':{'Blocks':213},'primetime':{'Blocks':185}},
     'i-r04-g02':{'mambas':{'Blocks':188},'rat-pack':{'Blocks':271}},
     'i-r06-g07':{'the-burger-people':{'Blocks':240},'primetime':{'Blocks':176}},
+    'i-r07-g02':{'ghost':{'Blocks':218},'tapirs':{'Blocks':229}},
     'i-r05-g04':{'tapirs':{'Blocks':238},'fang':{'Blocks':187}},
     'i-r05-g06':{'old-timers':{'Blocks':231},'the-burger-people':{'Blocks':272}},
 }
