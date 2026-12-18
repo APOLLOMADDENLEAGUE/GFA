@@ -10169,7 +10169,7 @@
           "Pancakes": 0,
           "YAC": 218,
           "Total Yards": 635,
-          "Comp %": "67%"
+          "Comp %": "66.7%"
         },
         "tapirs": {
           "Completions": 11,
@@ -10183,13 +10183,13 @@
           "Pancakes": 1,
           "YAC": 5,
           "Total Yards": 176,
-          "Comp %": "35%"
+          "Comp %": "35.5%"
         }
       },
       "statSource": "box-score",
       "sourceMatchId": "10975243439574265-9320",
       "statSources": [
-        "uploaded private-match box-score screenshot"
+        "000.png"
       ],
       "statNotes": [
         "Commissioner corrections: Dootmean +46 receiving yards (236 to 282); Gunslinger +46 passing yards (583 to 629). Team passing and total yards include the Gunslinger correction.",
@@ -10203,7 +10203,23 @@
           "Blocks": 229
         }
       },
-      "resultOrder": 33
+      "resultOrder": 33,
+      "statCorrections": {
+        "gunslinger": {
+          "Pass Yards": {
+            "reported": 583,
+            "adjustment": 46,
+            "corrected": 629
+          }
+        },
+        "dootmean": {
+          "Rec Yards": {
+            "reported": 236,
+            "adjustment": 46,
+            "corrected": 282
+          }
+        }
+      }
     },
     {
       "id": "i-r07-g03",
@@ -33192,7 +33208,7 @@
       "sourcePosition": "QB",
       "teamId": "ghost",
       "statSources": [
-        "uploaded private-match box-score screenshot"
+        "000.png"
       ],
       "stats": {
         "Games Played": 1,
@@ -33224,7 +33240,7 @@
       "sourcePosition": "WR",
       "teamId": "ghost",
       "statSources": [
-        "uploaded private-match box-score screenshot"
+        "000.png"
       ],
       "stats": {
         "Games Played": 1,
@@ -33256,7 +33272,7 @@
       "sourcePosition": "WR",
       "teamId": "ghost",
       "statSources": [
-        "uploaded private-match box-score screenshot"
+        "000.png"
       ],
       "stats": {
         "Games Played": 1,
@@ -33288,7 +33304,7 @@
       "sourcePosition": "WR",
       "teamId": "ghost",
       "statSources": [
-        "uploaded private-match box-score screenshot"
+        "000.png"
       ],
       "stats": {
         "Games Played": 1,
@@ -33320,7 +33336,7 @@
       "sourcePosition": "OL",
       "teamId": "ghost",
       "statSources": [
-        "uploaded private-match box-score screenshot"
+        "000.png"
       ],
       "stats": {
         "Games Played": 1,
@@ -33352,7 +33368,7 @@
       "sourcePosition": "OL",
       "teamId": "ghost",
       "statSources": [
-        "uploaded private-match box-score screenshot"
+        "000.png"
       ],
       "stats": {
         "Games Played": 1,
@@ -33384,7 +33400,7 @@
       "sourcePosition": "OL",
       "teamId": "ghost",
       "statSources": [
-        "uploaded private-match box-score screenshot"
+        "000.png"
       ],
       "stats": {
         "Games Played": 1,
@@ -33416,7 +33432,7 @@
       "sourcePosition": "QB",
       "teamId": "tapirs",
       "statSources": [
-        "uploaded private-match box-score screenshot"
+        "000.png"
       ],
       "stats": {
         "Games Played": 1,
@@ -33448,7 +33464,7 @@
       "sourcePosition": "WR",
       "teamId": "tapirs",
       "statSources": [
-        "uploaded private-match box-score screenshot"
+        "000.png"
       ],
       "stats": {
         "Games Played": 1,
@@ -33480,7 +33496,7 @@
       "sourcePosition": "WR",
       "teamId": "tapirs",
       "statSources": [
-        "uploaded private-match box-score screenshot"
+        "000.png"
       ],
       "stats": {
         "Games Played": 1,
@@ -33512,7 +33528,7 @@
       "sourcePosition": "DB",
       "teamId": "tapirs",
       "statSources": [
-        "uploaded private-match box-score screenshot"
+        "000.png"
       ],
       "stats": {
         "Games Played": 1,
@@ -33544,7 +33560,7 @@
       "sourcePosition": "OL",
       "teamId": "tapirs",
       "statSources": [
-        "uploaded private-match box-score screenshot"
+        "000.png"
       ],
       "stats": {
         "Games Played": 1,
@@ -33576,7 +33592,7 @@
       "sourcePosition": "OL",
       "teamId": "tapirs",
       "statSources": [
-        "uploaded private-match box-score screenshot"
+        "000.png"
       ],
       "stats": {
         "Games Played": 1,
@@ -33608,7 +33624,7 @@
       "sourcePosition": "OL",
       "teamId": "tapirs",
       "statSources": [
-        "uploaded private-match box-score screenshot"
+        "000.png"
       ],
       "stats": {
         "Games Played": 1,
