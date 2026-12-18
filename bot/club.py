@@ -16,6 +16,7 @@ import club_store as s
 import competition
 from club_store import Problem, require, now, rows, one
 from club_league import League
+import deep_cuts, cuts_questions
 import extra_modes
 import sets_sevens
 import community, identity, island, showcase
@@ -48,6 +49,9 @@ class Club:
         self.rates=defaultdict(deque)
         self.work=asyncio.Semaphore(2)
         self.arena=Arena(self)
+        self.cuts=deep_cuts.Game(self.store)
+        self.cuts_cache=(None,None)
+        self.cuts_lock=asyncio.Lock()
 
     def mount(self,app):
         app.router.add_route('*','/club/{path}',self.serve)
@@ -215,6 +219,16 @@ class Club:
                     competitions=competition.status(db,u['id'] if u else None,self.arena),me=self.store.profile(db,u['id'],self.admin(u)) if u else None,market=market,boards=boards,issued=s.issued(db),
                     locks=s.locks(db,self.league),now=now(),synced=self.synced,stale=now()-self.synced>900)
 
+    async def cut_bank(self):
+        # Build lazily in a worker so normal game ticks and league feed
+        # installation never depend on a trivia refresh.
+        async with self.cuts_lock:
+            league=self.league
+            if self.cuts_cache[0] is not league:
+                bank=await asyncio.to_thread(cuts_questions.build,league.season,league.archive,league.champions)
+                self.cuts_cache=(league,bank)
+            return self.cuts_cache[1]
+
     async def serve(self,r):
         origin=r.headers.get('Origin','')
         allowed=origin in (SITE,SITE.replace('://','://www.')) or (
@@ -238,7 +252,12 @@ class Club:
                     self.limit(('api',ip),360)
                 out=await self.arena.relay(path,d)
                 return web.json_response(out,headers=headers)
-            self.limit(('api',ip),360)
+            # A full 12-seat trivia room may share an IP. Polls have a
+            # separate allowance plus a per-seat limit after authentication.
+            if path=='cuts' and r.method=='POST':
+                self.limit(('cuts',ip),1500)
+            else:
+                self.limit(('api',ip),360)
             if path=='version' and r.method=='GET':
                 return web.json_response({'sevens':BOOK['version']},headers=headers)
             if path=='discord' and r.method=='GET':
@@ -252,7 +271,18 @@ class Club:
                 require(r.content_type=='application/json','Send JSON.')
                 d=await r.json()
                 require(isinstance(d,dict))
-                if path=='auth':out=await self.auth(d,token,ip)
+                if path=='cuts':
+                    require(allowed and self.league,'Loading Deep Cuts. Try again shortly.',503)
+                    if d.get('op') in ('host','join'):self.limit(('cutsroom',ip),60)
+                    if d.get('op') in ('daily','unlimited','submit'):self.limit(('cutssolo',ip),100)
+                    if d.get('op')!='poll':self.limit(('api',ip),360)
+                    bank=await self.cut_bank()
+                    with self.store.transaction() as db:
+                        user=s.member(db,token) if token else None
+                        if d.get('op')=='poll':
+                            self.limit(('cutspoll',deep_cuts.player_key(user,d)),160)
+                        out=self.cuts.request(db,user,d,bank,time.time())
+                elif path=='auth':out=await self.auth(d,token,ip)
                 elif path=='action':
                     require(self.league,'Loading league data.',503)
                     with self.store.transaction() as db:

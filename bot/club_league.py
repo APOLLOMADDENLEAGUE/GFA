@@ -462,6 +462,7 @@ def valid(g):
 
 class League:
     def __init__(self,season,archive,champions):
+        self.archive=archive
         self.champions=champions
         self.awards=archive.get('awards',[])
         self.teams,self.cards=catalog(season,archive,champions)

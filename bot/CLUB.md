@@ -52,6 +52,16 @@ Open `/club/#dash`, `/club/#kick` or `/club/#read` for the arcade. Visitors can 
 
 The server runs a shared clock, selects the same conditions for both players, measures kick power and only discloses the open receiver when coverage breaks. Kicking and passing clients send `arcade: 2` when joining.
 
+### Deep Cuts
+
+Open [Deep Cuts](/club/#deepcuts) from the Club arcade. One daily challenge has seven prompts. A new set starts at midnight in New York. Everyone plays the same frozen prompts and answer keys that day, even after a league refresh or server restart. The sources are current rosters and valid game logs, team results, the S1–S4 archives, weekly and season awards and champions. Aliases map to one answer. The server accepts conservative, unambiguous typos and never sends a question’s answer list before the player commits.
+
+The first person with a particular answer gains 99 yards. Other scores depend on the share of players who submitted that answer on that play. A shared answer under 2% gains 85, 2% gains 60, 5% gains 35, 15% gains 15 and 30% gains 5. Misses and skips count as plays for zero yards. Later submissions can change a completed score until midnight. Daily and all-time boards count only completed signed-in dailies. All-time totals include the live day. Guest previews use the same questions and compare only against ranked entries. They do not add votes, scores or coins.
+
+A completed signed-in daily with at least one valid answer awards up to 50 play coins, once per account and day, under the shared 300-coin arcade limit. A separate play history tracks solo completions, perfect runs, correct answers and daily streaks. The Locker offers three runners, stadiums and celebrations. The unlocks are cosmetic. The selected look stays on this browser. Guest progress uses a random device key and can expire after 30 days of inactivity. Guests should sign in before starting for account credit.
+
+Unlimited uses each player’s first answer per question in a separate practice pool, retained for up to 90 days. Replays can compare a new guess with other players without adding extra votes. A private room has 2–12 seats and a six-character invite code. Each prompt closes after 25 seconds or when everyone locks in. A seven-second reveal shows the correct picks and yards. Hosts can pass leadership by leaving the lobby. Rejoin with the same account or guest device and room code. Private scores stay in the room. Active rooms and unfinished unlimited runs are in memory and end on restart. League stats and Sevens ratings never change.
+
 ## Player ratings
 
 Open a card and select **Player ratings**. Receiving, Passing, Running, Defense and Line show the same base numbers that the server loads at kickoff. The inspector opens on the position most relevant to the card. Every card includes all positions for two-way play and trick passes. Choose **Compare with another card** to put two editions side by side. The first card stays on the left. Green highlights the higher rating. The library search also accepts specialties such as “Press corner” and “Deep threat”.

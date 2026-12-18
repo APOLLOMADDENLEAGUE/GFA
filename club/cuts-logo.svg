@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 452 82" fill-rule="evenodd">
+<title>Deep Cuts</title>
+<defs>
+<linearGradient id="ice" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".52" stop-color="#f6f8ff"/><stop offset=".53" stop-color="#c0ecff"/><stop offset="1" stop-color="#76ceff"/></linearGradient>
+<linearGradient id="solar" x2="0" y2="1"><stop stop-color="#fff5aa"/><stop offset=".52" stop-color="#ffdd50"/><stop offset=".53" stop-color="#ffb82f"/><stop offset="1" stop-color="#ff833e"/></linearGradient>
+<g id="deep">
+<path transform="translate(0 0)" d="M0 0H30L38 8V44L30 52H0Z M13 11V41H22L25 38V14L22 11Z"/>
+<path transform="translate(43 0)" d="M0 0H36V11H13V20H32V31H13V41H36V52H0Z"/>
+<path transform="translate(86 0)" d="M0 0H36V11H13V20H32V31H13V41H36V52H0Z"/>
+<path transform="translate(129 0)" d="M0 0H31L38 7V27L31 34H13V52H0Z M13 11V23H25V11Z"/>
+</g>
+<g id="cuts">
+<path transform="translate(181 0)" d="M8 0H30L38 8V19H25V12H13V40H25V33H38V44L30 52H8L0 44V8Z"/>
+<path transform="translate(224 0)" d="M0 0H13V40H25V0H38V44L30 52H8L0 44Z"/>
+<path transform="translate(267 0)" d="M0 0H38V12H26V52H12V12H0Z"/>
+<path transform="translate(310 0)" d="M7 0H31L38 7V16H25V11H13V20H31L38 27V45L31 52H7L0 45V36H13V41H25V32H7L0 25V7Z"/>
+</g>
+<g id="all"><use xlink:href="#deep"/><use xlink:href="#cuts"/></g>
+<g id="speed"><path fill="#ff7b40" d="M2 22H48L46 28H11ZM12 33H45L43 39H20ZM22 44H42L40 50H30Z"/><path fill="#ffda60" d="M2 22H48L47 24H5ZM12 33H45L44 35H15ZM22 44H42L41 46H25Z"/></g>
+</defs>
+<use xlink:href="#speed"/><use xlink:href="#speed" transform="translate(452 0) scale(-1 1)"/>
+<g transform="translate(57 9) skewX(-10)" stroke-linejoin="round">
+<use xlink:href="#all" y="7" fill="#130d29" stroke="#0a0923" stroke-width="11"/>
+<use xlink:href="#all" y="5" stroke="#7e52e1" stroke-width="9"/>
+<use xlink:href="#all" y="2" stroke="#130e32" stroke-width="7"/>
+<use xlink:href="#all" stroke="#130e32" stroke-width="7"/>
+<use xlink:href="#deep" y="4" fill="#4172cc"/>
+<use xlink:href="#cuts" y="4" fill="#c54044"/>
+<use xlink:href="#deep" fill="url(#ice)"/>
+<use xlink:href="#cuts" fill="url(#solar)"/>
+</g>
+<path fill="#fff" d="M81 0L83 7L90 9L83 11L81 18L79 11L72 9L79 7ZM379 50L381 56L387 58L381 60L379 66L377 60L371 58L377 56Z"/>
+</svg>

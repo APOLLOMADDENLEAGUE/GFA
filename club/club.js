@@ -260,15 +260,15 @@ async function auth(data,remember=true){
     const saved=await ClubSession.save(result.token,remember);
     await refresh();modal.close();render();
     if(result.recovery){
-      dialog('Save your recovery code',`<p>Keep this private. This one-use code is how you can reset your password. GFA does not email reset links.</p><code>${esc(result.recovery)}</code>${btn('copy','Copy code',result.recovery,'full')}${btn(me.favorite?'close':'start','I saved it · Continue','','primary full')}`);
-    }else if(me&&!me.favorite)starter();
+      dialog('Save your recovery code',`<p>Keep this private. This one-use code is how you can reset your password. GFA does not email reset links.</p><code>${esc(result.recovery)}</code>${btn('copy','Copy code',result.recovery,'full')}${btn(me.favorite||route==='deepcuts'?'close':'start','I saved it · Continue','','primary full')}`);
+    }else if(me&&!me.favorite&&route!=='deepcuts')starter();
     if(remember&&!saved)toast('Signed in. Your browser could not save this sign-in for next time.');
   }finally{busy=false}
 }
 async function discord(){
   const verifier=random()+random();
   const remember=me?ClubSession.remembered():$('#club-remember')?.checked!==false;
-  try{sessionStorage.setItem('club-verifier',JSON.stringify({verifier,link:!!me,owner:me?.id,remember}))}
+  try{sessionStorage.setItem('club-verifier',JSON.stringify({verifier,link:!!me,owner:me?.id,remember,cuts:route==='deepcuts'}))}
   catch{throw Error('Allow site storage to continue with Discord.')}
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
   location.assign(API+'discord?challenge='+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''));
@@ -644,6 +644,7 @@ function lobby(){
   <div class="actions">${btn('game','Play Sevens →','seven','primary')+(have?btn('go','Browse cards','collection','glass'):btn('start','Free starter pack','','glass'))}</div></div>
   <div class="fan">${hero.map(id=>card(id)).join('')}</div></section>
   <div class="row"><h2>Arcade</h2>${me?.daily?btn('daily','Claim daily '+coins(100),'','quiet'):''}</div>
+  <a class="dc-feature" href="#deepcuts" data-a="go" data-v="deepcuts"><img alt="Deep Cuts" src="cuts-logo.svg"><span>Seven daily GFA questions. Rare answers go farther.</span><strong>Play trivia →</strong></a>
   <div class="minis">${Arcade.tiles()}</div>
   <div class="split"><section class="panel">${ranks()}</section><section class="panel">${previewPicks()}</section></div>`;
 }
@@ -782,12 +783,17 @@ function go(dest){
   else if(['collection','trades','sets','season'].includes(dest)){tab=dest;dest='squad'}
   else if(dest==='squad')tab='team';
   else if(dest==='shop')shopTab='Background';
-  if(!Object.hasOwn(pages,dest))dest='play';
+  if(dest!=='deepcuts'&&!Object.hasOwn(pages,dest))dest='play';
   const hash=dest==='squad'&&tab!=='team'?tab:dest==='shop'&&shopTab==='packs'?'packs':dest;
   if(location.hash.slice(1)!==hash)history.pushState(null,'','#'+hash);
   route=dest;render();window.scrollTo(0,0);
 }
+function pageForHash(hash){
+  return /^deepcuts(?:=[A-Za-z2-9]{6})?$/.test(hash)?'deepcuts':Object.hasOwn(pages,hash)?hash:'play';
+}
 function render(){
+  if(typeof DeepCuts!=='undefined')DeepCuts.unmount();
+  if(route==='deepcuts')return DeepCuts.mount();
   $('nav').innerHTML=Object.entries(pages).map(([k,v])=>`<a href="#${k}" data-a="go" data-v="${k}" ${route===k?'aria-current="page"':''}>${v}</a>`).join('');
   $('#user').innerHTML=me?SevensExchange.alerts()+btn('go',coins(me.balance)+'<b class="initial">'+esc(me.handle[0].toUpperCase())+'</b>','profile','balance'):
       btn('signin','Sign in','login','text')+btn('signin','Join free','signup','primary');
@@ -797,7 +803,7 @@ function render(){
 }
 function rules(){
   dialog('How the club works',`<h3>One profile per person</h3><p>Anyone can join, including GFA players. You may pick your own games. Coins are earned here and have no cash value. No deposits, withdrawals, outside sales, automation or alternate-account farming.</p>
-  <h3>Arcade</h3><p>Free games earn up to 300 coins each day. A 25-coin challenge pays 50 total for a win. You can enter up to 12 solo challenges per day. Tied online games return both entries. Leaving a started match forfeits it. Reconnect within 15 seconds if disconnected. Server restarts return open entries.</p>
+  <h3>Arcade</h3><p>Free games earn up to 300 coins each day. Finish the Deep Cuts daily with at least one correct answer for up to 50 of those coins. A 25-coin challenge pays 50 total for a win. You can enter up to 12 solo challenges per day. Tied online games return both entries. Leaving a started match forfeits it. Reconnect within 15 seconds if disconnected. Server restarts return open entries.</p>
   <h3>League picks</h3><p>1–1,000 coins per ticket. Up to six legs and 300× total return. Missing appearances, unavailable stats, pushes and void games remove that leg. A fully void ticket returns its stake. Posted final scores settle automatically. The commissioner confirms futures.</p>
   <h3>Sevens</h3><p>All Sevens records and progression stay in Club. Gameplay cannot change league results or card ratings. Exhibition lineups are temporary. Wager matches use play coins only. Both players confirm the same stake before matching.</p>
   <h3>Privacy</h3><p>GFA stores your login, game activity, picks and transaction history. Your username, lineup, equipped style and high scores are public. Other coaches can look up your tradable bench cards by username. Other coaches can see trade posts and ownership history by username. Friends can see when you’re online. Public lobbies may have spectators. On shared devices, uncheck “Keep me signed in” and sign out when you finish. Email sign-in uses a recovery code and does not verify mailbox ownership.</p>`);
@@ -887,6 +893,9 @@ document.addEventListener('input',e=>{
 });
 window.addEventListener('popstate',()=>{if(L&&S){
   if(!Arcade.close())return history.pushState(null,'','#'+Arcade.current());
+  if(route==='deepcuts'&&['#sevens','#duos','#specials','#kick','#dash','#read'].includes(location.hash)){
+    route='play';render();
+  }
   if(location.hash==='#packs')return go('shopPacks');
   if(['squad','sets','trades','season','collection','market'].includes(location.hash.slice(1)))return go(location.hash.slice(1));
   if(location.hash==='#specials')return Sevens.open('legends');
@@ -895,25 +904,26 @@ window.addEventListener('popstate',()=>{if(L&&S){
   if(!Sevens.close())return history.pushState(null,'','#sevens');
   if(Arcade.valid(location.hash.slice(1)))return Arcade.open(location.hash.slice(1));
   if(openRecovery(location.hash.slice(1)))return;
-  modal.close();route=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'play';render()}});
+  modal.close();route=pageForHash(location.hash.slice(1));render()}});
 function activeGame(){
   try{return sessionStorage.getItem('gfa-active')}catch{return null}
 }
 async function boot(){
   try{
-    const hash=location.hash.slice(1);
+    let hash=location.hash.slice(1);
     if(hash.startsWith('discord=')){
       oauth={...JSON.parse(sessionStorage.getItem('club-verifier')||'{}'),code:hash.slice(8)};
-      history.replaceState(null,'','#play');sessionStorage.removeItem('club-verifier');
+      hash=oauth.cuts?'deepcuts':'play';
+      history.replaceState(null,'','#'+hash);sessionStorage.removeItem('club-verifier');
     }
     await ClubSession.restore();
     L=await api('catalog');
     if(L.playbook?.version!==SEVENS_VERSION)return requireRefresh();
     await refresh();
-    route=Object.hasOwn(pages,hash)?hash:'play';render();
+    route=pageForHash(hash);render();
     if(openRecovery(hash))return;
     if(oauth)await auth({op:'discord'}).catch(e=>toast(e.message));
-    else if(me&&activeGame())resumeGame();
+    else if(me&&activeGame()&&route!=='deepcuts')resumeGame();
     else if(hash==='packs')go('shopPacks');
     else if(['sets','trades','season','collection'].includes(hash))go(hash);
     else if(hash==='specials')Sevens.open('legends');
