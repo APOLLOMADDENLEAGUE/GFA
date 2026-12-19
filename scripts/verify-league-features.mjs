@@ -94,7 +94,16 @@ assert(features.performance('lunar').includes('value="Pass INTs"'),'Passing inte
 const chartSelect=nodes.get('#performance-metric')||node();nodes.set('#performance-metric',chartSelect);features.bindProfile('lunar');chartSelect.value='Pass TDs';chartSelect.onchange();
 assert(nodes.get('#player-performance-chart').innerHTML.includes('Highest recorded'));
 assert(features.performance('jett').includes('Yards after catch'));
-assert(features.badges('Bonillax').includes('Career record'),'Historical record holder has no badge');
+// Active players can pass archived leaders. Badges must track the live record book.
+const careerLeaders=new Set(features.recordMetrics.flatMap(key=>
+  model.records('career',key).rows.filter(row=>row.rank===1).map(row=>row.playerId)));
+for(const id of careerLeaders)assert(features.badges(id).includes('Career record'),id+' has no career badge');
+assert.equal(features.badges('Bonillax').includes('Career record'),careerLeaders.has('archive:bonillax'));
+assert.equal(model.stats('Bonillax','career')['Rec TDs'],74);
+for(const [playerId,from,to] of [['dongabe','mambas','primetime'],['velacrus','tapirs','pink-flamingos']]){
+  assert(features.confirmedMoves.some(m=>m.playerId===playerId&&m.from===from&&m.to===to));
+  for(const team of [from,to])assert(features.teamHistory(team).includes('href="#player/'+playerId+'"'));
+}
 assert(features.teamHistory('tapirs').includes('CBZ'));
 assert(features.teamHistory('pink-kangaroos').includes('Spxrks'));
 assert(features.teamHistory('pink-flamingos').includes('DEVIL'));

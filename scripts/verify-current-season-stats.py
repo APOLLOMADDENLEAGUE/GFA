@@ -15,6 +15,11 @@ source_discrepancies={
     'i-r06-g06':{'pink-flamingos':{'Pass Yards':{'passing':432,'receiving':437}}},
 }
 reported_team_totals={
+    'i-r07-g04':{'hexxed':{'Blocks':135}},
+    'i-r09-g07':{'rat-pack':{'Blocks':192},'the-burger-people':{'Blocks':274}},
+    'i-r07-g01':{'spartans':{'Blocks':206}},
+    'i-r09-g04':{'ghost':{'Blocks':232}},
+    'i-r09-g03':{'spartans':{'Blocks':196},'pink-flamingos':{'Blocks':224}},
     'i-r02-g07':{'tapirs':{'Blocks':245},'pink-flamingos':{'Blocks':240}},
     'i-r03-g06':{'tapirs':{'Blocks':212},'red-clover':{'Blocks':248}},
     'i-r01-g07':{'old-timers':{'Blocks':271},'spartans':{'Blocks':232}},
@@ -421,6 +426,28 @@ assert line(hx_pt, 'avatard')['Blocks'] == 23 and line(hx_pt, 'dong')['Blocks'] 
 
 # Independent checks against the four supplied Scoreboard screenshots.
 # These values must survive imports, alias resolution, and season aggregation.
+# Week 3 duplicate screenshots are one appearance per player, and game roles
+# remain independent of any subsequent change to a player's current roster.
+for gid,score in [('i-r07-g02',(0,76)),('i-r07-g04',(11,62)),('i-r09-g07',(74,45)),
+                  ('i-r07-g01',(14,17)),('i-r09-g04',(6,66)),('i-r08-g03',(60,20)),('i-r09-g03',(47,7))]:
+    g=games[gid]
+    assert g['week']==3 and (g['homeScore'],g['awayScore'])==score
+    assert len({l['playerId'] for l in s['gameLogs'] if l['gameId']==gid})==14
+    assert sum(a.get('sourceMatchId')==g['sourceMatchId'] for a in s['games'])==1
+assert line('i-r07-g02','gunslinger')['Pass Yards']==629 and line('i-r07-g02','dootmean')['Rec Yards']==282
+assert line('i-r07-g02','goodbadugly')['YAC']==-5
+assert line('i-r07-g04','vault')['Blocks']==46 and line('i-r07-g04','resp')['Sacks']==10
+assert [line('i-r09-g07',pid)['Pass INTs'] for pid in ('jbx','quan')]==[1,0]
+assert [line('i-r09-g03',pid)['Pass INTs'] for pid in ('larrythelegend','itachi')]==[8,0]
+assert line('i-r09-g03','larrythelegend')['Rush TDs']==1
+assert line('i-r07-g01','djkay')['Blocks']==1 and line('i-r09-g04','nick-chubb')['Blocks']==5
+assert line('i-r09-g04','aiden-washed')['Sacks']==3
+assert line('i-r08-g03','avrell-reese')['Rec TDs']==3
+assert line('i-r08-g03','dootmean')['Game Score']==2000
+assert all(line('i-r08-g03','gunslinger')[k] is None for k in ('Pancakes','YAC','Rush Attempts'))
+for player,former,current in [('dongabe','mambas','primetime'),('velacrus','tapirs','pink-flamingos')]:
+    assert {former,current} <= {l['teamId'] for l in s['gameLogs'] if l['playerId']==player}
+
 scoreboard_tds={
     'i-r03-g04':{'gunslinger':5,'dootmean':3,'jbl':1,'rj':0,'cheesecake':0,'juju':1,'ralstoc':0,'miskie':2,'mcburger':0,'levelingleo':0,'jett':2,'2tacos':0,'bobbittoo':0,'hyreek':0},
     'i-r02-g08':{'darksubject':3,'esitt':2,'exceptionally-medicore':0,'davante':0,'gaminbruh':1,'rocket-man':0,'veresed':0,'how11e':4,'aquas':1,'stach':0,'kalios':0,'jig':0,'club':1,'pants':0},
