@@ -1087,7 +1087,7 @@
         "Tackles": 56,
         "Sacks": 15,
         "INTs": 5,
-        "Blocks": null,
+        "Blocks": 355,
         "Pancakes": null,
         "Scoreboard TDs": null,
         "Game Score": null,
@@ -1119,7 +1119,7 @@
         "Tackles": 42,
         "Sacks": 5,
         "INTs": 6,
-        "Blocks": null,
+        "Blocks": 20,
         "Pancakes": null,
         "Recorded TDs": 28,
         "Scoreboard TDs": null,
@@ -1184,7 +1184,7 @@
         "Tackles": 53,
         "Sacks": 0,
         "INTs": 6,
-        "Blocks": null,
+        "Blocks": 26,
         "Pancakes": null,
         "Recorded TDs": 8,
         "Scoreboard TDs": null,
@@ -8459,7 +8459,7 @@
           "Sacks": 8,
           "INTs": 4,
           "Blocks": 238,
-          "Pancakes": null,
+          "Pancakes": 1,
           "YAC": 31,
           "Total Yards": 397,
           "Comp %": "51.6%"
@@ -8482,23 +8482,17 @@
       "statSource": "box-score",
       "statSources": [
         "image(4).png",
-        "image(5).png"
+        "image(5).png",
+        "image(20261222-183131).png"
       ],
       "statNotes": [
-        "The two supplied files are identical screenshots of one Week 2 game; each player counts once. Tapirs is the Krakens cosmetic team; Fang is the Phantoms cosmetic team.",
+        "The original screenshots and the additional blocking rows are from the same Week 2 game. Tapirs played as the Krakens and Fang as the Phantoms.",
         "Matteh has 6 passing and 1 rushing TD; Dome has 34 rushing yards and 1 receiving TD. Velcarus links to the existing Velacrus identity.",
         "Spoof, the only Tapirs passer, threw 8 interceptions. Matteh, the only Fang passer, threw 4.",
-        "Blocks and pancakes are cut off for Spoof, Velacrus, Twhy, CBZ, Matteh and Mai; these individual fields remain unavailable. Reported team blocks are retained at Tapirs 238 and Fang 187 without inventing the missing player split."
+        "Tapirs recorded 238 blocks and one pancake by LT. Dan. The six visible Fang players account for all 187 blocks, leaving Matteh with 0. His pancake count is unavailable."
       ],
       "resultOrder": 16,
-      "statReportedTotals": {
-        "tapirs": {
-          "Blocks": 238
-        },
-        "fang": {
-          "Blocks": 187
-        }
-      }
+      "sourceMatchId": "109775242789325149-8147"
     },
     {
       "id": "i-r05-g05",
@@ -25433,8 +25427,8 @@
         "Tackles": 5,
         "Sacks": 2,
         "INTs": 1,
-        "Blocks": null,
-        "Pancakes": null,
+        "Blocks": 5,
+        "Pancakes": 0,
         "Games Played": 1,
         "Recorded TDs": 2,
         "Comp %": "51.6%"
@@ -25442,7 +25436,8 @@
       "gameId": "i-r05-g04",
       "statSources": [
         "image(4).png",
-        "image(5).png"
+        "image(5).png",
+        "image(20261222-183131).png"
       ]
     },
     {
@@ -25466,8 +25461,8 @@
         "Tackles": 13,
         "Sacks": 0,
         "INTs": 1,
-        "Blocks": null,
-        "Pancakes": null,
+        "Blocks": 4,
+        "Pancakes": 0,
         "Games Played": 1,
         "Recorded TDs": 1,
         "Comp %": null
@@ -25475,7 +25470,8 @@
       "gameId": "i-r05-g04",
       "statSources": [
         "image(4).png",
-        "image(5).png"
+        "image(5).png",
+        "image(20261222-183131).png"
       ]
     },
     {
@@ -25499,8 +25495,8 @@
         "Tackles": 3,
         "Sacks": 0,
         "INTs": 0,
-        "Blocks": null,
-        "Pancakes": null,
+        "Blocks": 5,
+        "Pancakes": 0,
         "Games Played": 1,
         "Recorded TDs": 0,
         "Comp %": null
@@ -25508,7 +25504,8 @@
       "gameId": "i-r05-g04",
       "statSources": [
         "image(4).png",
-        "image(5).png"
+        "image(5).png",
+        "image(20261222-183131).png"
       ]
     },
     {
@@ -25532,8 +25529,8 @@
         "Tackles": 5,
         "Sacks": 0,
         "INTs": 2,
-        "Blocks": null,
-        "Pancakes": null,
+        "Blocks": 18,
+        "Pancakes": 0,
         "Games Played": 1,
         "Recorded TDs": 0,
         "Comp %": null
@@ -25541,7 +25538,8 @@
       "gameId": "i-r05-g04",
       "statSources": [
         "image(4).png",
-        "image(5).png"
+        "image(5).png",
+        "image(20261222-183131).png"
       ]
     },
     {
@@ -25574,7 +25572,8 @@
       "gameId": "i-r05-g04",
       "statSources": [
         "image(4).png",
-        "image(5).png"
+        "image(5).png",
+        "image(20261222-183131).png"
       ]
     },
     {
@@ -25607,7 +25606,8 @@
       "gameId": "i-r05-g04",
       "statSources": [
         "image(4).png",
-        "image(5).png"
+        "image(5).png",
+        "image(20261222-183131).png"
       ]
     },
     {
@@ -25640,7 +25640,8 @@
       "gameId": "i-r05-g04",
       "statSources": [
         "image(4).png",
-        "image(5).png"
+        "image(5).png",
+        "image(20261222-183131).png"
       ]
     },
     {
@@ -25664,7 +25665,7 @@
         "Tackles": 12,
         "Sacks": 2,
         "INTs": 0,
-        "Blocks": null,
+        "Blocks": 0,
         "Pancakes": null,
         "Games Played": 1,
         "Recorded TDs": 7,
@@ -25673,7 +25674,8 @@
       "gameId": "i-r05-g04",
       "statSources": [
         "image(4).png",
-        "image(5).png"
+        "image(5).png",
+        "image(20261222-183131).png"
       ]
     },
     {
@@ -25697,8 +25699,8 @@
         "Tackles": 7,
         "Sacks": 0,
         "INTs": 4,
-        "Blocks": null,
-        "Pancakes": null,
+        "Blocks": 1,
+        "Pancakes": 0,
         "Games Played": 1,
         "Recorded TDs": 4,
         "Comp %": null
@@ -25706,7 +25708,8 @@
       "gameId": "i-r05-g04",
       "statSources": [
         "image(4).png",
-        "image(5).png"
+        "image(5).png",
+        "image(20261222-183131).png"
       ]
     },
     {
@@ -25739,7 +25742,8 @@
       "gameId": "i-r05-g04",
       "statSources": [
         "image(4).png",
-        "image(5).png"
+        "image(5).png",
+        "image(20261222-183131).png"
       ]
     },
     {
@@ -25772,7 +25776,8 @@
       "gameId": "i-r05-g04",
       "statSources": [
         "image(4).png",
-        "image(5).png"
+        "image(5).png",
+        "image(20261222-183131).png"
       ]
     },
     {
@@ -25805,7 +25810,8 @@
       "gameId": "i-r05-g04",
       "statSources": [
         "image(4).png",
-        "image(5).png"
+        "image(5).png",
+        "image(20261222-183131).png"
       ]
     },
     {
@@ -25838,7 +25844,8 @@
       "gameId": "i-r05-g04",
       "statSources": [
         "image(4).png",
-        "image(5).png"
+        "image(5).png",
+        "image(20261222-183131).png"
       ]
     },
     {
@@ -25871,7 +25878,8 @@
       "gameId": "i-r05-g04",
       "statSources": [
         "image(4).png",
-        "image(5).png"
+        "image(5).png",
+        "image(20261222-183131).png"
       ]
     },
     {

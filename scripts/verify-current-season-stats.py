@@ -29,7 +29,6 @@ reported_team_totals={
     'i-r04-g02':{'mambas':{'Blocks':188},'rat-pack':{'Blocks':271}},
     'i-r06-g07':{'the-burger-people':{'Blocks':240},'primetime':{'Blocks':176}},
     'i-r07-g02':{'ghost':{'Blocks':218},'tapirs':{'Blocks':229}},
-    'i-r05-g04':{'tapirs':{'Blocks':238},'fang':{'Blocks':187}},
     'i-r05-g06':{'old-timers':{'Blocks':231},'the-burger-people':{'Blocks':272}},
 }
 assert len(players)==len(s['players'])
@@ -294,8 +293,18 @@ assert (line('i-r05-g04','matteh')['Pass TDs'],line('i-r05-g04','matteh')['Rush 
 assert line('i-r05-g04','dome')['Rush Yards']==34 and line('i-r05-g04','dome')['Rec TDs']==1
 assert line('i-r05-g04','pulzy')['Sacks']==10 and line('i-r05-g04','mai')['INTs']==4
 assert [line('i-r05-g04',pid)['Pass INTs'] for pid in ['spoof','matteh']]==[8,4]
-for pid in ['spoof','velacrus','twhy','cbz','matteh','mai']:
-    assert line('i-r05-g04',pid)['Blocks'] is None and line('i-r05-g04',pid)['Pancakes'] is None
+fang_tapirs = games['i-r05-g04']
+assert fang_tapirs['sourceMatchId'] == '109775242789325149-8147'
+assert 'image(20261222-183131).png' in fang_tapirs['statSources']
+for pid, blocks, pancakes in [
+    ('lt-dan',94,1), ('dome',64,0), ('briggs',48,0), ('cbz',18,0), ('twhy',5,0), ('spoof',5,0), ('velacrus',4,0),
+    ('juice',58,0), ('bigbrobanana',52,0), ('pulzy',50,0), ('divinerloco',17,0), ('yams',9,0), ('mai',1,0), ('matteh',0,None),
+]:
+    row = line('i-r05-g04',pid)
+    assert (row['Blocks'],row['Pancakes']) == (blocks,pancakes), pid
+for tid, blocks, pancakes in [('tapirs',238,1),('fang',187,None)]:
+    team = fang_tapirs['teamStats'][tid]
+    assert (team['Blocks'],team['Pancakes']) == (blocks,pancakes)
 assert (games['i-r05-g08']['homeScore'],games['i-r05-g08']['awayScore'])==(30,34)
 assert [line('i-r05-g08',pid)['Pass INTs'] for pid in ['yoloswag','blurry']]==[3,4]
 assert [line('i-r05-g08','blurry')[key] for key in ['Pass TDs','Rush TDs','Recorded TDs','Game Score']]==[5,0,5,2380]

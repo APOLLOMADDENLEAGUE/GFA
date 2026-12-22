@@ -90,10 +90,15 @@ def scoreboard_rows(team, source):
 results = []
 
 
-def record(game_id, scores, logs, expected, sources, passing_ints, notes, source='box-score'):
+def record(game_id, scores, logs, expected, sources, passing_ints, notes, source='box-score', match_id=None):
     game = next(g for g in season['games'] if g['id'] == game_id)
     assert game['week'] == 2 and game.get('statsStatus') != 'void'
-    assert game['status'] == 'scheduled' or game.get('statSources') == sources
+    previous = game.get('statSources', [])
+    assert game['status'] == 'scheduled' or (previous and previous == sources[:len(previous)])
+    if match_id:
+        assert game.get('sourceMatchId', match_id) == match_id
+        assert not any(g.get('sourceMatchId') == match_id and g['id'] != game_id for g in season['games'])
+        game['sourceMatchId'] = match_id
     assert {game['homeTeamId'], game['awayTeamId']} == set(scores)
     assert len(logs) == len({log['playerId'] for log in logs}) == 14
     totals, reported = {}, {}
@@ -140,7 +145,14 @@ def record(game_id, scores, logs, expected, sources, passing_ints, notes, source
         game['resultOrder'] = 1 + max((g.get('resultOrder', 0) for g in season['games']), default=0)
     if reported:
         game['statReportedTotals'] = reported
-    season['gameLogs'] = [log for log in season['gameLogs'] if log['gameId'] != game_id] + logs
+    else:
+        game.pop('statReportedTotals', None)
+    # Preserve the game log order when a supplemental screenshot fills in missing fields.
+    current = season['gameLogs']
+    start = next((i for i, log in enumerate(current) if log['gameId'] == game_id), len(current))
+    current = [log for log in current if log['gameId'] != game_id]
+    current[start:start] = logs
+    season['gameLogs'] = current
     results.append({'gameId': game_id, 'scores': scores, 'playerLogs': len(logs)})
 
 
@@ -179,16 +191,16 @@ record('i-r05-g07', {pk: 71, pf: 14}, rows(pf, [
 pk_game['statRosterNotes'] = {'playerIds': flamingos_ids, 'status': membership}
 
 record('i-r05-g04', {ta: 17, fa: 57}, rows(ta, [
-    ['spoof', 'Spoof', 'QB', [16, 31, 302, 2], [0, 61, 0], None, [5, 2, 1], [None, None]],
-    ['velacrus', 'Velcarus', 'WR', None, None, [7, 116, 9, 1], [13, 0, 1], [None, None]],
-    ['twhy', 'Twhy', 'WR', None, None, [3, 93, 8, 0], [3, 0, 0], [None, None]],
-    ['cbz', 'CBZ', 'WR', None, None, [3, 72, 0, 0], [5, 0, 2], [None, None]],
+    ['spoof', 'Spoof', 'QB', [16, 31, 302, 2], [0, 61, 0], None, [5, 2, 1], [5, 0]],
+    ['velacrus', 'Velcarus', 'WR', None, None, [7, 116, 9, 1], [13, 0, 1], [4, 0]],
+    ['twhy', 'Twhy', 'WR', None, None, [3, 93, 8, 0], [3, 0, 0], [5, 0]],
+    ['cbz', 'CBZ', 'WR', None, None, [3, 72, 0, 0], [5, 0, 2], [18, 0]],
     ['dome', 'Dome', 'OL', None, [0, 34, 0], [3, 21, 14, 1], [6, 2, 0], [64, 0]],
     ['briggs', 'Briggs', 'OL', None, None, None, [3, 2, 0], [48, 0]],
     ['lt-dan', 'LT. Dan', 'OL', None, None, None, [3, 2, 0], [94, 1]],
 ]) + rows(fa, [
-    ['matteh', 'Matteh', 'QB', [18, 27, 379, 6], [0, 115, 1], None, [12, 2, 0], [None, None]],
-    ['mai', 'Mai', 'WR', None, None, [7, 207, 43, 4], [7, 0, 4], [None, None]],
+    ['matteh', 'Matteh', 'QB', [18, 27, 379, 6], [0, 115, 1], None, [12, 2, 0], [0, None]],
+    ['mai', 'Mai', 'WR', None, None, [7, 207, 43, 4], [7, 0, 4], [1, 0]],
     ['yams', 'Yams', 'WR', None, None, [6, 106, 56, 0], [9, 0, 2], [9, 0]],
     ['divinerloco', 'DivinerLoco', 'WR', None, None, [5, 66, 16, 2], [4, 0, 1], [17, 0]],
     ['pulzy', 'Pulzy', 'OL', None, None, None, [15, 10, 1], [50, 0]],
@@ -196,15 +208,15 @@ record('i-r05-g04', {ta: 17, fa: 57}, rows(ta, [
     ['bigbrobanana', 'BigBroBanana', 'OL', None, None, None, [3, 2, 0], [52, 0]],
 ]), {
     ta: {'Completions': 16, 'Attempts': 31, 'Pass Yards': 302, 'Rush Yards': 95,
-         'Tackles': 38, 'Sacks': 8, 'INTs': 4, 'Blocks': 238, 'Pancakes': None, 'YAC': 31, 'Total Yards': 397},
+         'Tackles': 38, 'Sacks': 8, 'INTs': 4, 'Blocks': 238, 'Pancakes': 1, 'YAC': 31, 'Total Yards': 397},
     fa: {'Completions': 18, 'Attempts': 27, 'Pass Yards': 379, 'Rush Yards': 115,
          'Tackles': 59, 'Sacks': 18, 'INTs': 8, 'Blocks': 187, 'Pancakes': None, 'YAC': 115, 'Total Yards': 494},
-}, ['image(4).png', 'image(5).png'], {'spoof': 8, 'matteh': 4}, [
-    'The two supplied files are identical screenshots of one Week 2 game; each player counts once. Tapirs is the Krakens cosmetic team; Fang is the Phantoms cosmetic team.',
+}, ['image(4).png', 'image(5).png', 'image(20261222-183131).png'], {'spoof': 8, 'matteh': 4}, [
+    'The original screenshots and the additional blocking rows are from the same Week 2 game. Tapirs played as the Krakens and Fang as the Phantoms.',
     'Matteh has 6 passing and 1 rushing TD; Dome has 34 rushing yards and 1 receiving TD. Velcarus links to the existing Velacrus identity.',
     'Spoof, the only Tapirs passer, threw 8 interceptions. Matteh, the only Fang passer, threw 4.',
-    'Blocks and pancakes are cut off for Spoof, Velacrus, Twhy, CBZ, Matteh and Mai; these individual fields remain unavailable. Reported team blocks are retained at Tapirs 238 and Fang 187 without inventing the missing player split.',
-])
+    'Tapirs recorded 238 blocks and one pancake by LT. Dan. The six visible Fang players account for all 187 blocks, leaving Matteh with 0. His pancake count is unavailable.',
+], match_id='109775242789325149-8147')
 
 record('i-r05-g08', {rc: 34, pt: 30}, scoreboard_rows(pt, [
     ['yoloswag', 'yoloswag', 'QB', 13, 21, 516, 0, 0, 25, 5, 11, 4, 0, 5, 2020],
