@@ -10,6 +10,46 @@ window.GFAStats = (() => {
   const countingGames = data => data.games.filter(g=>final(g)&&!awarded(g)&&g.statsStatus!=='void');
   const sum = values => !values.length||values.some(v=>number(v)===null)?null:values.reduce((total,v)=>total+number(v),0);
 
+  // Keep the official fields null when incomplete. Only the display and its
+  // numeric sort use these minimums. Rates, leaders and records need full data.
+  const blockingNote = 'A + marks a minimum. Some blocks or pancakes were not reported.';
+  function withBlockingSubtotals(totals, rows) {
+    const partialBlocking = {};
+    for (const key of ['Blocks', 'Pancakes']) {
+      if (number(totals[key]) !== null) continue;
+      const known = rows.map(row => number(row[key] ?? row.partialBlocking?.[key]))
+        .filter(value => value !== null);
+      if (known.length) partialBlocking[key] = known.reduce((a, b) => a + b, 0);
+    }
+    return Object.keys(partialBlocking).length ? {...totals, partialBlocking} : totals;
+  }
+
+  function playerBlockingView(data) {
+    const games = new Map(countingGames(data).map(game => [game.id, game]));
+    const byPlayer = new Map(), logs = [];
+    for (const log of data.gameLogs || []) {
+      const game = games.get(log.gameId);
+      if (!game) continue;
+      let stats = log.stats;
+      // Use individual sessions only for fields missing from the combined
+      // line. Regulation and overtime still count as a single appearance.
+      if (game.statParts?.length && log.playerId && (stats.Blocks == null || stats.Pancakes == null)) {
+        const parts = game.statParts.flatMap(part => part.gameLogs)
+          .filter(row => row.playerId === log.playerId && row.teamId === log.teamId);
+        stats = withBlockingSubtotals(stats, parts.map(row => row.stats));
+      }
+      logs.push(stats === log.stats ? log : {...log, stats});
+      if (!byPlayer.has(log.playerId)) byPlayer.set(log.playerId, []);
+      byPlayer.get(log.playerId).push(stats);
+    }
+    const players = data.players.map(player => {
+      if (!player.stats) return player;
+      const stats = withBlockingSubtotals(player.stats, byPlayer.get(player.id) || []);
+      return stats === player.stats ? player : {...player, stats};
+    });
+    return {players, logs};
+  }
+
   // Rates are views of counting totals. Never persist or add rounded averages.
   const playerRates={};
   const rate=(key,numerator,denominator,label,title,decimals=1,multiplier=1)=>{
@@ -167,5 +207,6 @@ window.GFAStats = (() => {
     }).filter(row=>row.rank<=limit);
     return {ranked,unknown,eligible:eligible.length,complete:eligible.length-unknown};
   }
-  return {number,teamTotals,countingGames,leaders,playerRank,formatPlayerRank,playerRates,playerRateGroups,isPlayerRate,playerValue,formatPlayerRate,withPlayerRates};
+  return {number,teamTotals,countingGames,leaders,playerRank,formatPlayerRank,playerRates,playerRateGroups,isPlayerRate,playerValue,formatPlayerRate,withPlayerRates,
+    blockingNote,withBlockingSubtotals,playerBlockingView};
 })();

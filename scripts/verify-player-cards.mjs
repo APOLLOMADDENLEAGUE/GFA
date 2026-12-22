@@ -58,6 +58,19 @@ weeklyFixture.games.find(game=>game.id==='i-r03-g05').week=2;
 const weeklyModel=features.createModel(weeklyFixture,archive),howWeek=cards.state(weeklyModel,'how11e','week:2','Passing');
 assert.equal(howWeek.games,1);assert.equal(howWeek.fields.find(field=>field.key==='Pass Yards').value,328);
 assert.equal(howWeek.fields.find(field=>field.key==='Pass TDs').value,2);assert.equal(howWeek.fields.find(field=>field.key==='Comp %').text,'68.4%');
+const aquasWeek=cards.state(weeklyModel,'aquas','week:2','Blocking');
+assert.equal(aquasWeek.games,1);
+assert.equal(aquasWeek.fields.find(field=>field.key==='Blocks').text,'2+','Keep the two reported OT blocks once');
+assert.equal(aquasWeek.fields.find(field=>field.key==='Blocks/Game').text,'N/A');
+assert(aquasWeek.note.includes('minimum'));
+for(const scope of ['current','career']){
+  const card=cards.state(model,'dootmean',scope,'Blocking');
+  const logs=model.playerLogs('dootmean').map(row=>row.stats.Blocks);
+  const past=scope==='career'?model.history.filter(row=>row.playerId==='dootmean'&&row.season!==season.id).map(row=>row.stats.Blocks):[];
+  const expected=[...logs,...past].reduce((total,value)=>total+Number(value||0),0);
+  const suffix=[...logs,...past].includes(null)?'+':'';
+  assert.equal(card.fields.find(field=>field.key==='Blocks').text,expected.toLocaleString('en-US')+suffix);
+}
 const csnWeek1=cards.state(weeklyModel,'Chazz','week:1','Receiving'),csnWeek2=cards.state(weeklyModel,'csn','week:2','Receiving');
 assert.equal(csnWeek1.games,1);assert.equal(csnWeek1.fields.find(field=>field.key==='Rec Yards').value,379);
 assert.equal(csnWeek2.games,2);assert.equal(csnWeek2.fields.find(field=>field.key==='Receptions').value,24);

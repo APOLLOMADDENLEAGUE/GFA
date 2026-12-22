@@ -22,11 +22,12 @@ window.GFAPlayerCards=(()=>{
     const weekLogs=week?data.playerLogs(person.id).filter(log=>Number(data.season.games.find(game=>game.id===log.gameId)?.week)===week):[],recordedTeams=[...new Set(weekLogs.map(log=>log.teamId))];
     const stats=week?window.GFAFeatures.combine(weekLogs.map(log=>log.stats)):data.stats(person.id,scope),team=data.team(week&&recordedTeams.length===1?recordedTeams[0]:person.teamId),fields=categories[category].map(([key,label])=>{
       const value=n(window.GFAStats.playerValue(stats,key));
-      const text=value===null?'N/A':window.GFAStats.isPlayerRate(key)?window.GFAStats.formatPlayerRate(value,key):key==='Comp %'?value.toFixed(1)+'%':value.toLocaleString('en-US',{maximumFractionDigits:0});
-      return {key,label,value,text};
+      const minimum=stats?.partialBlocking?.[key];
+      const text=minimum!=null?minimum.toLocaleString('en-US')+'+':value===null?'N/A':window.GFAStats.isPlayerRate(key)?window.GFAStats.formatPlayerRate(value,key):key==='Comp %'?value.toFixed(1)+'%':value.toLocaleString('en-US',{maximumFractionDigits:0});
+      return {key,label,value,text,partial:minimum!=null};
     });
     const unknown=fields.some(field=>field.value===null),missingTD=fields.some(field=>['Pass TDs','Rec TDs','Rush TDs'].includes(field.key)&&field.value===null),credits=n(window.GFAStats.playerValue(stats,'TDs'));
-    const note=week&&!weekLogs.length?'No statistics recorded for this week yet':missingTD&&credits!==null?`${credits.toLocaleString('en-US')} total TD credits · scoring splits incomplete`:unknown?'N/A = statistic unavailable in the source':category==='Scoring'?'TD credits include passing credits':'Recorded regular-season statistics';
+    const note=week&&!weekLogs.length?'No statistics recorded for this week yet':missingTD&&credits!==null?`${credits.toLocaleString('en-US')} total TD credits · scoring splits incomplete`:fields.some(field=>field.partial)?'+ means a minimum · N/A means unavailable':unknown?'N/A = statistic unavailable in the source':category==='Scoring'?'TD credits include passing credits':'Recorded regular-season statistics';
     const teamLabel=week&&recordedTeams.length>1?recordedTeams.map(id=>data.team(id)?.name||id).join(' / '):team?.name||'GFA PLAYER ARCHIVE';
     return {person,team,teamLabel,scope,week,category,stats,fields,note,portrait:portrait(data,person),scopeLabel:scope==='career'?'CAREER':week?`WEEK ${week}`:`SEASON ${data.season.id}`,eraLabel:scope==='career'?person.current?`Seasons 1–4 + Season ${data.season.id}`:'Seasons 1–4':week?`Season ${data.season.id} · Week ${week}`:`Season ${data.season.id}`,games:week?weekLogs.length:n(stats?.['Games Played'])};
   }

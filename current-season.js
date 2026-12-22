@@ -10,7 +10,7 @@
  * Game log: {playerId (nullable until matched),sourceName,teamId,gameId,stats}; award: {playerId,label,detail}.
  */
 window.GFASeason = (() => {
-  let season;
+  let season, statPlayers;
   const current = () => season;
   const label = () => season.name;
   const empty = (title, detail) => `<div class="season-empty"><span class="season-empty-mark" aria-hidden="true">${esc(season.id)}</span><h3>${esc(title)}</h3><p>${esc(detail)}</p></div>`;
@@ -22,7 +22,7 @@ window.GFASeason = (() => {
   const seasonCategories = () => {
     const groups=window.GFAStats.withPlayerRates({...categories,
       Passing:[...categories.Passing],
-      Receiving:['Games Played','Receptions','Rec Yards','Rec TDs','YAC'],
+      Receiving:['Games Played','Receptions','Rec Yards','Rec TDs','YAC','AVG','Blocks'],
       Rushing:['Games Played','Rush Attempts','Rush Yards','Rush TDs'],
       Blocking:['Games Played','Blocks','Pancakes'],
       Scoring:['Games Played','TDs','Pass TDs','Rec TDs','Rush TDs','Other TDs']});
@@ -40,7 +40,10 @@ window.GFASeason = (() => {
   function playerPeriods(logs,playerId){
     return logs.flatMap(log=>{const game=season.games.find(g=>g.id===log.gameId);if(!game?.statParts?.length)return [];const other=game.homeTeamId===log.teamId?game.awayTeamId:game.homeTeamId;return [`<details class="player-periods"><summary>${esc(sessionTitle(game))} · ${esc(teamName(other))} · Week ${game.week}</summary><p>One game appearance. Combined totals stay N/A when a source value was cut off; the supplied session values remain below.</p><div class="table-scroll"><table><thead><tr><th>SESSION</th>${periodColumns.map(key=>`<th><abbr title="${esc(statTitle(key))}">${esc(periodLabels[key])}</abbr></th>`).join('')}</tr></thead><tbody>${game.statParts.map(part=>{const row=part.gameLogs.find(row=>row.playerId===playerId);return row?`<tr><th scope="row">${esc(part.label)}</th>${periodColumns.map(key=>`<td>${periodValue(row.stats,key)}</td>`).join('')}</tr>`:'';}).join('')}</tbody></table></div></details>`];}).join('');
   }
-  const rateSortAttribute=(stats,key)=>window.GFAStats.isPlayerRate(key)?` data-sort-value="${sourceValue(stats,key)??''}"`:'';
+  const sortValue=(stats,key)=>sourceValue(stats,key)??stats?.partialBlocking?.[key];
+  const sortAttribute=(stats,key)=>window.GFAStats.isPlayerRate(key)||stats?.partialBlocking?.[key]!=null?` data-sort-value="${sortValue(stats,key)??''}"`:'';
+  const blockingHint=(cols,stats)=>cols.some(key=>stats?.partialBlocking?.[key]!=null)
+    ?`<p class="athlete-data-note">${esc(window.GFAStats.blockingNote)}</p>`:'';
   const playerRateKeys=position=>{
     const groups=window.GFAStats.playerRateGroups;
     return position==='QB'?[...groups.Passing,'Rush Yards/Game']:['OL','LINE'].includes(position)?[...groups.Blocking,...groups.Defense]:position==='RB'?[...groups.Rushing,...groups.Receiving]:[...groups.Receiving,...groups.Defense];
@@ -48,6 +51,8 @@ window.GFASeason = (() => {
 
   const statCell=(stats,key,allowCombined=false,format=fmt)=>{
     const value=sourceValue(stats,key);
+    const minimum=stats?.partialBlocking?.[key];
+    if(minimum!=null)return `<abbr title="At least ${format(minimum,key)} ${key.toLowerCase()} recorded">${format(minimum,key)}+</abbr>`;
     if(window.GFAStats.isPlayerRate(key))return hasValue(value)?window.GFAStats.formatPlayerRate(value,key):`<abbr title="${esc(statTitle(key))} requires a known total and a positive ${esc(window.GFAStats.playerRates[key].denominator.toLowerCase())} count">N/A</abbr>`;
     if(key==='YAC'&&!hasValue(value))return '<abbr title="Yards after catch were not included in the source data">N/A</abbr>';
     const combined=allowCombined&&['Pass TDs','Rec TDs','Rush TDs'].includes(key)&&!hasValue(value)&&hasValue(sourceValue(stats,'TDs'));
@@ -67,7 +72,7 @@ window.GFASeason = (() => {
       }
       stats['Comp %']=num(stats.Attempts)?`${(100*num(stats.Completions)/num(stats.Attempts)).toFixed(1)}%`:null;
     }
-    return [...season.players.filter(p=>p.stats),...pending.values()];
+    return [...statPlayers.filter(p=>p.stats),...pending.values()];
   }
   const teamCategories=()=>({
     Overview:['Games Played','Stat Games','Wins','Losses','Points For','Points Against','Point Differential','Total Yards','Yards Allowed','Sacks','Tackles','INTs'],
@@ -222,7 +227,7 @@ window.GFASeason = (() => {
     parts=parts.map(part=>decodeURIComponent(part));
     const view=['players','teams','leaders'].includes(parts[2])?parts[2]:'players';
     const compare=(a,b,key)=>{
-      const av=window.GFAStats.number(sourceValue(a.stats,key)),bv=window.GFAStats.number(sourceValue(b.stats,key));
+      const av=window.GFAStats.number(sortValue(a.stats,key)),bv=window.GFAStats.number(sortValue(b.stats,key));
       return av===null&&bv===null?a.name.localeCompare(b.name):av===null?1:bv===null?-1:bv-av||a.name.localeCompare(b.name);
     };
     const intro=head(label(),'Statistics','Player performances, team totals, and the season’s statistical leaders.')+tabs('Stats');
@@ -244,14 +249,15 @@ window.GFASeason = (() => {
       };
       document.querySelector('#current-team-category').onchange=draw;document.querySelector('#current-team-search').oninput=draw;draw();return;
     }
-    main.innerHTML=intro+`<div class="wrap stats-hub">${statsViews(view)}<div class="section-head"><h2>PLAYER STATISTICS</h2></div><div class="toolbar"><label>Category <select id="current-stat-category">${Object.keys(seasonCategories()).map(k=>`<option>${k}</option>`).join('')}</select></label><label>Team <select id="current-stat-team" aria-label="Filter players by current team"><option value="">All teams</option>${season.teams.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></label><input id="current-player-search" type="search" aria-label="Find a Season I player" placeholder="Search player name…"></div>${sortHelp}<div id="current-stats" class="panel"></div><p class="notes">Player totals follow the player across teams. Team columns show the current roster. ${esc(scoringNote)}</p></div>`;
+    main.innerHTML=intro+`<div class="wrap stats-hub">${statsViews(view)}<div class="section-head"><h2>PLAYER STATISTICS</h2></div><div class="toolbar"><label>Category <select id="current-stat-category">${Object.keys(seasonCategories()).map(k=>`<option>${k}</option>`).join('')}</select></label><label>Team <select id="current-stat-team" aria-label="Filter players by current team"><option value="">All teams</option>${season.teams.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></label><input id="current-player-search" type="search" aria-label="Find a Season I player" placeholder="Search player name…"></div>${sortHelp}<p class="stat-sort-help" id="blocking-help" hidden>${esc(window.GFAStats.blockingNote)} Rates and rankings require complete totals.</p><div id="current-stats" class="panel"></div><p class="notes">Player totals follow the player across teams. Team columns show the current roster. ${esc(scoringNote)}</p></div>`;
     if(seasonCategories()[parts[3]])document.querySelector('#current-stat-category').value=parts[3];
     const draw=()=>{
       const cat=document.querySelector('#current-stat-category').value||'Passing',cols=seasonCategories()[cat];
       const q=(document.querySelector('#current-player-search').value||'').toLowerCase(),tid=document.querySelector('#current-stat-team').value;
       const key=cols.includes(parts[4])?parts[4]:seasonPrimary()[cat]==='Recorded TDs'?'TDs':seasonPrimary()[cat];
       const players=currentStatPlayers().filter(p=>(!tid||p.teamId===tid)&&[p.name,...(p.aliases||[])].some(name=>name.toLowerCase().includes(q))).sort((a,b)=>compare(a,b,key));
-      document.querySelector('#current-stats').innerHTML=players.length?`<div class="table-scroll"><table class="player-stat-table" data-sort-id="players-${enc(season.id)}-${enc(cat)}"><thead><tr><th>PLAYER</th><th>TEAM</th>${cols.map(k=>`<th data-sort-key="${esc(k)}"${k===key?' data-order="desc"':''}><abbr title="${esc(statTitle(k))}">${esc(window.GFAStats.playerRates[k]?.label||(k==='TDs'?'TD':k))}</abbr></th>`).join('')}</tr></thead><tbody>${players.map(p=>`<tr><td>${p.id?`<a href="${playerHref(p)}">${esc(p.name)}</a>`:esc(p.name)}</td><td><a class="player-stat-team" href="${teamHref(p.teamId)}">${esc(teamName(p.teamId))}</a></td>${cols.map(k=>`<td${rateSortAttribute(p.stats,k)}>${statCell(p.stats,k,['Passing','Receiving'].includes(cat))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:empty(q?'No players match this search':'Stats coming soon',q?'Try another player name.':'Player statistics will appear here as Season I games are played.');
+      document.querySelector('#blocking-help').hidden=!players.some(p=>cols.some(k=>p.stats.partialBlocking?.[k]!=null));
+      document.querySelector('#current-stats').innerHTML=players.length?`<div class="table-scroll"><table class="player-stat-table" data-sort-id="players-${enc(season.id)}-${enc(cat)}"><thead><tr><th>PLAYER</th><th>TEAM</th>${cols.map(k=>`<th data-sort-key="${esc(k)}"${k===key?' data-order="desc"':''}><abbr title="${esc(statTitle(k))}">${esc(window.GFAStats.playerRates[k]?.label||(k==='TDs'?'TD':k))}</abbr></th>`).join('')}</tr></thead><tbody>${players.map(p=>`<tr><td>${p.id?`<a href="${playerHref(p)}">${esc(p.name)}</a>`:esc(p.name)}</td><td><a class="player-stat-team" href="${teamHref(p.teamId)}">${esc(teamName(p.teamId))}</a></td>${cols.map(k=>`<td${sortAttribute(p.stats,k)}>${statCell(p.stats,k,['Passing','Receiving'].includes(cat))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:empty(q?'No players match this search':'Stats coming soon',q?'Try another player name.':'Player statistics will appear here as Season I games are played.');
     };
     document.querySelector('#current-stat-category').onchange=draw;document.querySelector('#current-stat-team').onchange=draw;document.querySelector('#current-player-search').oninput=draw;draw();
   }
@@ -305,7 +311,7 @@ window.GFASeason = (() => {
       const combined={};
       [...new Set(Object.values(seasonCategories()).flat())].filter(key=>key!=='Comp %'&&!window.GFAStats.isPlayerRate(key)).forEach(key=>{const values=rows.map(row=>sourceValue(row,key));combined[key]=values.every(available)?values.reduce((sum,value)=>sum+num(value),0):null;});
       combined['Comp %']=available(combined.Completions)&&num(combined.Attempts)?`${(100*num(combined.Completions)/num(combined.Attempts)).toFixed(1)}%`:null;
-      return combined;
+      return window.GFAStats.withBlockingSubtotals(combined,rows);
     }
     const history=stage=>[1,2,3,4].flatMap(s=>{const rows=(D[stage]?.[s]||[]).filter(row=>matches(row['Player Name']));return rows.length?[{s,stats:combine(rows),source:rows[0]}]:[];});
     const regular=history('players'),playoffs=history('playoffs');
@@ -338,8 +344,8 @@ window.GFASeason = (() => {
     }
     function statTable(rows,cols,total,includeCurrent=false) {
       const displayedTotal=includeCurrent?careerStats:total;
-      const currentRow=includeCurrent&&currentStats?`<tr><th scope="row">Season ${esc(season.id)}</th>${cols.map(key=>`<td${rateSortAttribute(currentStats,key)}>${cell(currentStats,key,cols.filter(key=>['Pass TDs','Rec TDs','Rush TDs'].includes(key)).length===1)}</td>`).join('')}</tr>`:'';
-      return `<div class="table-scroll"><table class="athlete-stats-table"><thead><tr><th scope="col">SEASON</th>${cols.map(key=>`<th scope="col"><abbr title="${esc(statTitle(key))}">${esc(columnLabel(key,cols))}</abbr></th>`).join('')}</tr></thead><tbody>${currentRow}${[...rows].reverse().map(row=>`<tr><th scope="row"><a href="#stats/${row.s}">Season ${row.s}</a></th>${cols.map(key=>`<td${rateSortAttribute(row.stats,key)}>${cell(row.stats,key,cols.filter(key=>['Pass TDs','Rec TDs','Rush TDs'].includes(key)).length===1)}</td>`).join('')}</tr>`).join('')}</tbody>${displayedTotal?`<tfoot><tr><th scope="row">Career total</th>${cols.map(key=>`<td${rateSortAttribute(displayedTotal,key)}>${cell(displayedTotal,key,cols.filter(key=>['Pass TDs','Rec TDs','Rush TDs'].includes(key)).length===1)}</td>`).join('')}</tr></tfoot>`:''}</table></div>`;
+      const currentRow=includeCurrent&&currentStats?`<tr><th scope="row">Season ${esc(season.id)}</th>${cols.map(key=>`<td${sortAttribute(currentStats,key)}>${cell(currentStats,key,cols.filter(key=>['Pass TDs','Rec TDs','Rush TDs'].includes(key)).length===1)}</td>`).join('')}</tr>`:'';
+      return `<div class="table-scroll"><table class="athlete-stats-table"><thead><tr><th scope="col">SEASON</th>${cols.map(key=>`<th scope="col"><abbr title="${esc(statTitle(key))}">${esc(columnLabel(key,cols))}</abbr></th>`).join('')}</tr></thead><tbody>${currentRow}${[...rows].reverse().map(row=>`<tr><th scope="row"><a href="#stats/${row.s}">Season ${row.s}</a></th>${cols.map(key=>`<td${sortAttribute(row.stats,key)}>${cell(row.stats,key,cols.filter(key=>['Pass TDs','Rec TDs','Rush TDs'].includes(key)).length===1)}</td>`).join('')}</tr>`).join('')}</tbody>${displayedTotal?`<tfoot><tr><th scope="row">Career total</th>${cols.map(key=>`<td${sortAttribute(displayedTotal,key)}>${cell(displayedTotal,key,cols.filter(key=>['Pass TDs','Rec TDs','Rush TDs'].includes(key)).length===1)}</td>`).join('')}</tr></tfoot>`:''}</table></div>${blockingHint(cols,displayedTotal)}`;
     }
     const summaryKeys=p.position==='QB'?[['YDS','Pass Yards'],['TD','Pass TDs'],['INT','Pass INTs'],['CMP%','Comp %']]:isRunningBack?[['RUSH YDS','Rush Yards'],['RUSH TD','Rush TDs'],['REC YDS','Rec Yards'],['REC TD','Rec TDs']]:['OL','LINE'].includes(p.position)?[['BLK','Blocks'],['SACK','Sacks'],['TKL','Tackles'],['GP','Games Played']]:[['REC','Receptions'],['YDS','Rec Yards'],['TD','Rec TDs'],['AVG','AVG']];
     const summaryFor=stats=>summaryKeys.map(([title,key])=>{
@@ -390,21 +396,21 @@ window.GFASeason = (() => {
       }
       if(tab===2){
         const logs=season.gameLogs.filter(log=>log.playerId===p.id);
-        const basePositionColumns=isQuarterback?['Completions','Attempts','Comp %','Pass Yards','Pass TDs','Pass INTs','Rush Yards','Rush TDs']:isLineman?['Blocks','Pancakes','Tackles','Sacks','INTs','TDs']:isRunningBack?['Rush Yards','Rush TDs','Receptions','Rec Yards','Rec TDs','Tackles','INTs']:['Receptions','Rec Yards','Rec TDs','YAC','Tackles','INTs'];
+        const basePositionColumns=isQuarterback?['Completions','Attempts','Comp %','Pass Yards','Pass TDs','Pass INTs','Rush Yards','Rush TDs']:isLineman?['Blocks','Pancakes','Tackles','Sacks','INTs','TDs']:isRunningBack?['Rush Yards','Rush TDs','Receptions','Rec Yards','Rec TDs','Tackles','INTs']:['Receptions','Rec Yards','Rec TDs','YAC','Blocks','Tackles','INTs'];
         const positionColumns=[...basePositionColumns,...(isQuarterback?['Pass Yards/Attempt','Pass Yards/Completion','Pass TD %','Pass INT %']:isLineman?[]:isRunningBack?['Rush Yards/Carry','AVG','YAC/Catch']:['AVG','YAC/Catch'])];
         content.innerHTML=card('Game log',logs.length?`<div class="athlete-filters"><label>Category <select id="athlete-log-category"><option value="Position">By position</option>${Object.keys(seasonCategories()).map(category=>`<option>${esc(category)}</option>`).join('')}</select></label></div><div id="athlete-game-log-table"></div><p class="athlete-data-note">${esc(scoringNote)}</p>`:noData('No Season '+season.id+' games recorded yet','Individual game performances will appear here after results are recorded.'),label());
         if(logs.length){
           const drawLog=()=>{
             const category=document.querySelector('#athlete-log-category').value;
             const logColumns=category==='Position'?positionColumns:seasonCategories()[category].filter(key=>key!=='Games Played');
-            document.querySelector('#athlete-game-log-table').innerHTML=`<div class="table-scroll"><table class="athlete-stats-table"><thead><tr><th>GAME</th>${logColumns.map(key=>`<th><abbr title="${esc(statTitle(key))}">${esc(columnLabel(key,logColumns))}</abbr></th>`).join('')}</tr></thead><tbody>${logs.map(log=>{const g=season.games.find(g=>g.id===log.gameId),opponent=g?(g.homeTeamId===(log.teamId||p.teamId)?g.awayTeamId:g.homeTeamId):null;return `<tr><th scope="row">${g?`<a href="${gameHref(g)}">Week ${esc(g.week||'—')} · ${esc(teamName(opponent))}</a>`:'Game'}</th>${logColumns.map(key=>`<td${rateSortAttribute(log.stats,key)}>${cell(log.stats,key,category==='Position'||['Passing','Receiving'].includes(category))}</td>`).join('')}</tr>`;}).join('')}</tbody></table></div>${playerPeriods(logs,p.id)}`;
+            document.querySelector('#athlete-game-log-table').innerHTML=`<div class="table-scroll"><table class="athlete-stats-table"><thead><tr><th>GAME</th>${logColumns.map(key=>`<th><abbr title="${esc(statTitle(key))}">${esc(columnLabel(key,logColumns))}</abbr></th>`).join('')}</tr></thead><tbody>${logs.map(log=>{const g=season.games.find(g=>g.id===log.gameId),opponent=g?(g.homeTeamId===(log.teamId||p.teamId)?g.awayTeamId:g.homeTeamId):null;return `<tr><th scope="row">${g?`<a href="${gameHref(g)}">Week ${esc(g.week||'—')} · ${esc(teamName(opponent))}</a>`:'Game'}</th>${logColumns.map(key=>`<td${sortAttribute(log.stats,key)}>${cell(log.stats,key,category==='Position'||['Passing','Receiving'].includes(category))}</td>`).join('')}</tr>`;}).join('')}</tbody></table></div>${playerPeriods(logs,p.id)}`;
           };
           document.querySelector('#athlete-log-category').onchange=drawLog;drawLog();
         }
       }
       if(tab===3){
         const rows=[...regular].reverse();
-        const careerTable=`<div class="table-scroll"><table class="athlete-stats-table"><thead><tr><th>SEASON</th><th>TEAM</th>${careerColumns.map(key=>`<th><abbr title="${esc(statTitle(key))}">${esc(columnLabel(key,careerColumns))}</abbr></th>`).join('')}</tr></thead><tbody><tr><th scope="row">Season ${esc(season.id)}</th><td>${t?`<a href="${teamHref(t.id)}">${esc(t.name)}</a>`:'—'}</td>${careerColumns.map(key=>`<td${rateSortAttribute(currentStats,key)}>${cell(currentStats,key,true)}</td>`).join('')}</tr>${rows.map(row=>`<tr><th scope="row">Season ${row.s}</th><td>${historyTeam(row)}</td>${careerColumns.map(key=>`<td${rateSortAttribute(row.stats,key)}>${cell(row.stats,key,true)}</td>`).join('')}</tr>`).join('')}</tbody>${careerStats?`<tfoot><tr><th scope="row">Career total</th><td></td>${careerColumns.map(key=>`<td${rateSortAttribute(careerStats,key)}>${cell(careerStats,key,true)}</td>`).join('')}</tr></tfoot>`:''}</table></div>${archiveNote}<p class="athlete-data-note">${esc(scoringNote)}</p>`;
+        const careerTable=`<div class="table-scroll"><table class="athlete-stats-table"><thead><tr><th>SEASON</th><th>TEAM</th>${careerColumns.map(key=>`<th><abbr title="${esc(statTitle(key))}">${esc(columnLabel(key,careerColumns))}</abbr></th>`).join('')}</tr></thead><tbody><tr><th scope="row">Season ${esc(season.id)}</th><td>${t?`<a href="${teamHref(t.id)}">${esc(t.name)}</a>`:'—'}</td>${careerColumns.map(key=>`<td${sortAttribute(currentStats,key)}>${cell(currentStats,key,true)}</td>`).join('')}</tr>${rows.map(row=>`<tr><th scope="row">Season ${row.s}</th><td>${historyTeam(row)}</td>${careerColumns.map(key=>`<td${sortAttribute(row.stats,key)}>${cell(row.stats,key,true)}</td>`).join('')}</tr>`).join('')}</tbody>${careerStats?`<tfoot><tr><th scope="row">Career total</th><td></td>${careerColumns.map(key=>`<td${sortAttribute(careerStats,key)}>${cell(careerStats,key,true)}</td>`).join('')}</tr></tfoot>`:''}</table></div>${blockingHint(careerColumns,careerStats)}${archiveNote}<p class="athlete-data-note">${esc(scoringNote)}</p>`;
         content.innerHTML=card('Career history',careerTable,'REGULAR SEASON')+(oldNames.length?`<p class="athlete-identity-note">Historical records under ${esc(oldNames.join(', '))} are linked to ${esc(p.name)}.</p>`:'');
       }
       if(tab===4)content.innerHTML=card('Player awards',oldAwards.length||newAwards.length?`<div class="award-grid">${oldAwards.map(awardCard).join('')}${newAwards.map(award=>`<article class="award"><span class="tag">${esc(label())}</span><h3>${esc(award.label)}</h3><p>${esc(award.detail||'')}</p></article>`).join('')}</div>`:noData('No awards recorded','Player awards will appear here when announced.'));
@@ -417,7 +423,7 @@ window.GFASeason = (() => {
   }
   function playerPageCurrent(identifier) {
     const normal=s=>String(s||'').toLowerCase();
-    const p=season.players.find(p=>[p.id,p.name,...(p.aliases||[])].some(name=>normal(name).trim()===normal(identifier).trim()));
+    const p=statPlayers.find(p=>[p.id,p.name,...(p.aliases||[])].some(name=>normal(name).trim()===normal(identifier).trim()));
     if(p)return athletePageCurrent(p);
     const profile=(season.playerProfiles||[]).find(profile=>[profile.id,profile.name,...(profile.aliases||[])].some(name=>normal(name).trim()===normal(identifier).trim()));
     const name=p?.name||profile?.name||identifier;
@@ -437,7 +443,7 @@ window.GFASeason = (() => {
     main.innerHTML=header+`<div class="profile-tabbar" role="tablist" aria-label="Player profile sections">${['Overview','Stats','Game Log','Career','Awards'].map((tab,i)=>`<button type="button" role="tab" id="profile-tab-${i}" aria-controls="player-profile-content" aria-selected="${i===0}" tabindex="${i===0?0:-1}" data-profile-tab="${i}">${tab}</button>`).join('')}</div><div class="wrap"><div id="player-profile-content" role="tabpanel" tabindex="0" aria-labelledby="profile-tab-0"></div></div>`;
     const summary=()=>stats?`<div class="summary-grid">${(position==='QB'?[['PASS YARDS','Pass Yards'],['PASS TDs','Pass TDs'],['COMPLETION %','Comp %'],['GAMES','Games Played']]:position==='LINE'||position==='OL'?[['BLOCKS','Blocks'],['SACKS','Sacks'],['TACKLES','Tackles'],['GAMES','Games Played']]:[['REC YARDS','Rec Yards'],['REC TDs','Rec TDs'],['RECEPTIONS','Receptions'],['GAMES','Games Played']]).map(([title,key])=>`<div><small>${title}</small><strong>${fmt(stats[key],key)}</strong></div>`).join('')}</div>`:empty('Season stats coming soon','Statistics will be added as games are played.');
     const archiveColumns=['Games Played','Pass Yards','Pass TDs','Rec Yards','Rec TDs','Tackles','Sacks','Blocks',...playerRateKeys(position)];
-    const archiveTable=()=>archive.length?`<div class="panel table-scroll"><table><thead><tr><th>SEASON</th>${archiveColumns.map(k=>`<th><abbr title="${esc(statTitle(k))}">${esc(window.GFAStats.playerRates[k]?.label||k)}</abbr></th>`).join('')}</tr></thead><tbody>${archive.map(({s,p})=>`<tr><td><a href="#stats/${s}">Season ${s}</a></td>${archiveColumns.map(k=>`<td${rateSortAttribute(p,k)}>${statCell(p,k)}</td>`).join('')}</tr>`).join('')}</tbody>${career?`<tfoot><tr><th scope="row">Career total</th>${archiveColumns.map(k=>`<td${rateSortAttribute(career,k)}>${statCell(career,k)}</td>`).join('')}</tr></tfoot>`:''}</table></div><p class="notes">Historical seasons match the player name recorded in the archive. Career rates use combined totals; N/A means required data is unavailable or the denominator is zero.</p>`:empty('No archived seasons','No Seasons 1–4 statistics are recorded under this player name.');
+    const archiveTable=()=>archive.length?`<div class="panel table-scroll"><table><thead><tr><th>SEASON</th>${archiveColumns.map(k=>`<th><abbr title="${esc(statTitle(k))}">${esc(window.GFAStats.playerRates[k]?.label||k)}</abbr></th>`).join('')}</tr></thead><tbody>${archive.map(({s,p})=>`<tr><td><a href="#stats/${s}">Season ${s}</a></td>${archiveColumns.map(k=>`<td${sortAttribute(p,k)}>${statCell(p,k)}</td>`).join('')}</tr>`).join('')}</tbody>${career?`<tfoot><tr><th scope="row">Career total</th>${archiveColumns.map(k=>`<td${sortAttribute(career,k)}>${statCell(career,k)}</td>`).join('')}</tr></tfoot>`:''}</table></div><p class="notes">Historical seasons match the player name recorded in the archive. Career rates use combined totals; N/A means required data is unavailable or the denominator is zero.</p>`:empty('No archived seasons','No Seasons 1–4 statistics are recorded under this player name.');
     const archiveRates=()=>stats?`<section class="panel profile-stat-section"><h3>Career averages</h3><dl class="athlete-rate-grid">${playerRateKeys(position).map(k=>`<div><dt>${esc(statTitle(k))}</dt><dd>${statCell(stats,k)}</dd></div>`).join('')}</dl><p class="notes">Calculated from recorded Seasons 1–4 totals. N/A means required data is unavailable or the denominator is zero.</p></section>`:'';
 
     const awardsMarkup=()=>oldAwards.length||newAwards.length?`<div class="award-grid">${oldAwards.map(awardCard).join('')}${newAwards.map(a=>`<article class="award"><span class="tag">${esc(label())}</span><h3>${esc(a.label)}</h3><p>${esc(a.detail||'')}</p></article>`).join('')}</div>`:empty('No awards recorded','Player awards will appear here when announced.');
@@ -446,7 +452,7 @@ window.GFASeason = (() => {
       document.querySelectorAll('[data-profile-tab]').forEach((button,i)=>{button.setAttribute('aria-selected',String(i===tab));button.tabIndex=i===tab?0:-1;});
       content.setAttribute('aria-labelledby',`profile-tab-${tab}`);
       if(tab===0)content.innerHTML=`<div class="section-head"><h2>${p?esc(label())+' OVERVIEW':isArchive?'CAREER OVERVIEW':'PLAYER OVERVIEW'}</h2></div>${summary()}${archiveRates()}${window.GFAPlus?.profileMilestones(name)||''}${t?`<div class="notice"><strong>${esc(t.name)}</strong><p><a class="text-link" href="${teamHref(t.id)}">View full roster and team schedule</a></p></div>`:isArchive?'<p class="notes">Career overview reflects the Seasons 1–4 archive.</p>':'<p class="notes">Team and position will appear here when announced.</p>'}`;
-      if(tab===1)content.innerHTML=`<div class="section-head"><h2>${p?esc(label()):isArchive?'CAREER':'PLAYER'} STATISTICS</h2></div>${stats?Object.entries(categories).map(([category,cols])=>`<section class="profile-stat-section"><h3>${esc(category)}</h3><div class="panel table-scroll"><table><thead><tr>${cols.map(k=>`<th><abbr title="${esc(statTitle(k))}">${esc(window.GFAStats.playerRates[k]?.label||k)}</abbr></th>`).join('')}</tr></thead><tbody><tr>${cols.map(k=>`<td${rateSortAttribute(stats,k)}>${statCell(stats,k)}</td>`).join('')}</tr></tbody></table></div></section>`).join(''):empty('Statistics coming soon','Statistics will be added as games are played.')}`;
+      if(tab===1)content.innerHTML=`<div class="section-head"><h2>${p?esc(label()):isArchive?'CAREER':'PLAYER'} STATISTICS</h2></div>${stats?Object.entries(categories).map(([category,cols])=>`<section class="profile-stat-section"><h3>${esc(category)}</h3><div class="panel table-scroll"><table><thead><tr>${cols.map(k=>`<th><abbr title="${esc(statTitle(k))}">${esc(window.GFAStats.playerRates[k]?.label||k)}</abbr></th>`).join('')}</tr></thead><tbody><tr>${cols.map(k=>`<td${sortAttribute(stats,k)}>${statCell(stats,k)}</td>`).join('')}</tr></tbody></table></div></section>`).join(''):empty('Statistics coming soon','Statistics will be added as games are played.')}`;
       if(tab===2){const logs=p?season.gameLogs.filter(log=>log.playerId===p.id):[];content.innerHTML=`<div class="section-head"><h2>GAME LOG</h2></div>${logs.length?`<div class="panel table-scroll"><table><thead><tr><th>GAME</th><th>PASS YDS</th><th>REC YDS</th><th>REC TDs</th><th>TACKLES</th><th>SACKS</th><th>BLOCKS</th></tr></thead><tbody>${logs.map(log=>{const g=season.games.find(g=>g.id===log.gameId);const opponent=g?(g.homeTeamId===(log.teamId||p.teamId)?g.awayTeamId:g.homeTeamId):null;return `<tr><td>${g?`Week ${esc(g.week||'—')} · ${esc(teamName(opponent))}`:'Game'} </td>${['Pass Yards','Rec Yards','Rec TDs','Tackles','Sacks','Blocks'].map(k=>`<td>${fmt(log.stats?.[k],k)}</td>`).join('')}</tr>`;}).join('')}</tbody></table></div>`:empty('Game log coming soon',p||!isArchive?'Individual game performances will appear here after results are recorded.':'Individual game logs are not available in the Seasons 1–4 archive.')}`;}
       if(tab===3)content.innerHTML=`<div class="section-head"><h2>SEASON HISTORY</h2></div>${p?`<div class="notice"><strong>${esc(label())}</strong><p>${t?esc(t.name):'Team to be announced'}${hasNumber?' · #'+esc(p.number):''}${position?' · '+esc(position):''}</p></div>`:''}${archiveTable()}`;
       if(tab===4)content.innerHTML=`<div class="section-head"><h2>PLAYER AWARDS</h2></div>${awardsMarkup()}`;
@@ -467,6 +473,7 @@ window.GFASeason = (() => {
   }
   function init(data) {
     season=data;
+    statPlayers=window.GFAStats.playerBlockingView(data).players;
     document.querySelector('.topline span:last-child').textContent=`${label().toUpperCase()} / ${season.status==='preseason'?'COMING SOON':'CURRENT SEASON'}`;
     document.querySelectorAll('header nav [data-current-page]').forEach(a=>a.href=`#${a.dataset.currentPage}/${enc(season.id)}`);
   }

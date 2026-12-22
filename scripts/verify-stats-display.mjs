@@ -183,6 +183,35 @@ assert(Number(shown.get('Sebb')?.[rendered.columns.indexOf('TD')].replaceAll(','
 assert(Number(shown.get('Jipper')?.[rendered.columns.indexOf('TD')].replaceAll(',',''))>=22);
 assert(Number(shown.get('Meritor')?.[rendered.columns.indexOf('TD')].replaceAll(',',''))>=3);
 
+// Independently sum the reported blocking lines, using sessions instead of
+// the combined line for multi-part games. Check the renderer, not a saved sum.
+const reportLines=new Map();
+for(const game of season.games){
+  if(game.status!=='final'||game.statsStatus==='void'||game.resultType==='awarded')continue;
+  const appearances=game.statParts?.length?game.statParts.flatMap(part=>part.gameLogs)
+    :season.gameLogs.filter(log=>log.gameId===game.id);
+  for(const log of appearances){
+    if(!reportLines.has(log.playerId))reportLines.set(log.playerId,[]);
+    reportLines.get(log.playerId).push(log.stats);
+  }
+}
+function reportedBlocking(player,key,history=[]){
+  const values=[...history,...reportLines.get(player.id)].map(row=>count(row[key]));
+  const reported=values.filter(value=>value!==null);
+  if(!reported.length)return '—';
+  return fmt(reported.reduce((a,b)=>a+b,0))+(reported.length<values.length?'+':'');
+}
+const fixture={players:[{id:'wr',stats:{Blocks:null,Pancakes:null,'Games Played':2}}],
+  games:['full','partial','void'].map(id=>({id,status:'final',homeScore:1,awayScore:0,statsStatus:id==='void'?'void':'valid'})),
+  gameLogs:[['full',8,0],['partial',null,null],['void',99,99]].map(([gameId,Blocks,Pancakes])=>({gameId,playerId:'wr',stats:{Blocks,Pancakes}}))};
+const partial=rates.playerBlockingView(fixture).players[0];
+assert.equal(partial.stats.partialBlocking.Blocks,8);
+assert.equal(partial.stats.partialBlocking.Pancakes,0,'Known zero must survive a missing game');
+assert.equal(rates.playerValue(partial.stats,'Blocks/Game'),null);
+assert.equal(rates.playerRank([partial],'wr','Blocks'),null);
+assert.equal(rates.leaders([partial],'Blocks').ranked.length,0);
+assert.equal(fixture.players[0].stats.partialBlocking,undefined);
+assert.equal(rates.withBlockingSubtotals({Blocks:null},[{Blocks:null}]).partialBlocking,undefined);
 let checked=0;
 for(const player of season.players.filter(p=>p.stats)){
   site.route('player',['player',player.id]);
@@ -206,7 +235,8 @@ for(const player of season.players.filter(p=>p.stats)){
   assert.equal(overviewTotal[overviewTable.columns.indexOf('GP')],fmt(expectedGames),`Overview career omits current games: ${player.name}`);
   for(const [column,key] of [['REC','Receptions'],['YDS',player.position==='QB'?'Pass Yards':'Rec Yards'],['BLK','Blocks']]){
     const index=overviewTable.columns.indexOf(column);
-    if(index>=0)assert.equal(overviewTotal[index],fmt(totalFor(key)),`Career ${column} omits current season: ${player.name}`);
+    const expected=key==='Blocks'?reportedBlocking(player,key,archived):fmt(totalFor(key));
+    if(index>=0)assert.equal(overviewTotal[index],expected,`Career ${column} omits current season: ${player.name}`);
   }
   if(overviewTable.columns.includes('Y/C')){
     const receptions=totalFor('Receptions');
@@ -233,7 +263,7 @@ for(const player of season.players.filter(p=>p.stats)){
   }
   if(player.id==='sebb'){
     const old=table(overview);
-    assert.deepEqual(old.columns,['SEASON','GP','REC','YDS','TD','YAC','Y/C','REC YDS/G','REC/G','REC TD/G','YAC/C']);
+    assert.deepEqual(old.columns,['SEASON','GP','REC','YDS','TD','YAC','Y/C','BLK','REC YDS/G','REC/G','REC TD/G','YAC/C']);
     const average=(yards,rec)=>(yards/rec).toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
     assert.deepEqual(old.rows.map(row=>row.slice(1,7)),[
       [fmt(player.stats['Games Played']),fmt(player.stats.Receptions),fmt(player.stats['Rec Yards']),fmt(player.stats['Rec TDs']),'N/A',average(player.stats['Rec Yards'],player.stats.Receptions)],
@@ -260,11 +290,21 @@ for(const player of season.players.filter(p=>p.stats)){
   assert.equal(stats.rows.find(row=>row[0]==='Season '+season.id)?.[stats.columns.indexOf('TD')],fmt(player.stats['Recorded TDs']),`Player stats hides TDs: ${player.name}`);
   const statsTotal=cells(get('#athlete-stat-table').innerHTML.match(/<tfoot>([\s\S]*?)<\/tfoot>/)?.[1]||'');
   assert.equal(statsTotal[stats.columns.indexOf('GP')],fmt(expectedGames),`Stats career omits current games: ${player.name}`);
+  if(player.position==='WR'){
+    for(const category of ['Receiving','Blocking','All stats']){
+      get('#athlete-stat-category').value=category;
+      get('#athlete-stat-category').onchange();
+      const html=get('#athlete-stat-table').innerHTML,view=table(html),index=view.columns.indexOf('BLK');
+      assert(index>=0,category+' must include blocks');
+      assert.equal(view.rows[0][index],reportedBlocking(player,'Blocks'),player.name+' '+category+' season');
+      assert.equal(cells(html.match(/<tfoot>([\s\S]*?)<\/tfoot>/)[1])[index],reportedBlocking(player,'Blocks',archived),player.name+' '+category+' career');
+    }
+  }
   if(['sebb','csn'].includes(player.id)){
     get('#athlete-stat-category').value='Receiving';
     get('#athlete-stat-category').onchange();
     const receiving=table(get('#athlete-stat-table').innerHTML);
-    assert.deepEqual(receiving.columns,['SEASON','GP','REC','YDS','TD','YAC','Y/C','REC YDS/G','REC/G','REC TD/G','YAC/C']);
+    assert.deepEqual(receiving.columns,['SEASON','GP','REC','YDS','TD','YAC','Y/C','BLK','REC YDS/G','REC/G','REC TD/G','YAC/C']);
     const current=receiving.rows.find(row=>row[0]==='Season '+season.id);
     assert.equal(current[receiving.columns.indexOf('TD')],fmt(player.stats['Rec TDs']));
     assert.equal(current[receiving.columns.indexOf('YAC')],player.id==='sebb'?'N/A':fmt(player.stats.YAC));
@@ -276,6 +316,7 @@ for(const player of season.players.filter(p=>p.stats)){
   const careerTotal=cells(get('#player-profile-content').innerHTML.match(/<tfoot>([\s\S]*?)<\/tfoot>/)?.[1]||'');
   assert.equal(careerTable.rows.filter(row=>row[0]==='Season '+season.id).length,1,`Career tab omits or duplicates current season: ${player.name}`);
   assert.equal(careerTotal[careerTable.columns.indexOf('GP')],fmt(expectedGames),`Career tab omits current games: ${player.name}`);
+  if(player.position==='WR')assert.equal(careerTotal[careerTable.columns.indexOf('BLK')],reportedBlocking(player,'Blocks',archived));
   get('#athlete-log-category').value='All stats';
   buttons[2].onclick();
   const logs=table(get('#athlete-game-log-table').innerHTML);
@@ -301,11 +342,27 @@ for(const player of season.players.filter(p=>p.stats)){
 }
 // Season tables expose every rate and retain unrounded values for sorting.
 get('#current-stat-team').value='';get('#current-player-search').value='';
-for(const category of ['Passing','Receiving','Rushing','Defense','Blocking','Scoring']){
+for(const category of ['Passing','Receiving','Rushing','Defense','Blocking','Scoring','All stats']){
   get('#current-stat-category').value=category;
   site.route('stats',['stats',season.id,'players',category]);
   const html=get('#current-stats').innerHTML,view=table(html),titles=rateTitles(html);
   const rows=new Map(view.rows.map(row=>[row[0],row]));
+  if(category==='Blocking'){
+    const column=titles.indexOf('Blocks')+2;
+    const sorted=view.rows.map(row=>row[column]==='—'?-1:Number(row[column].replace(/[+,]/g,'')));
+    assert.deepEqual(sorted,[...sorted].sort((a,b)=>b-a),'Sort by reported blocks, missing values last');
+  }
+  if(['Blocking','Receiving','All stats'].includes(category)){
+    for(const key of category==='Receiving'?['Blocks']:['Blocks','Pancakes']){
+      const index=titles.indexOf(key);
+      assert(index>=0,category+' missing '+key);
+      for(const player of season.players.filter(p=>p.stats)){
+        const expected=reportedBlocking(player,key);
+        assert.equal(rows.get(player.name)[index+2],expected,player.name+' '+category+' '+key);
+        if(expected.endsWith('+'))assert(html.includes(`data-sort-value="${expected.slice(0,-1).replaceAll(',','')}"><abbr title="At least ${expected.slice(0,-1)} ${key.toLowerCase()} recorded"`));
+      }
+    }
+  }
   for(const spec of rateSpecs.filter(row=>row[0]===category)){
     const index=titles.indexOf(rates.playerRates[spec[1]].title);
     assert(index>=0,`Season table hides ${spec[1]}`);
@@ -357,4 +414,4 @@ assert(text(get('#athlete-game-log-table').innerHTML).includes('After restart'))
 site.route('game',['game',season.id,'i-r01-g07']);
 assert(text(get('main').innerHTML).includes('Regulation and overtime breakdown'),'The original overtime game lost its session label');
 assert.equal(JSON.stringify({season,archive}),sourceBefore,'Displaying rates changed source totals');
-console.log(JSON.stringify({playersChecked:season.players.filter(p=>p.stats).length,gameLogValuesChecked:checked,derivedRatesChecked:checkedRates,weightedCareerRates:'passed',missingDenominators:'passed',sourceTotalsUnchanged:'passed',awardedResult:'passed',voidedStatsExcluded:'passed',careerIncludesCurrentSeason:'passed',careerSummaryMatchesTotals:'passed',seasonTDs:'passed',singleReceivingTDColumn:'passed',archiveYACAvailability:'passed',zeroYACPreserved:'passed',allSourceFields:'passed'}));
+console.log(JSON.stringify({playersChecked:season.players.filter(p=>p.stats).length,gameLogValuesChecked:checked,derivedRatesChecked:checkedRates,weightedCareerRates:'passed',missingDenominators:'passed',sourceTotalsUnchanged:'passed',blockingSubtotals:'passed',awardedResult:'passed',voidedStatsExcluded:'passed',careerIncludesCurrentSeason:'passed',careerSummaryMatchesTotals:'passed',seasonTDs:'passed',singleReceivingTDColumn:'passed',archiveYACAvailability:'passed',zeroYACPreserved:'passed',allSourceFields:'passed'}));
