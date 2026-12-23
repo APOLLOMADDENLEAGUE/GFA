@@ -7,6 +7,7 @@ s=json.loads((Path(__file__).resolve().parent.parent/'current-season.json').read
 players={p['id']:p for p in s['players']}
 games={g['id']:g for g in s['games']}
 source_discrepancies={
+    'i-r08-g01':{'alien':{'Completions':{'passing':24,'receiving':20},'Pass Yards':{'passing':490,'receiving':450}}},
     'i-r02-g04':{'mambas':{'Pass Yards':{'passing':416,'receiving':375},'Pass TDs':{'passing':4,'receiving':3}}},
     'i-r02-g05':{'red-clover':{'Completions':{'passing':26,'receiving':25}}},
     'i-r02-g03':{'hexxed':{'Pass Yards':{'passing':713,'receiving':691}}},
@@ -15,6 +16,7 @@ source_discrepancies={
     'i-r06-g06':{'pink-flamingos':{'Pass Yards':{'passing':432,'receiving':437}}},
 }
 reported_team_totals={
+    'i-r08-g04':{'mambas':{'Blocks':231},'pink-flamingos':{'Blocks':219}},
     'i-r07-g04':{'hexxed':{'Blocks':135}},
     'i-r09-g07':{'rat-pack':{'Blocks':192},'the-burger-people':{'Blocks':274}},
     'i-r07-g01':{'spartans':{'Blocks':206}},
@@ -456,6 +458,33 @@ assert line('i-r08-g03','dootmean')['Game Score']==2000
 assert all(line('i-r08-g03','gunslinger')[k] is None for k in ('Pancakes','YAC','Rush Attempts'))
 for player,former,current in [('dongabe','mambas','primetime'),('velacrus','tapirs','pink-flamingos')]:
     assert {former,current} <= {l['teamId'] for l in s['gameLogs'] if l['playerId']==player}
+
+# The six December 23 screenshots cover three games, including two identical views.
+for gid,home,away,score,yards,blocks in [
+    ('i-r08-g01','tapirs','alien',(14,66),(438,582),(248,205)),
+    ('i-r08-g04','pink-flamingos','mambas',(21,81),(362,768),(219,231)),
+    ('i-r07-g06','primetime','fang',(6,39),(355,576),(174,225)),
+]:
+    g=games[gid]
+    assert (g['week'],g['homeTeamId'],g['awayTeamId'])==(3,home,away)
+    assert (g['homeScore'],g['awayScore'])==score
+    assert len(set(g['statSources']))==2
+    assert sum(a.get('sourceMatchId')==g['sourceMatchId'] for a in s['games'])==1
+    assert tuple(g['teamStats'][t]['Total Yards'] for t in (home,away))==yards
+    assert tuple(g['teamStats'][t]['Blocks'] for t in (home,away))==blocks
+    assert sum(l['gameId']==gid and l['stats']['Rush Attempts']==0 for l in s['gameLogs'])==14
+assert all(line('i-r08-g01',pid)['Pass INTs'] is None for pid in ('djkay','creamy','ambition'))
+assert [line('i-r08-g01','creamy')[k] for k in ('Pass TDs','Rec TDs','Rec Yards','YAC')]==[1,1,202,77]
+assert [line('i-r08-g01',pid)['Blocks'] for pid in ('twhy','cbz','crims','ambition')]==[43,11,15,18]
+assert line('i-r08-g01','cliftapir')['Pass INTs']==4
+assert [line('i-r08-g04','jipper')[k] for k in ('Pass Yards','Pass TDs','Rush TDs','Pass INTs')]==[743,10,1,2]
+assert line('i-r08-g04','larrythelegend')['Pass INTs']==7
+assert all(line('i-r08-g04',pid)[k] is None for pid in ('ak41','jipper','ghostdg','larrythelegend') for k in ('Blocks','Pancakes'))
+assert [line('i-r08-g04',pid)['Rec Yards'] for pid in ('sebb','ak41','itachi')]==[306,300,222]
+assert [line('i-r07-g06',pid)['Pass INTs'] for pid in ('matteh','yoloswag')]==[4,8]
+assert [line('i-r07-g06',pid)['Blocks'] for pid in ('death','divinerloco','mai','papa-shock','qwack','nick-chubb')]==[14,13,9,21,6,0]
+assert line('i-r07-g06','nick-chubb')['Pancakes'] is None
+assert line('i-r07-g06','juice')['Sacks']==7
 
 scoreboard_tds={
     'i-r03-g04':{'gunslinger':5,'dootmean':3,'jbl':1,'rj':0,'cheesecake':0,'juju':1,'ralstoc':0,'miskie':2,'mcburger':0,'levelingleo':0,'jett':2,'2tacos':0,'bobbittoo':0,'hyreek':0},
