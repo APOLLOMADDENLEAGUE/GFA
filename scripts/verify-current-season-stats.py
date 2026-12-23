@@ -473,7 +473,7 @@ for gid,home,away,score,yards,blocks in [
     assert tuple(g['teamStats'][t]['Total Yards'] for t in (home,away))==yards
     assert tuple(g['teamStats'][t]['Blocks'] for t in (home,away))==blocks
     assert sum(l['gameId']==gid and l['stats']['Rush Attempts']==0 for l in s['gameLogs'])==14
-assert all(line('i-r08-g01',pid)['Pass INTs'] is None for pid in ('djkay','creamy','ambition'))
+assert [line('i-r08-g01',pid)['Pass INTs'] for pid in ('djkay','ambition','creamy')]==[4,1,0]
 assert [line('i-r08-g01','creamy')[k] for k in ('Pass TDs','Rec TDs','Rec Yards','YAC')]==[1,1,202,77]
 assert [line('i-r08-g01',pid)['Blocks'] for pid in ('twhy','cbz','crims','ambition')]==[43,11,15,18]
 assert line('i-r08-g01','cliftapir')['Pass INTs']==4
