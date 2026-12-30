@@ -486,6 +486,45 @@ assert [line('i-r07-g06',pid)['Blocks'] for pid in ('death','divinerloco','mai',
 assert line('i-r07-g06','nick-chubb')['Pancakes'] is None
 assert line('i-r07-g06','juice')['Sacks']==7
 
+# Dec 29 reports. Count each pair of views once, under its scheduled week.
+ms, mh, hs = 'i-r06-g02', 'i-r07-g03', 'i-r08-g02'
+for gid, week, home, away, score, yards, tackles, sacks, picks, blocks in (
+    (ms, 2, 'spartans', 'mambas', (42,67), (464,819), (53,42), (10,7), (3,7), (237,234)),
+    (mh, 3, 'mambas', 'hellhounds', (66,26), (739,341), (41,66), (6,15), (13,7), (241,211)),
+    (hs, 3, 'hellhounds', 'spartans', (10,50), (526,585), (41,54), (5,14), (3,8), (229,245)),
+):
+    g = games[gid]
+    assert (g['week'], g['homeTeamId'], g['awayTeamId']) == (week, home, away)
+    assert (g['homeScore'], g['awayScore']) == score
+    assert len(set(g['statSources'])) == 2
+    assert sum(a.get('sourceMatchId') == g['sourceMatchId'] for a in s['games']) == 1
+    for metric, expected in [('Total Yards', yards), ('Tackles', tackles), ('Sacks', sacks),
+                             ('INTs', picks), ('Blocks', blocks)]:
+        assert tuple(g['teamStats'][tid][metric] for tid in (home, away)) == expected
+    assert sum(l['gameId'] == gid and l['stats']['Rush Attempts'] == 0 for l in s['gameLogs']) == 14
+for pid, metric, before, delta, after in (
+    ('lyndeaux', 'Rush Yards', 81, -50, 31), ('lyndeaux', 'Pass Yards', 383, 50, 433),
+    ('numms', 'Rec Yards', 102, 50, 152),
+):
+    assert games[ms]['statCorrections'][pid][metric] == dict(reported=before, adjustment=delta, corrected=after)
+    assert line(ms, pid)[metric] == after
+assert [line(ms, 'numms')[k] for k in ('Receptions','YAC','Rec TDs')] == [5,12,1]
+assert [line(ms, 'lyndeaux')[k] for k in ('Completions','Attempts','Pass TDs','Pass INTs')] == [17,34,6,7]
+assert [line(g, 'jipper')['Pass Yards'] for g in (ms, mh)] == [797,688]
+assert [line(g, 'jipper')['Pass INTs'] for g in (ms, mh)] == [3,7]
+assert [line(g, 'davante')['Rec Yards'] for g in (mh, hs)] == [256,120]
+assert line(mh, 'rocket-man')['Rush Yards'] == -18 and games[mh]['teamStats']['hellhounds']['Rush Yards'] == 73
+assert line(mh, 'marrero')['Blocks'] == 70 and line(mh, 'ak41')['INTs'] == 5
+assert any(l['gameId']==mh and l['playerId']=='marrero' and l['teamId']=='mambas' for l in s['gameLogs'])
+assert [line(hs, 'lyndeaux')[k] for k in ('Pass TDs','Rush TDs','Blocks','Pancakes')] == [4,3,0,None]
+assert line(hs, 'xtails')['Sacks'] == 8 and line(hs, 'avoid')['Rec Yards'] == 249
+assert [line(hs, 'darksubject')[k] for k in ('Pass TDs','Rush TDs','Pass INTs')] == [0,1,8]
+assert any(l['gameId']==hs and l['teamId']=='spartans' and
+           [l['stats'][k] for k in ('Receptions','Rec Yards','Rec TDs','INTs')] == [6,130,2,3]
+           for l in s['gameLogs'])
+assert any(l['gameId']==mh and l['teamId']=='hellhounds' and
+           [l['stats'][k] for k in ('Tackles','INTs','Blocks')] == [14,4,6] for l in s['gameLogs'])
+
 scoreboard_tds={
     'i-r03-g04':{'gunslinger':5,'dootmean':3,'jbl':1,'rj':0,'cheesecake':0,'juju':1,'ralstoc':0,'miskie':2,'mcburger':0,'levelingleo':0,'jett':2,'2tacos':0,'bobbittoo':0,'hyreek':0},
     'i-r02-g08':{'darksubject':3,'esitt':2,'exceptionally-medicore':0,'davante':0,'gaminbruh':1,'rocket-man':0,'veresed':0,'how11e':4,'aquas':1,'stach':0,'kalios':0,'jig':0,'club':1,'pants':0},
