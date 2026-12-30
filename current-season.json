@@ -4457,7 +4457,29 @@
       ],
       "teamId": "spartans",
       "position": "WR",
-      "number": null
+      "number": null,
+      "stats": {
+        "Games Played": 1,
+        "Completions": 0,
+        "Attempts": 0,
+        "Pass Yards": 0,
+        "Pass TDs": 0,
+        "Pass INTs": 0,
+        "Rush Attempts": 0,
+        "Rush Yards": 0,
+        "Rush TDs": 0,
+        "Receptions": 6,
+        "Rec Yards": 130,
+        "YAC": 8,
+        "Rec TDs": 2,
+        "Tackles": 11,
+        "Sacks": 1,
+        "INTs": 3,
+        "Blocks": 13,
+        "Pancakes": 1,
+        "Recorded TDs": 2,
+        "Comp %": null
+      }
     },
     {
       "id": "hypers",
@@ -10793,10 +10815,16 @@
         "adqawdad.webp"
       ],
       "statNotes": [
-        "The six visible Spartans blocking lines account for all 245 blocks. Lyndeaux had 0 blocks. His pancake count is unavailable.",
-        "The box score omitted the name of the Spartans receiver who had 6 catches for 130 yards and 2 touchdowns."
+        "The six visible Spartans blocking lines account for all 245 blocks. Lyndeaux had 0 blocks. His pancake count is unavailable."
       ],
-      "resultOrder": 45
+      "resultOrder": 45,
+      "statIdentityNotes": {
+        "salty": {
+          "sourceName": "Unnamed WR (OVR 44)",
+          "basis": "commissioner-confirmed",
+          "status": "confirmed"
+        }
+      }
     },
     {
       "id": "i-r08-g03",
@@ -39756,7 +39784,7 @@
       ]
     },
     {
-      "playerId": null,
+      "playerId": "salty",
       "sourceName": "Unnamed WR (OVR 44)",
       "sourcePosition": "WR",
       "stats": {

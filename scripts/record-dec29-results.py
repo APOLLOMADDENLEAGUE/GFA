@@ -143,14 +143,27 @@ record('i-r08-g02', 3, '109775244892910682-3345',
     'spartans': [
         line('lyndeaux', '[300] Lyndeaux', 'QB', (6,0,1), (0,None), passing=(20,27,461,4,3), rushing=(0,124,3)),
         line('hypers', '[300] Hypers', 'WR', (8,0,1), (32,0), receiving=(7,202,55,2)),
-        line(None, 'Unnamed WR (OVR 44)', 'WR', (11,1,3), (13,1), receiving=(6,130,8,2)),
+        line('salty', 'Unnamed WR (OVR 44)', 'WR', (11,1,3), (13,1), receiving=(6,130,8,2)),
         line('numms', 'numms', 'WR', (8,0,3), (10,0), receiving=(7,129,9,0)),
         line('xtails', 'XTails', 'OL', (13,8,0), (67,0)),
         line('alto', '[300] Alto', 'OL', (2,2,0), (62,2)),
         line('uki', '[300] Uki', 'OL', (6,3,0), (61,0))]},
     {'hellhounds': (23,33,491,35,41,5,3,229,4,40,526), 'spartans': (20,27,461,124,54,14,8,245,None,72,585)},
-    ['The six visible Spartans blocking lines account for all 245 blocks. Lyndeaux had 0 blocks. His pancake count is unavailable.',
-     'The box score omitted the name of the Spartans receiver who had 6 catches for 130 yards and 2 touchdowns.'])
+    ['The six visible Spartans blocking lines account for all 245 blocks. Lyndeaux had 0 blocks. His pancake count is unavailable.'])
+
+# Resolve the original, already published row as well as a fresh import.
+game = games['i-r08-g02']
+receiver, = (row for row in logs if row['gameId'] == game['id'] and
+             row['teamId'] == 'spartans' and row['sourceName'] == 'Unnamed WR (OVR 44)')
+assert receiver['playerId'] in (None, 'salty')
+assert not any(row is not receiver and row['gameId'] == game['id'] and
+               row['playerId'] == 'salty' for row in logs)
+receiver['playerId'] = 'salty'
+game.setdefault('statIdentityNotes', {})['salty'] = {
+    'sourceName': receiver['sourceName'], 'basis': 'commissioner-confirmed', 'status': 'confirmed'}
+old_note = 'The box score omitted the name of the Spartans receiver who had 6 catches for 130 yards and 2 touchdowns.'
+if old_note in game['statNotes']:
+    game['statNotes'].remove(old_note)
 
 apply_touchdown_defaults(season)
 rebuild_player_totals(season)

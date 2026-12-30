@@ -519,9 +519,11 @@ assert any(l['gameId']==mh and l['playerId']=='marrero' and l['teamId']=='mambas
 assert [line(hs, 'lyndeaux')[k] for k in ('Pass TDs','Rush TDs','Blocks','Pancakes')] == [4,3,0,None]
 assert line(hs, 'xtails')['Sacks'] == 8 and line(hs, 'avoid')['Rec Yards'] == 249
 assert [line(hs, 'darksubject')[k] for k in ('Pass TDs','Rush TDs','Pass INTs')] == [0,1,8]
-assert any(l['gameId']==hs and l['teamId']=='spartans' and
-           [l['stats'][k] for k in ('Receptions','Rec Yards','Rec TDs','INTs')] == [6,130,2,3]
-           for l in s['gameLogs'])
+salty, = (l for l in s['gameLogs'] if l['gameId'] == hs and l['playerId'] == 'salty')
+assert (salty['teamId'], salty['sourceName'], salty['sourcePosition']) == ('spartans', 'Unnamed WR (OVR 44)', 'WR')
+assert games[hs]['statIdentityNotes']['salty']['basis'] == 'commissioner-confirmed'
+assert [salty['stats'][k] for k in ('Receptions','Rec Yards','YAC','Rec TDs','Tackles',
+                                   'Sacks','INTs','Blocks','Pancakes')] == [6,130,8,2,11,1,3,13,1]
 assert any(l['gameId']==mh and l['teamId']=='hellhounds' and
            [l['stats'][k] for k in ('Tackles','INTs','Blocks')] == [14,4,6] for l in s['gameLogs'])
 
